@@ -1,0 +1,41 @@
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+
+# --- Editors / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# --- Secrets / environment ---
+.env
+.env.*
+!.env.example
+*.local
+secrets/
+
+# --- Xcode / Swift (if iOS-first) ---
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+DerivedData/
+build/
+.build/
+Pods/
+*.pbxuser
+*.mode1v3
+*.mode2v3
+
+# --- Node / JS tooling (if RN / Flutter / web proxy) ---
+node_modules/
+dist/
+.next/
+coverage/
+
+# --- Logs ---
+*.log
+npm-debug.log*
