@@ -34,12 +34,16 @@ brings them back through spaced repetition (SRS).
   tech-stack decisions, roadmap (V1–V5), languages, business model, design system.
 - **No implementation. No platform committed yet.**
 
-## Immediate decisions that block development
+## Decisions & open questions
 
-1. **Target platform** — iOS-first (Swift/SwiftUI) is most likely given the system
-   integrations (Siri, Share Sheet, widgets, CarPlay, Watch, on-device STT/OCR); not confirmed.
-2. **SRS algorithm** — FSRS vs SM-2 vs custom (FSRS recommended).
-3. **App name** — "Palabra" is a working title (candidates: Apunte, Bitácora, Habla, Acervo).
+See [`docs/DECISIONS.md`](docs/DECISIONS.md) for the living decision log.
+
+- **Target platform — DECIDED: cross-platform** (2026-06-26). iOS + Android from one codebase.
+  Framework: **Flutter recommended** (custom editorial UI, mature local-first stack), React
+  Native still possible — not finalized. Trade-off: deep system integrations (Siri, CarPlay,
+  Watch, on-device STT) require native bridges and are harder than on a native iOS build.
+- **SRS algorithm** — open: FSRS vs SM-2 vs custom (FSRS recommended).
+- **App name** — open: "Palabra" is a working title (candidates: Apunte, Bitácora, Habla, Acervo).
 
 ## MVP build order (once platform is chosen)
 
