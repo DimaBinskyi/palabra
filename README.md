@@ -38,12 +38,17 @@ brings them back through spaced repetition (SRS).
 
 See [`docs/DECISIONS.md`](docs/DECISIONS.md) for the living decision log.
 
-- **Target platform — DECIDED: cross-platform** (2026-06-26). iOS + Android from one codebase.
-  Framework: **Flutter recommended** (custom editorial UI, mature local-first stack), React
-  Native still possible — not finalized. Trade-off: deep system integrations (Siri, CarPlay,
-  Watch, on-device STT) require native bridges and are harder than on a native iOS build.
-- **SRS algorithm** — open: FSRS vs SM-2 vs custom (FSRS recommended).
-- **App name** — open: "Palabra" is a working title (candidates: Apunte, Bitácora, Habla, Acervo).
+All four launch blockers are now decided (2026-06-26):
+
+- **Platform:** cross-platform, **Flutter** (Dart). iOS + Android from one codebase.
+  Trade-off: deep system integrations (Siri, CarPlay, Watch, on-device STT) need native
+  bridges and are harder than a native iOS build.
+- **SRS algorithm:** **FSRS** (each `LearningUnit` carries stability/difficulty/due state).
+- **Sync:** **none for MVP** — all data stays on the user's device (offline, single-device).
+  Schema is designed so sync can be added later without a rewrite. Groups mode waits for sync.
+- **Name:** **Palabra** (working title, revisit before public launch).
+
+Still open: Groups server layer (needs sync first); auth & monetization (deferred).
 
 ## MVP build order (once platform is chosen)
 

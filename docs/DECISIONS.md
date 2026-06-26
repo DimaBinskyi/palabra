@@ -11,8 +11,7 @@ things change from it. Newest first.
 **Decision:** Build Palabra as a **cross-platform** app (iOS + Android from one codebase),
 not iOS-first native.
 
-**Status:** Decided by owner. Framework within cross-platform (Flutter vs React Native) is
-**not yet final** — Flutter is recommended.
+**Status:** Decided by owner. Framework: **Flutter** (confirmed 2026-06-26).
 
 **Why Flutter is recommended:**
 - The "Palabra Editorial System" design (warm terracotta, italic serif for Spanish words,
@@ -43,10 +42,55 @@ points as thin native plugins per platform, prioritizing iOS first within the cr
 
 ---
 
+## 2026-06-26 — Framework: Flutter (confirms cross-platform decision above)
+
+**Decision:** Flutter (Dart). React Native dropped.
+
+**Why:** custom editorial UI renders better on Flutter's canvas; mature local-first storage
+(Drift/SQLite); single rendering pipeline for consistent look across iOS/Android.
+
+---
+
+## 2026-06-26 — SRS algorithm: FSRS
+
+**Decision:** Use **FSRS** (Free Spaced Repetition Scheduler) as the review scheduler, not
+SM-2 or a custom algorithm.
+
+**Why:** modern open standard, better-calibrated intervals than SM-2, well-documented.
+
+**Implications:** each `LearningUnit` carries FSRS memory state — **stability (S)**,
+**difficulty (D)**, last review timestamp, and due date. Reviews record a grade
+(again / hard / good / easy) that updates S and D. Plan to use a Dart FSRS implementation
+(e.g. an `fsrs` package) or port the reference algorithm. Default parameters at first;
+per-user optimization is a later optimization, not MVP.
+
+---
+
+## 2026-06-26 — Sync: none for MVP (supersedes brief §6 "iCloud sync")
+
+**Decision:** **No sync at all for now.** All data lives only on the user's device.
+This resolves the iCloud-is-iOS-only problem by deferring sync entirely.
+
+**Why:** simplest path; matches local-first and privacy principles; avoids a cross-platform
+sync design before there's a product to sync.
+
+**Implications:**
+- Single-device, offline-only. No accounts, no cloud, no backup at MVP.
+- The Groups (shared decks) mode is therefore out of scope until sync exists — consistent
+  with it being a later roadmap version.
+- Design the local schema so a sync layer can be added later (stable IDs, updated-at
+  timestamps, soft deletes) without a rewrite — but build none of it now.
+
+---
+
+## 2026-06-26 — Name: keep "Palabra" for now
+
+**Decision:** Proceed under the working name **Palabra**. Not a final commitment; revisit
+(and check domains / App Store availability) before any public launch.
+
+---
+
 ## Open (not yet decided)
 
-- **SRS algorithm** — FSRS vs SM-2 vs custom. FSRS recommended (modern standard).
-- **App name** — "Palabra" working title; candidates: Apunte, Bitácora, Habla, Acervo.
-  Check domains / App Store before committing.
-- **Groups server layer** — minimal, shared-words-only; not technically designed.
+- **Groups server layer** — out of scope until sync exists (see sync decision above).
 - **Auth & monetization** — deferred; MVP is local, no auth.
