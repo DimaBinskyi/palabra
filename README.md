@@ -50,14 +50,16 @@ All four launch blockers are now decided (2026-06-26):
 
 Still open: Groups server layer (needs sync first); auth & monetization (deferred).
 
-## MVP build order (once platform is chosen)
+## MVP build order
 
 1. **Data model**: Lemma → Sense → LearningUnit → Source (the foundation everything rests on).
 2. **Capture screen** with instant add (benchmark: faster than Apple Notes), local storage.
 3. **LLM proxy** service (card enrichment: senses + frequency + examples + conjugation).
-4. **Basic SRS engine** (pick the algorithm).
+4. **SRS engine** — FSRS.
 5. **Inbox → triage → Dictionary** flow.
-6. **System integrations** (Siri, Share Sheet, widget) — what wins against Notes.
+6. **PDF import** — text extraction → lemmatize → filter-known → candidate review → Inbox
+   (text-based PDFs first; scanned/OCR as a fast-follow).
+7. **System integrations** (Siri, Share Sheet, widget) — what wins against Notes.
 
 ---
 

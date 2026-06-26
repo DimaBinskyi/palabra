@@ -6,6 +6,34 @@ things change from it. Newest first.
 
 ---
 
+## 2026-06-26 — MVP scope: add PDF import
+
+**Decision:** Add **PDF upload / import** to the MVP (V1) capture sources.
+
+**Flow:** upload a PDF → extract text → lemmatize → filter out already-known → show candidate
+new words → user reviews → selected words land in the Inbox.
+
+**Scope note (to keep MVP achievable):** start with **text-based PDFs** (direct text extraction).
+**Scanned / image-only PDFs need OCR** — heavier; treat as a fast-follow, not the first cut.
+
+**Implication:** this pulls forward the text → lemmatize → filter-known → candidate-review
+pipeline that the brief (§6) tied to V2 recording capture. For PDF/text it is more tractable
+than audio (no STT) and the same pipeline later serves recordings/photos. Adds a small set of
+"import candidate" tables feeding the existing Lemma/Sense/Unit core (see DATA_MODEL.md).
+
+---
+
+## 2026-06-26 — Conjugation: auto-create learning units (supersedes brief "user pick")
+
+**Decision:** When a verb is added, its generated conjugation forms become learning units
+**automatically** — no manual per-form picking.
+
+**Guardrail (important):** auto-creating units for *all* tenses would flood the SRS deck (dozens
+of forms per verb). MVP generates **presente indicative only** (6 forms/verb), matching the brief.
+When more tenses are enabled later, add a cap or a per-tense toggle so the deck stays manageable.
+
+---
+
 ## 2026-06-26 — Platform: cross-platform (supersedes brief §7 "iOS-first")
 
 **Decision:** Build Palabra as a **cross-platform** app (iOS + Android from one codebase),

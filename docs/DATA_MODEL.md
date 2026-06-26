@@ -177,9 +177,10 @@ MVP capture flow (typing): type a word → LLM enriches a Lemma + all Senses (+ 
 sense the user meant becomes a `LearningUnit(kind: sense, status: inbox)` with one `Source`
 (kind: manual) → triage promotes it to `active`. Other senses sit in the lemma card, unused.
 
-> The richer capture pipeline (recording → transcription → lemmatization → filter-known →
-> candidate review) from brief §6 lands in V2. It will add a small set of "raw capture" /
-> "candidate" tables feeding the same Lemma/Sense/Unit core — not change it.
+> **PDF / text import is in MVP** (see DECISIONS.md): upload a PDF → extract text → lemmatize →
+> filter-known → review candidates → add to Inbox. This adds a small set of "import candidate"
+> tables feeding the same Lemma/Sense/Unit core — it does not change the core. Audio recording
+> capture (with transcription) stays in V2 and reuses this same pipeline.
 
 ---
 
@@ -245,5 +246,7 @@ class LearningUnits extends Table {
 1. **One unit ↔ one sense, always?** Could a user want a unit that bundles a sense with a
    specific example sentence as the prompt? (Lean: keep 1:1; the prompt picks an example at review.)
 2. **Frequency source** — which corpus drives `frequency_rank` for Spanish? (Affects LLM prompt.)
-3. **Conjugation explosion** — auto-create units for forms, or only on user pick? (Brief: user pick.)
+3. ~~Conjugation explosion — auto-create units or user-pick?~~ **RESOLVED: auto-create**
+   (2026-06-26). MVP bounds generation to `presente` (6 forms/verb); add a cap/toggle before
+   enabling more tenses so the deck doesn't flood.
 4. **Examples** — store on Sense only, or also per LearningUnit? (Lean: Sense-level, shared.)
