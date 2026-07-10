@@ -6,6 +6,43 @@ things change from it. Newest first.
 
 ---
 
+## 2026-07-10 — Free-first, fully-bundled architecture (no servers)
+
+**Decision:** Palabra runs at **zero recurring cost with no servers** — everything the
+app needs is in the bundle, fully offline. This removes the only paid item from the
+concept: the **live LLM enrichment proxy is dropped**. Full design:
+[`superpowers/specs/2026-07-10-free-bundled-architecture-design.md`](superpowers/specs/2026-07-10-free-bundled-architecture-design.md).
+
+- **Enrichment** = offline lookup in a bundled read-only `dictionary.sqlite`, behind an
+  `EnrichmentProvider` interface. Only `LocalDictionaryProvider` is built; a paid
+  `RemoteLlmProvider` premium is a future seam only (no server, no code now).
+- **bundled↔user DBs**: copy-on-capture (reference rows copied into the user DB on
+  capture) — keeps the single-DB model + sync-readiness intact.
+- **Dictionary source (hybrid):** open data first — es→ru glosses from Russian
+  Wiktionary via kaikki.org (Wiktextract, CC BY-SA); lemmatization via
+  michmech lists; frequency from the owner's A1/A2 textbooks. Dev-time LLM only fills
+  genuine gaps the open data lacks; **all output baked into the bundle, no runtime LLM.**
+- **Bundle scope:** driven by the textbook vocabulary (no fixed target).
+- **OCR (scope change):** the seed PDFs are scans, so **dev-time** OCR (Tesseract `spa`)
+  is in scope; runtime/in-app OCR stays out.
+
+**Built 2026-07-10:** `assets/dictionary/dictionary.sqlite` — 2920 lemmas (2716
+open-data + 204 ai-filled), 5272 senses, es→ru, ~908KB; `seed_inbox.tsv` (2920 Inbox
+candidates). Pipeline: [`tools/dictionary-pipeline/`](../tools/dictionary-pipeline/).
+Still pending: algorithmic conjugation (presente) generation.
+
+## 2026-07-10 — Review: grading derived from result; exercise types + mix mode
+
+**Decision:** FSRS grade is **derived from the test result** (correct+fast → Good,
+slow/hint/2nd-try → Hard, wrong → Again; 3-grade default, optional "Easy" tap), not
+Anki-style self-rating. Typo/accent tolerance counts as Hard, not Again.
+
+**Exercise types (MVP):** MC recognition (es→ru), MC production (ru→es), typed
+production, cloze-in-context, listening (Source audio / on-device TTS), conjugation
+drill. Plus a **mode selector** and a default **mix mode** (per due unit, pick an
+eligible type; new units favor easier types, matured units harder ones). All offline,
+free. Recognition is delivered as multiple-choice (auto-gradable). See the design spec.
+
 ## 2026-06-26 — MVP scope: add PDF import
 
 **Decision:** Add **PDF upload / import** to the MVP (V1) capture sources.

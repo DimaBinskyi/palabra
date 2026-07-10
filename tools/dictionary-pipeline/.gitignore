@@ -1,0 +1,17 @@
+# Downloaded open data + OCR + intermediates (regenerate via the pipeline).
+# Keep: scripts, README, ai_fill.tsv (hand-authored source data).
+ocr/
+*.jsonl
+lemmatization-es.txt
+*.traineddata
+all_words.tsv
+candidates.tsv
+lemmas.tsv
+dropped.tsv
+gaps_true.tsv
+clean_gaps.tsv
+gap_names.tsv
+gap_junk.tsv
+new_lemmas.tsv
+dictionary.sqlite
+seed_inbox.tsv

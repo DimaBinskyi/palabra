@@ -1,0 +1,2920 @@
+ir	verb	идти; ехать	1327	1	open-data
+tener	verb	иметь (что-либо); владеть, обладать, располагать (чем-либо); держать (в руках) , удерживать	1202	2	open-data
+hacer	verb	делать, производить, изготовлять; создавать, творить	755	3	open-data
+gustar	verb	пробовать, дегустировать; чувствовать вкус	593	4	open-data
+mucho	adj|adv	много, многочисленный; большой, сильный, значительный; обильный	520	5	open-data
+casa	noun	дом	470	6	open-data
+trabajar	verb	работать, трудиться; работать, служить (кем-либо)	467	7	open-data
+poder	noun|verb	мощь, сила, потенциал; власть	436	8	open-data
+estar	verb	пребывать, (временно) быть, находиться, проживать; с прилагательными, герундием и т. п. обозначает качество или состояние быть (в определенном состоянии)	434	9	open-data
+año	noun	год	419	10	open-data
+día	noun	день, дневное время; мн. ч. жизнь, дни жизни	378	11	open-data
+comer	verb	есть, питаться, кушать, кормиться; обедать	376	12	open-data
+ver	verb	видеть; смотреть, глядеть	372	13	open-data
+vivir	noun|verb	жить, существовать; жить, быть в живых; остаться в живых	362	14	open-data
+bueno	adj|adv|noun	хороший, добрый; хороший, годный, пригодный, подходящий	361	15	open-data
+todo	adj|adv|pron	весь, целый; всякий, каждый, любой	356	16	open-data
+escribir	verb	писа́ть	351	17	open-data
+salir	verb	выходить, выйти; отходить, отправляться (о транспорте)	328	18	open-data
+hablar	verb	говорить, разговаривать; беседовать; говорить, повествовать, рассказывать (о ком-либо, чём-либо)	316	19	open-data
+querer	noun|verb	любовь, привязанность; хотеть, желать	316	20	open-data
+leer	verb	читать	315	21	open-data
+escuchar	verb	слушать; выслушивать; прислушиваться	313	22	open-data
+verbo	noun	глагол	302	23	open-data
+llevar	verb	носить, нести; относить; возить, везти; отвозить; перевозить	283	24	open-data
+venir	verb	приходить, приезжать, прибывать; идти (по направлению к говорящему); подходить	282	25	open-data
+español	adj|noun	испанец; испанский язык	262	26	open-data
+trabajo	noun	работа, труд	255	27	open-data
+dar	verb	давать, дать	254	28	open-data
+bien	adv|noun	благо; польза; добро	248	29	open-data
+comprar	verb	купить, покупать	248	30	open-data
+hora	noun	час; время	239	31	open-data
+tarde	adv|noun	вечер; поздно	236	32	open-data
+cuánto	adj|adv	сколько; сколько	232	33	open-data
+mañana	adv|noun	утро; завтра, завтрашний день, ближайшее будущее	231	34	open-data
+empezar	verb	начинать; начинаться	226	35	open-data
+hijo	noun	сын; дети (сыновья и дочери); потомки; отпрыски	225	36	open-data
+otro	adj	другой, иной; отличный (от); другой, ещё один	218	37	open-data
+frase	noun	фраза; грам. предложение	209	38	open-data
+preguntar	verb	спрашивать, расспрашивать, задавать вопрос; допрашивать, проводить опрос	209	39	open-data
+estudiar	verb	учиться; изучать	209	40	open-data
+compañero	noun	компаньон, товарищ	207	41	open-data
+tiempo	noun	время; грам. время (глагола)	202	42	open-data
+amigo	adj|noun	дружественный; дружеский, приятельский; друг, приятель	201	43	open-data
+decir	verb	сказать	194	44	open-data
+unidad	noun	единица; единство, цельность	189	45	open-data
+saber	noun|verb	знание; умение	181	46	open-data
+haber	verb	вспомогательный глагол для образования сложных времен (He visto - сложное прошедшее время Pretérito Perfecto).; Быть, находиться, только в безличной форме. (Hay - безличное настоящее время Presente).	178	47	open-data
+conocer	verb	узнавать; познавать, уяснять (себе); знать, понимать, разбираться	177	48	open-data
+ahora	adv	сейчас, теперь, в настоящее время; сейчас, только что	176	49	open-data
+semana	noun	неделя; семидневка; семь месяцев; семилетие, семилетка; семь веков	176	50	open-data
+poner	verb	помещать, класть, ставить; надевать (что-либо на кого-либо)	176	51	open-data
+coche	noun	машина, автомобиль; вагон	173	52	open-data
+vez	noun	раз	173	53	open-data
+as	noun	туз (карты); одно очко (в домино и т.п.)	169	54	open-data
+noche	noun	ночь, ночная пора; вечер	165	55	open-data
+siguiente	adj	следующий, нижеследующий, нижеупомянутый	164	56	open-data
+jugar	verb	играть (заниматься игрой); развлекаться, забавляться, баловаться	161	57	open-data
+españa	noun	Испания	160	58	open-data
+cine	noun	кино, кинематограф; кино, кинотеатр	160	59	open-data
+volver	verb	(тж. volverse) возвращаться, вернуться; вернуть	160	60	open-data
+ciudad	noun	город	159	61	open-data
+llamar	verb	звать, призывать, подзывать, вызывать; звать (на помощь) ; взывать (о помощи)	158	62	open-data
+antes	adv	раньше, прежде; перен. скорее, лучше	157	63	open-data
+nuevo	adj	новый; начинающий, неопытный	154	64	open-data
+tomar	verb	брать; взять; брать, принимать, получать	154	65	open-data
+llegar	verb	прибывать; приезжать, приходить; перен., разг. доживать (до какого-либо возраста); достигать; дотягивать	152	66	open-data
+película	noun	тонкая кожа, кожица, плёнка; анат. плева; перепонка; мембрана	151	67	open-data
+madrid	noun	Мадрид	146	68	open-data
+alguno	pron	какой-нибудь, какой-либо; какой-то	145	69	open-data
+cerrar	verb	закрывать; прикрывать, накрывать, укрывать; закрывать, замыкать, запирать (на ключ, на замок)	145	70	open-data
+dormir	verb	спать	143	71	open-data
+encontrar	verb	находить, обнаруживать; встречать (кого-либо), встречаться (с кем-либо); натыкаться, наталкиваться (на кого-либо, что-либо)	143	72	open-data
+vacaciones	noun	каникулы	140	73	open-data
+ayer	adv|noun	вчера; вчерашний день	139	74	open-data
+pasado	adj|noun	прошлое; грам. прошедшее время	136	75	open-data
+utilizar	verb	использовать, применять	134	76	open-data
+viajar	verb	путешествовать; ездить, разъезжать	134	77	open-data
+favor	noun	милость, одолжение; помощь, покровительство	133	78	open-data
+país	noun	страна, край, земля; страна, государство	133	79	open-data
+pasar	verb	проходить; сдавать (экзамен)	133	80	open-data
+mejor	adj|adv	лучший, более хороший; лучше	132	81	open-data
+restaurante	noun	ресторан	131	82	open-data
+seguir	verb	следовать, идти (за кем-либо, чем-либо); сопровождать, сопутствовать	131	83	open-data
+después	adv	после; потом, затем; позже	130	84	open-data
+padres	noun	родители	129	85	open-data
+calle	noun	улица	129	86	open-data
+presentar	verb	предъявлять; дарить	126	87	open-data
+algo	adv|noun|pron	что-либо, что-нибудь, что-то, кое-что, нечто; немного, несколько, чуть-чуть	124	88	open-data
+grande	adj	большой; великий	124	89	open-data
+nombre	noun	имя; название	124	90	open-data
+profesor	noun	учитель, преподаватель; профессор	124	91	open-data
+forma	noun	форма; внешность	123	92	open-data
+niño	adj|noun	мальчик; ребёнок, дитя, младенец	123	93	open-data
+persona	noun	персона; лицо; человек, особа, личность; грам. лицо (глагола)	122	94	open-data
+pequeño	adj	маленький, малый	122	95	open-data
+hoy	adv	сегодня	121	96	open-data
+beber	verb	пить; разг. пьянствовать	121	97	open-data
+rosa	noun	роза	120	98	open-data
+hermano	adj|noun	братский; родственный	120	99	open-data
+madre	noun	мать; матушка, монахиня	119	100	open-data
+ya	adv|conj	уже, уж (раньше) (; уже (сейчас)	118	101	open-data
+teléfono	noun	телефон, телефонный аппарат; телефонная связь	117	102	open-data
+levantar	verb	поднимать, повышать	117	103	open-data
+página	noun	страница	116	104	open-data
+domingo	noun	воскресенье	114	105	open-data
+abrir	verb	открывать, раскрывать; отворять, распахивать (окно, дверь и т. п.); отпирать	113	106	open-data
+nada	pron	ничто	112	107	open-data
+palabra	noun	слово; речь, разговор, выступление, слово	111	108	open-data
+vamos	intj	пошли!, поехали!; давай!, скорее!	110	109	open-data
+ciento	num	сто	110	110	open-data
+familia	noun	семья; семейство	109	111	open-data
+claro	adj	светлый, освещенный; ясный, понятный	109	112	open-data
+playa	noun	пляж	108	113	open-data
+aquí	adv	здесь, тут; сюда	107	114	open-data
+café	noun	кофейное дерево; кофе (зёрна, напиток)	107	115	open-data
+viaje	noun	поездка, путешествие; езда; путь, маршрут, рейс	107	116	open-data
+pedir	verb	просить; молить; просить милостыню	107	117	open-data
+luego	adv	тотчас, немедленно; затем, потом	106	118	open-data
+esperar	verb	ждать, ожидать; дожидаться; выжидать	106	119	open-data
+terminar	verb	кончать; кончаться	106	120	open-data
+hola	intj	привет	105	121	open-data
+siempre	adv	всегда, в любое время; разг. постоянно, вечно	105	122	open-data
+sábado	noun	суббота	105	123	open-data
+libro	noun	книга	105	124	open-data
+solo	adj	один, одинокий, уединённый; единственный	104	125	open-data
+hotel	noun	гостиница, отель	103	126	open-data
+pronombre	noun	местоимение	103	127	open-data
+foto	noun	разг. фото, фотокарточка, снимок	103	128	open-data
+agua	noun	вода	102	129	open-data
+ser	verb	быть, существовать	102	130	open-data
+lugar	noun	место; местность, населенный пункт	101	131	open-data
+llama	noun	пламя; пыл, страсть	101	132	open-data
+clase	noun	класс (помещение для занятий); урок, занятие	101	133	open-data
+mira	noun	прицел, мушка; мишень, цель	100	134	open-data
+número	noun	матем. число, цифра; число, количество	100	135	open-data
+piso	noun	этаж; пол	99	136	open-data
+poco	adj|adv|noun	мало, малый, небольшой, немногий; немногочисленный, малочисленный	99	137	open-data
+mes	noun	месяц	99	138	open-data
+acostar	verb	укладывать (в постель); класть, наклонять	97	139	open-data
+cada	adj|noun	каждый, всякий; можжевельник	96	140	open-data
+verano	noun	лето	96	141	open-data
+comida	noun	еда, пища; обед	96	142	open-data
+música	noun	музыка; музыканты; оркестр	95	143	open-data
+fin	noun	конец, предел; цель, намерение	95	144	open-data
+vocabulario	noun	словарь (обычно небольшой); чей-либо словарь, лексикон, словарный запас	93	145	open-data
+gramática	noun	грамматика	93	146	open-data
+texto	noun	текст	93	147	open-data
+dinero	noun	деньги; валюта; капитал, состояние	92	148	open-data
+treinta	num	тридцать	90	149	open-data
+ejercicio	noun	упражнение; гимнастика	89	150	open-data
+cerca	adv|noun	близко, вблизи, недалеко; поблизости; передний план (картины)	88	151	open-data
+alumno	noun	ученик, школьник	88	152	open-data
+pues	conj	ведь, поскольку, так как, потому что; итак, ну	87	153	open-data
+preferir	verb	предпочитать, отдавать предпочтение; превосходить, иметь преимущество	87	154	open-data
+autobús	noun	автобус	86	155	open-data
+usar	verb	применять, использовать, употреблять (что-либо); пользоваться (чем-либо); носить (одежду, обувь)	86	156	open-data
+oír	verb	слышать; слушать, выслушивать	86	157	open-data
+libre	adj	свободный, вольный, независимый; вольный, дерзкий; распущенный, нескромный	85	158	open-data
+hermana	noun	сестра (дочь тех же родителей)	85	159	open-data
+gracias	intj	спасибо	84	160	open-data
+barrio	noun	квартал, район	84	161	open-data
+mayor	adj|noun	больше, больший (сравн. и превосх. степень от grande); старший	84	162	open-data
+cosa	noun	вещь; дело	84	163	open-data
+contestar	verb	отвечать; подтверждать	84	164	open-data
+gente	noun	люди; народ	83	165	open-data
+cenar	verb	ужинать	81	166	open-data
+periódico	adj|noun	периодический; газета	80	167	open-data
+adjetivo	noun	грам. прилагательное, имя прилагательное	80	168	open-data
+fútbol	noun	спорт. футбол	78	169	open-data
+habitación	noun	жилище, жильё; комната	78	170	open-data
+joven	adj|noun	молодой; молодой человек, юноша	78	171	open-data
+planta	noun	растение; подошва, ступня	78	172	open-data
+crear	verb	создавать, творить	77	173	open-data
+padre	noun	отец	76	174	open-data
+marido	noun	муж, супруг	76	175	open-data
+mujer	noun	женщина; жена	76	176	open-data
+actividad	noun	деятельность, активность	76	177	open-data
+nacer	verb	рождаться	76	178	open-data
+andar	noun|verb	ходить; идти, шагать, ступать; ходьба; хождение	76	179	open-data
+quedar	verb	оставаться (где-либо); находиться, быть, располагаться (где-либо)	76	180	open-data
+cuarto	noun|num	четвёртый; четверть	75	181	open-data
+servir	verb	служить; прислуживать, обслуживать	75	182	open-data
+sol	noun	солнце; муз. соль (нота)	74	183	open-data
+fiesta	noun	веселье, радость; праздник, празднество	74	184	open-data
+estado	noun	состояние; положение, статус; истор. сословие	74	185	open-data
+metro	noun	метро; метр	73	186	open-data
+ninguno	adj|pron	никакой, ни один; никто	72	187	open-data
+tal	adj	такой	71	188	open-data
+vida	noun	жизнь, существование, пребывание в живых; жизнь, образ жизни; быт	71	189	open-data
+mil	num	тысяча	71	190	open-data
+mismo	adj	тот же, тот же самый, тот самый; такой же, одинаковый	71	191	open-data
+cuarenta	num	сорок	70	192	open-data
+leche	noun	молоко	70	193	open-data
+cocina	noun	кухня (помещение); кухня (еда)	70	194	open-data
+nuestro	pron	наш, свой (по отношению к нам	70	195	open-data
+normalmente	adv	нормально; обыкновенно	69	196	open-data
+ropa	noun	одежда, платье	69	197	open-data
+vino	noun	вино	69	198	open-data
+señor	adj|noun	господский, хозяйский; сеньор, господин (также обращение)	69	199	open-data
+parecer	noun|verb	показываться, появляться; обнаруживаться, находиться	68	200	open-data
+tan	adv	такой (перед полными прилагательными); так, столь (перед краткими прилагательными и наречиями)	66	201	open-data
+televisión	noun	телевидение	66	202	open-data
+colegio	noun	коллеж (колледж), школа, училище; коллегия, корпорация, профессиональное объединение	65	203	open-data
+pasa	noun	изюм	64	204	open-data
+baño	noun	ванна; ванная комната	64	205	open-data
+mundo	noun	мир (вселенная)	63	206	open-data
+responder	verb	отвечать (давать ответ); отвечать (нести ответственность)	63	207	open-data
+correcto	adj	правильный; корректный	63	208	open-data
+santo	adj|noun	религ. святой, священный; религ. святой (субстантивир.); праведник	63	209	open-data
+derecha	noun	правая рука; правая сторона	62	210	open-data
+camarero	noun	слуга, лакей; официант	62	211	open-data
+pueblo	noun	деревня, село; народ	62	212	open-data
+elegir	verb	выбирать	62	213	open-data
+pregunta	noun	вопрос	61	214	open-data
+médico	adj|noun	медицинский, врачебный; врач, лекарь; доктор; медик	61	215	open-data
+argentino	adj	аргентинский	61	216	open-data
+barcelona	noun	Барселона	60	217	open-data
+primero	num	первый	60	218	open-data
+futuro	adj|noun	будущее; грам. будущее время	60	219	open-data
+aire	noun	воздух; атмосфера; ветер	60	220	open-data
+casar	noun|verb	венчать; женить (мужчину), сочетать браком; выдавать замуж (женщину); соединять, сочетать, комбинировать	60	221	open-data
+algún	adj	какой-то, какой-либо, какой-нибудь	59	222	open-data
+podar	verb	обрезать, стричь, подстригать (деревья); сокращать, урезать	59	223	open-data
+media	noun	чулок; носок	58	224	open-data
+ejemplo	noun	пример	58	225	open-data
+hija	noun	дочь	58	226	open-data
+salar	verb	солить	58	227	open-data
+estudiante	noun	студент, учащийся; студентка	58	228	open-data
+ordenador	noun	компьютер	58	229	ai-filled
+tele	noun	телевизор (разг.)	58	230	ai-filled
+encantar	verb	заколдовывать; очаровывать, восхищать	57	231	open-data
+deportar	verb	депортировать	57	232	open-data
+problema	noun	проблема, задача; матем. задача	57	233	open-data
+desayunar	verb	завтракать	57	234	open-data
+comunicación	noun	общение; сообщение, извещение	56	235	open-data
+cultura	noun	культура, образование, просвещение; обработка (земли)	56	236	open-data
+mesa	noun	стол; геогр. столовая гора	56	237	open-data
+tranquilo	adj	спокойный; смирный; тихий; (о характере) ровный; уравновешенный	56	238	open-data
+cincuenta	num	пятьдесят	55	239	open-data
+allí	adv	там; туда (обозначает более определённое и более близкое место, чем allá)	55	240	open-data
+pelo	noun	волос; собир. волосы	55	241	open-data
+tanto	adv	столько	55	242	open-data
+plato	noun	тарелка, миска; блюдо (посуда)	55	243	open-data
+abuelo	noun	дед, дедушка; старик; дед, дедушка	55	244	open-data
+último	adj	последний; прошедший, прошлый	55	245	open-data
+llover	verb	идти (о дожде); протекать (о крыше и т.п.)	55	246	open-data
+avión	noun	самолёт	54	247	open-data
+ganar	verb	зарабатывать; выигрывать	54	248	open-data
+cambiar	verb	менять, обменивать; менять, изменять	54	249	open-data
+pensar	verb	думать, считать, полагать; думать, рассчитывать, намереваться; предполагать, замышлять	54	250	open-data
+alguien	pron	кто-то; некто; кто-нибудь; кто-либо	53	251	open-data
+oficina	noun	контора, канцелярия; бюро, офис, учреждение; мастерская, ателье	53	252	open-data
+centro	noun	центр (место); центр (учреждение, помещение)	53	253	open-data
+expresar	verb	выражать, высказывать; выражать (символом, знаком)	53	254	open-data
+respuesta	noun	ответ, отклик, реакция; реплика	53	255	open-data
+próximo	adj	близкий (по месту); ближайший (о времени); следующий (о годе, месяце)	53	256	open-data
+entrar	verb	входить, въезжать, попадать внутрь, проникать внутрь; перен. входить, помещаться, умещаться	53	257	open-data
+gerundio	noun	лингв. герундий	52	258	open-data
+lado	noun	сторона; бок	52	259	open-data
+habla	noun	речь, дар речи; язык, наречие	52	260	open-data
+tienda	noun	магазин, лавка; палатка	52	261	open-data
+grupo	noun	группа	52	262	open-data
+famoso	adj	знаменитый; известный	52	263	open-data
+salón	noun	гостиная; зал	52	264	ai-filled
+segundo	noun|num	второй; секунда	51	265	open-data
+ventana	noun	окно	51	266	open-data
+costar	verb	стоить	51	267	open-data
+rojo	adj	красный; рыжий	51	268	open-data
+junto	adj	совместный; вместе, совместно	51	269	open-data
+gafas	noun	очки	50	270	open-data
+información	noun	оповещение, уведомление, информирование; информация, сведения, данные	50	271	open-data
+momento	noun	момент, мгновение, миг	50	272	open-data
+jardín	noun	сад	50	273	open-data
+sentir	noun|verb	чувствовать, ощущать; чувствовать, испытывать, переживать	50	274	open-data
+falso	adj	неправильный, ошибочный	50	275	open-data
+invitar	verb	приглашать	50	276	open-data
+doce	num	двенадцать	49	277	open-data
+sesenta	num	шестьдесят	49	278	open-data
+mal	adv|noun	зло; вред	49	279	open-data
+hecho	noun	факт; дело, поступок	49	280	open-data
+pareja	noun		49	281	open-data
+verdura	noun	зелень (зеленый цвет); зелень, овощи	49	282	open-data
+objeto	noun	предмет, вещь; объект	49	283	open-data
+fruta	noun	фрукт	49	284	open-data
+importante	adj	важный, значительный	49	285	open-data
+dejar	verb	оставлять, бросать, покидать; класть, оставлять	49	286	open-data
+aprobar	verb	одобрять, разрешать; соглашаться	49	287	open-data
+vivo	adj	живой; живой, оживленный, энергичный	48	288	open-data
+hospital	noun	больница, госпиталь	48	289	open-data
+visto	adj|noun	увиденный; рассмотренный, просмотренный	48	290	open-data
+hacendar	verb	жаловать землю; жаловать поместье)	48	291	open-data
+nunca	adv	никогда	48	292	open-data
+novio	noun	жених; молодожён	48	293	open-data
+naranja	adj|noun	апельсин; оранжевый цвет	48	294	open-data
+acostarse	verb	ложиться спать	48	295	ai-filled
+comprobar	verb	калибровать, тарировать, эталонировать	47	296	open-data
+plaza	noun	площадь, плац; город	47	297	open-data
+blanco	adj	белый	47	298	open-data
+preparar	verb	приготовить, подготовить; готовить (обед)	47	299	open-data
+escuela	noun	школа (учебное заведение); училище	46	300	open-data
+toma	noun	принятие, приёмка; приём (лекарства, пищи)	46	301	open-data
+campo	noun	поле, пашня, степь; поле, сфера влияния	46	302	open-data
+teatro	noun	театр	46	303	open-data
+cena	noun	ужин	46	304	open-data
+carne	noun	мясо	46	305	open-data
+conversación	noun	разговор, беседа	46	306	open-data
+tardar	verb	запаздывать; медлить	46	307	open-data
+correo	noun	почта; почтальон; курьер	46	308	open-data
+azul	adj|noun	голубой цвет; синий цвет	46	309	open-data
+acción	noun	действие; поступок	46	310	open-data
+describir	verb	описывать	46	311	open-data
+vale	noun	вексель, чек; расписка; квитанция	45	312	open-data
+tren	noun	поезд, эшелон	45	313	open-data
+ángel	noun	религ. ангел	45	314	open-data
+bicicleta	noun	велосипед	45	315	open-data
+puerta	noun	дверь; ворота	45	316	open-data
+bailar	verb	танцевать, плясать	45	317	open-data
+premio	noun	награда, премия; приз; выигрыш (в лотерее и т. п.)	45	318	open-data
+visitar	verb	посещать	45	319	open-data
+verdadero	adj	настоящий, подлинный, истинный; правдивый, искренний	45	320	open-data
+río	noun	река	44	321	open-data
+empresa	noun	предприятие	44	322	open-data
+irregular	adj	неправильный	44	323	open-data
+jefe	noun	глава, руководитель, начальник, шеф; воен. командир	44	324	open-data
+color	noun	цвет	44	325	open-data
+méxico	noun	Мексика	43	326	open-data
+universidad	noun	университет	43	327	open-data
+cumpleaños	noun	день рождения	43	328	open-data
+señora	noun	сеньора, госпожа (также обращение к замужней женщине); хозяйка, владелица, обладательница	43	329	open-data
+examen	noun	экзамен	43	330	open-data
+parque	noun	парк	43	331	open-data
+estación	noun	время, период, сезон, время года; остановка, стоянка (в разн. знач.)	43	332	open-data
+apellido	noun	фамилия	43	333	open-data
+verde	adj|noun	зелёный; свежий, сочный (о растениях)	43	334	open-data
+levantarse	verb	вставать, подниматься	42	335	open-data
+mar	noun	употр. как с арт. м., так и ж. р. море; уйма, куча, тьма	42	336	open-data
+cuadro	noun	квадрат; картина	42	337	open-data
+sal	noun	кулин. соль; соль, остроумие, пикантность	42	338	open-data
+hombre	noun	человек; мужчина	42	339	open-data
+pronto	adj|adv	скорый, быстрый; живой, подвижный	41	340	open-data
+casi	adv	почти; едва, чуть не	41	341	open-data
+sopa	noun	суп	41	342	open-data
+tipo	noun	тип, вид; разг. тип, субъект	41	343	open-data
+peor	adj	хуже; худший, наихудший	41	344	open-data
+gusto	noun	вкус, вкусовое ощущение; перен. вкус, чувство изящного	41	345	open-data
+bonito	adj	красивый, милый, хорошенький	41	346	open-data
+necesitar	verb	вынуждать, заставлять, ставить перед необходимостью; нуждаться (в + предл. п.); испытывать потребность (в + предл. п.)	41	347	open-data
+recordar	verb	помнить; вспоминать	41	348	open-data
+antonio	noun	Антонио (мужское имя)	40	349	open-data
+infinitivo	noun	лингв. инфинитив, неопределённая форма	40	350	open-data
+novia	noun	невеста; новобрачная	40	351	open-data
+partido	noun	полит. партия	40	352	open-data
+desayuno	noun	завтрак	40	353	open-data
+amiga	noun	подруга, подружка; любовница, сожительница	40	354	open-data
+cantar	verb	петь; чирикать; щебетать; петь (о птицах)	40	355	open-data
+marta	noun	зоол. куница (лат. martes)	39	356	open-data
+pan	noun	хлеб	39	357	open-data
+frío	adj|noun	холод; холодный	39	358	open-data
+zapatos	noun	форма именительного падежа множественного числа существительного zapato	39	359	open-data
+así	adv	так, таким образом; выражает усиление так, настолько, до того	39	360	open-data
+pronunciación	noun	произношение	39	361	open-data
+ortografía	noun	лингв. орфография; чертёж, план	39	362	open-data
+pescado	noun	рыба (пойманная)	39	363	open-data
+bastante	adj|adv	достаточный; изрядный, немалый, порядочный	39	364	open-data
+silla	noun	стул; седло	39	365	open-data
+repetir	verb	повторять; воспроизводить; репетировать	39	366	open-data
+caro	adj	дорогой, дорогостоящий; дорогой, милый, любимый	39	367	open-data
+concierto	noun	согласованность, слаженность, гармония; договорённость, соглашение	39	368	open-data
+acabar	verb	кончать, завершать; кончаться	39	369	open-data
+once	num	одиннадцать	38	370	open-data
+do	noun	муз. нота до	38	371	open-data
+izquierda	noun	левая рука; левая сторона	38	372	open-data
+piscina	noun	рыбный садок; бассейн (для купания)	38	373	open-data
+vecino	adj|noun	сосед; соседний, ближайший	38	374	open-data
+largo	adj	длинный; долгий, длительный	38	375	open-data
+museo	noun	музей	38	376	open-data
+banco	noun	банк; скамья	38	377	open-data
+patio	noun	патио (внутренний двор); театр. партер	38	378	open-data
+francés	adj|noun	французский; француз	38	379	open-data
+veinte	num	двадцать	37	380	open-data
+temprano	adv	рано	37	381	open-data
+lunes	noun	понедельник	37	382	open-data
+queda	noun	начало комендантского часа; колокольный звон (извещающий о начале комендантского часа)	37	383	open-data
+cabeza	noun	голова; головка изделия вроде булавки, болта, молотка; шляпка гвоздя	37	384	open-data
+julio	noun	июль	37	385	open-data
+alto	adj|adv|noun	высокий, большой; высокий, рослый, высокого роста	37	386	open-data
+curso	noun	курс, направление; валютный курс, котировка	37	387	open-data
+plan	noun	план; замысел, проект; график, диаграмма, схема	37	388	open-data
+inglés	adj|noun	английский; англичанин	37	389	open-data
+alemán	adj|noun	немецкий; немец	37	390	open-data
+lavar	verb	мыть; стирать	37	391	open-data
+tocar	verb	трогать, касаться; играть (на музыкальном инструменте)	37	392	open-data
+despertar	verb	будить, пробуждать; перен. пробуждать, возбуждать (чувства, интерес)	37	393	open-data
+zumo	noun	сок (фруктовый)	37	394	ai-filled
+recepcionista	noun	администратор (на ресепшене)	37	395	ai-filled
+pantalones	noun	штаны	36	396	open-data
+rápido	adj	скорый, быстрый, стремительный; фотогр. высокочувствительный (о плёнке)	36	397	open-data
+mano	noun	анат. рука (кисть)	36	398	open-data
+parte	noun	часть, доля; часть (раздел книги)	36	399	open-data
+director	noun	директор, управляющий, заведующий	36	400	open-data
+mirar	verb	смотреть, глядеть	35	401	open-data
+sevilla	noun	Севилья	34	402	open-data
+internet	noun	интернет	34	403	open-data
+chico	noun	мальчик	34	404	open-data
+ensalada	noun	салат	34	405	open-data
+horario	noun	расписание, график	34	406	open-data
+conducir	verb	вести, сопровождать; вести, управлять (машиной)	34	407	open-data
+buscar	verb	искать, разыскивать	34	408	open-data
+descansar	verb	отдыхать	34	409	open-data
+recibir	verb	получать, принимать; принимать (гостей, посетителей)	34	410	open-data
+vender	verb	продавать; предавать, выдавать	34	411	open-data
+aeropuerto	noun	аэропорт	33	412	open-data
+calor	noun	тепло, теплота; жара	33	413	open-data
+compra	noun	покупка	33	414	open-data
+estilo	noun		33	415	open-data
+alta	noun	искусств. альта (старинный испанский танец); поступление (возвращение) на (военную) службу; вступление, зачисление (в организацию, в партию)	33	416	open-data
+ordenar	verb	приказывать; распоряжаться; устраивать, приводить в порядок	33	417	open-data
+ala	noun	анат. крыло	33	418	open-data
+simpático	adj	симпатичный, милый; приятный, славный	33	419	open-data
+celebrar	verb	праздновать, отмечать; совершать, отправлять (церемонию, обряд)	33	420	open-data
+traducir	verb	переводить (с одного языка на другой)	33	421	open-data
+salud	noun	здоровье; в роли междометия — здравствуй!, здравствуйте!, салют!, привет!	32	422	open-data
+quince	num	пятнадцать	32	423	open-data
+paloma	noun	голубь	32	424	open-data
+viernes	noun	пятница	32	425	open-data
+nadie	noun|pron	никто; пренебр. ничтожество, никто; ноль	32	426	open-data
+periodista	noun	журналист	32	427	open-data
+cuenta	noun	счёт, расчёт, вычисление; счёт (платёжный документ)	32	428	open-data
+edad	noun	возраст; век, эпоха	32	429	open-data
+transporte	noun	перемещение, переноска, перевозка; транспорт	32	430	open-data
+boda	noun	свадьба	32	431	open-data
+cansar	verb	утомлять; надоедать, наскучивать	32	432	open-data
+favorito	adj|noun	излюбленный, любимый; фаворит (тж о лошади на скачках)	32	433	open-data
+idioma	noun	язык (средство общения); лингв. идиома	32	434	open-data
+vario	adj	различный, разный, разнообразный; изменчивый, непостоянный	32	435	open-data
+desear	verb	хотеть, желать; стремиться (к); мечтать (о); желать (кому-либо удачи, успеха и т. п.); высказывать пожелание	32	436	open-data
+móvil	noun	мобильный телефон	32	437	ai-filled
+profesión	noun	профессия	32	438	ai-filled
+casado	adj	женатый, замужняя	32	439	ai-filled
+parís	noun	Париж	31	440	open-data
+fueron	verb	форма прошедшего времени третьего лица множественного числа изъявительного наклонения глагола ser; форма прошедшего времени третьего лица множественного числа изъявительного наклонения глагола ir	31	441	open-data
+iglesia	noun	церковь	31	442	open-data
+camisa	noun	рубаха, рубашка, сорочка	31	443	open-data
+dependiente	noun	продавец	31	444	open-data
+estupendo	adj	поразительный; потрясающий, умопомрачительный	31	445	open-data
+isla	noun	геогр. остров	31	446	open-data
+diálogo	noun	диалог	31	447	open-data
+primo	adj|adv|noun	двоюродный брат, кузен; пренебр. простак; лопух; дурачок	31	448	open-data
+pintar	verb	писать (красками); красить; окрашивать (в какой-либо цвет)	31	449	open-data
+deber	noun|verb	долг, обязанность; долженствовать	31	450	open-data
+traer	verb	приносить; привозить; привлекать, притягивать (к себе)	31	451	open-data
+correspondiente	adj	соответствующий	31	452	ai-filled
+cero	noun|num	ноль, нуль; ноль, нуль	30	453	open-data
+final	adj|noun	конец, окончание, финал; конечный, окончательный, финальный	30	454	open-data
+acuerdo	noun	соглашение; согласие	30	455	open-data
+guerra	noun	война; испанская фамилия	30	456	open-data
+ojo	noun	глаз	30	457	open-data
+barato	adj	дешёвый	30	458	open-data
+freír	verb	жарить	30	459	open-data
+adecuado	adj	подходящий, соответствующий	30	460	ai-filled
+ochenta	num	восемьдесят	29	461	open-data
+lejos	adv|noun	далеко; вид издали	29	462	open-data
+subrayar	verb	подчёркивать; подчёркивать, делать акцент (на чём-либо)	29	463	open-data
+directo	adj	прямой, непосредственный	29	464	open-data
+costa	noun	берег (морской), побережье	29	465	open-data
+equipo	noun	снаряжение, оснащение, экипировка; оборудование	29	466	open-data
+montaña	noun	геогр. гора	29	467	open-data
+pista	noun	след; площадка; поле	29	468	open-data
+obra	noun	труд, работа, дело; произведение	29	469	open-data
+helado	adj|noun	холодный, ледяной; перен. застывший, оцепенелый	29	470	open-data
+kilómetro	noun	километр	29	471	open-data
+nota	noun	заметка, примечание; отметка, оценка	29	472	open-data
+enviar	verb	посылать, отправлять	29	473	open-data
+limpiar	verb	чистить, очищать; мыть, убирать	29	474	open-data
+cuaderno	noun	тетрадь	28	475	open-data
+además	adv	вдобавок, кроме того, более того	28	476	open-data
+noventa	num	девяносто	28	477	open-data
+gimnasio	noun	спортзал	28	478	open-data
+tenis	noun		28	479	open-data
+postre	noun	десерт	28	480	open-data
+setenta	num	семьдесят	28	481	open-data
+mayoría	noun	большинство; совершеннолетие	28	482	open-data
+femenino	adj	женский; женственный	28	483	open-data
+perro	adj|noun	собака; пёс (также ругательство); надувательство, обман	28	484	open-data
+cara	noun	лицо	28	485	open-data
+corto	adj	короткий; краткий, кратковременный	28	486	open-data
+minuto	adj|noun	минута; маленький, крошечный, мелкий	28	487	open-data
+soltero	noun		28	488	open-data
+fumar	verb	курить	28	489	open-data
+precioso	adj	дорогой, ценный	28	490	open-data
+queso	noun	кулин. сыр	27	491	open-data
+fuera	adv	снаружи; наружу	27	492	open-data
+historia	noun	история (прошлое); история (наука))	27	493	open-data
+farmacia	noun	аптека	27	494	open-data
+arroz	noun	рис	27	495	open-data
+abuela	noun	бабушка	27	496	open-data
+medio	adj|noun	середина; средство	27	497	open-data
+conocido	adj|noun	известный, знакомый; известный, знаменитый	27	498	open-data
+mediterráneo	adj	средиземноморский, средиземный	27	499	open-data
+pasear	verb	гулять	27	500	open-data
+dibujo	noun	чертёж; рисунок	27	501	open-data
+gastar	verb	тратить, расходовать; носить (усы, бороду, очки)	27	502	open-data
+preocupar	verb	беспокоить, волновать, заботить, тревожить; настраивать (кого-л.)	27	503	open-data
+nacionalidad	noun	национальность, гражданство	27	504	ai-filled
+dieta	noun	диета	26	505	open-data
+hablando	verb	говоря	26	506	open-data
+especial	adj	специальный; особый; особого назначения; особенный	26	507	open-data
+tapa	noun	крышка	26	508	open-data
+estudio	noun	учёба, учение; изучение, штудирование	26	509	open-data
+patata	noun	картофель	26	510	open-data
+moderno	adj	современный, новейший	26	511	open-data
+realizar	verb	выполнять, осуществлять, реализовать	26	512	open-data
+cantante	noun	певец, певица	26	513	ai-filled
+garaje	noun	гараж	26	514	ai-filled
+paella	noun	паэлья	26	515	ai-filled
+anterior	adj	предыдущий	26	516	ai-filled
+sur	noun	юг	25	517	open-data
+espera	noun	ожидание (действие)	25	518	open-data
+instrucción	noun	следствие, расследование	25	519	open-data
+mayo	noun	май	25	520	open-data
+dado	noun	кость (игральная); кубик (игральный), костяшка (домино); техн. сухарь, втулка, вкладыш	25	521	open-data
+policía	noun	общественный порядок; полиция, отделение полиции	25	522	open-data
+flor	noun	ботан. цветок	25	523	open-data
+igual	adj	равный; одинаковый, такой же	25	524	open-data
+espalda	noun	анат. спина; спинка какой-либо одежды	25	525	open-data
+discoteca	noun	дискотека	25	526	open-data
+limón	noun	ботан. лимон	25	527	open-data
+antiguo	adj	древний, старинный; античный	25	528	open-data
+tomate	noun	помидор, томат; плантация по выращиванию помидоров	25	529	open-data
+regalo	noun	подарок, дар	25	530	open-data
+canción	noun	песня	25	531	open-data
+extranjero	adj	иностранный	25	532	open-data
+brasileño	adj	бразильский	25	533	open-data
+girar	verb	кулин. поворачивать	25	534	open-data
+acordar	verb	решать, принимать решение; постановлять; напоминать (о)	25	535	open-data
+divertido	adj	весёлый, забавный	25	536	ai-filled
+encima	adv	сверху; наверху; кроме того, впридачу	24	537	open-data
+delante	adv	впереди	24	538	open-data
+té	noun	чай	24	539	open-data
+ingrediente	noun	ингредиент	24	540	open-data
+cien	num	сто	24	541	open-data
+menor	adj	меньший (превосх. степень от pequeño); младший	24	542	open-data
+niña	noun	девочка, малютка, малышка; девушка	24	543	open-data
+imaginar	verb	воображать, представлять, измышлять, изобретать	24	544	open-data
+perdonar	verb	прощать, извинять	24	545	open-data
+mapa	noun	карта (географическая)	24	546	open-data
+edificio	noun	здание	24	547	open-data
+expresión	noun	выражение; отражение; отображение; выражение, оборот речи	24	548	open-data
+preposición	noun	лингв. предлог	24	549	open-data
+aburrir	verb	надоедать, наскучивать; утомлять, наводить скуку	24	550	open-data
+chica	noun	девочка	24	551	open-data
+morir	verb	умереть	24	552	open-data
+rey	noun	король; шахм. король	24	553	open-data
+plátano	noun	ботан. платан (лат. platanus)	24	554	open-data
+soler	verb	привыкнуть, иметь привычку, иметь обыкновение, обычно делать что-л.; обычно случаться	24	555	open-data
+rico	adj	богатый; богатый, обильный, изобильный	24	556	open-data
+encantado	adj	восхищённый, восторженный	23	557	open-data
+tabla	noun	доска; таблица	23	558	open-data
+brasil	noun	Бразилия	23	559	open-data
+novecientos	num	девятьсот	23	560	open-data
+valencia	noun	Валенсия; хим. валентность	23	561	open-data
+cuba	noun	Куба	23	562	open-data
+ira	noun	гнев	23	563	open-data
+secretaria	noun	секретарша	23	564	open-data
+martes	noun	вторник	23	565	open-data
+agosto	noun	август	23	566	open-data
+adónde	adv	куда?	23	567	open-data
+millones	num	форма множественного числа числительного millón	23	568	open-data
+género	noun	вид, род, сорт; грам. род	23	569	open-data
+dato	noun	данное, единица информации	23	570	open-data
+supermercado	noun		23	571	open-data
+baja	noun	понижение, снижение, падение, уменьшение; воен. потеря, урон	23	572	open-data
+clásico	adj	классический	23	573	open-data
+vuelta	noun	оборот; поворот; возвращение, возврат	23	574	open-data
+parada	noun		23	575	open-data
+línea	noun	линия; черта, полоса, штрих; строка, строчка	23	576	open-data
+ruido	noun	шум	23	577	open-data
+hábito	noun	обычай	23	578	open-data
+gato	noun	кот; мышеловка	23	579	open-data
+precio	noun	цена	23	580	open-data
+personaje	noun	персонаж, действующее лицо	23	581	open-data
+sucio	adj	грязный, загрязнённый; грязный, неприличный, подлый	23	582	open-data
+contar	verb	считать, подсчитывать; рассказывать	23	583	open-data
+navegar	verb	плавать (на судне); сёрфить в интернете	23	584	ai-filled
+granada	noun	гранат (Punica granatum); ручная граната	22	585	open-data
+entrevista	noun	интервью	22	586	open-data
+aceite	noun	растительное или минеральное масло; животный жир	22	587	open-data
+comedor	noun	столовая; обжора	22	588	open-data
+cama	noun	кровать	22	589	open-data
+casarse	verb	жениться; выходить замуж	22	590	open-data
+fernando	noun	испанское мужское имя	22	591	open-data
+vendedor	adj|noun	продающий, торгующий; продавец, торговец	22	592	open-data
+luz	noun	свет; освещение	22	593	open-data
+armario	noun	шкаф	22	594	open-data
+marco	noun		22	595	open-data
+pintor	noun	художник, живописец	22	596	open-data
+regalar	verb	дарить	22	597	open-data
+pagar	verb	платить	22	598	open-data
+animal	noun	животное	22	599	open-data
+llave	noun	ключ; скобка (фигурная)	22	600	open-data
+artículo	noun	грам. артикль; статья (газетная)	22	601	open-data
+diferente	adj	разный, различный	22	602	open-data
+seguro	adj	безопасный, надёжный; уверенный, твёрдый; убеждённый	22	603	open-data
+entrada	noun	вход, въезд (место); вход, въезд, вступление (действие)	22	604	open-data
+coger	verb	брать, взять; собирать (урожай)	22	605	open-data
+distinto	adj	отличный (от чего-либо), различный; ясный, отчётливый	22	606	open-data
+molestar	verb	мешать (быть помехой); надоедать, докучать, досаждать	22	607	open-data
+moto	noun	мотоцикл	22	608	ai-filled
+dieciséis	num	шестнадцать	21	609	open-data
+jueves	noun	четверг	21	610	open-data
+perú	noun	геогр. Перу	21	611	open-data
+doctor	noun	разг. врач, доктор; доктор (ученая степень)	21	612	open-data
+mientras	adv|conj	пока, между тем (как); в то время как; тем временем; пока	21	613	open-data
+vivido	verb	прожитый	21	614	open-data
+cafetería	noun	кафе, кофейня	21	615	open-data
+diccionario	noun	словарь	21	616	open-data
+nadar	verb	плавать	21	617	open-data
+alimento	noun	пища, еда	21	618	open-data
+rubio	noun		21	619	open-data
+medicina	noun	медицина; лекарство	21	620	open-data
+sillón	noun	кресло	21	621	open-data
+vaso	noun	стакан; ваза	21	622	open-data
+presidente	noun	президент; председатель	21	623	open-data
+actor	noun	актёр	21	624	open-data
+noticia	noun	сведение, сообщение, известие, новость; извещение, уведомление; понятия, представления	21	625	open-data
+aquel	adj	тот	21	626	open-data
+negro	adj	чёрный	21	627	open-data
+carta	noun	письмо; грамота, свидетельство	21	628	open-data
+letra	noun	буква; полигр. литера; шрифт	21	629	open-data
+andaluz	adj	андалузский, андалусийский	21	630	open-data
+nevar	verb	идти (о снеге)	21	631	open-data
+perder	verb	терять, утрачивать (что-либо); лишаться (кого-либо, чего-либо); тратить; переводить, растрачивать, расточать	21	632	open-data
+zona	noun	зона, район	21	633	ai-filled
+sofá	noun	диван	21	634	ai-filled
+chocolate	noun	шоколад	21	635	ai-filled
+recto	adj	прямой	21	636	ai-filled
+detrás	adv	сзади, позади	20	637	open-data
+informática	noun	информатика	20	638	open-data
+taxi	noun	такси	20	639	open-data
+fácil	adj	лёгкий, нетрудный	20	640	open-data
+demasiado	adv	слишком, чересчур	20	641	open-data
+ahí	adv	здесь, тут, там (означает место вблизи собеседника); туда	20	642	open-data
+vaquero	noun	пастух	20	643	open-data
+junio	noun	июнь	20	644	open-data
+cruz	noun	крест	20	645	open-data
+verdad	noun	правда; истина; правдивость, правильность; правота	20	646	open-data
+todavía	adv	ещё, всё ещё, до сих пор; тем не менее, всё же, однако	20	647	open-data
+europa	noun	геогр. Европа	20	648	open-data
+comido	verb	съеденный	20	649	open-data
+siglo	noun	век, столетие	20	650	open-data
+taxista	noun	таксист (таксистка), водитель такси	20	651	open-data
+capital	noun	капитал; столица	20	652	open-data
+paseo	noun	прогулка	20	653	open-data
+puesto	noun	палатка (торговая), ларёк, киоск; место	20	654	open-data
+tango	noun	танго	20	655	open-data
+fuerte	adj|noun	сильный; крепкий	20	656	open-data
+costumbre	noun		20	657	open-data
+apartamento	noun	квартира	20	658	open-data
+enfermo	adj|noun	больной; больной	20	659	open-data
+tostada	noun		20	660	open-data
+novela	noun	роман, повесть	20	661	open-data
+situación	noun	обстановка, положение, ситуация; положение, местонахождение	20	662	open-data
+deseo	noun	желание, стремление; пожелание	20	663	open-data
+malo	adj	плохой, дурной, скверный; злой	20	664	open-data
+aprender	verb	учить, изучать	20	665	open-data
+fotografía	noun	фотография	20	666	open-data
+arreglar	verb	аранжировать	20	667	open-data
+cortar	verb	резать, разрезать, отрезать; рубить	20	668	open-data
+jamón	noun	хамон, ветчина	20	669	ai-filled
+público	adj	общественный, публичный	20	670	ai-filled
+marcha	noun	ход, движение; марш, поход	19	671	open-data
+modelo	noun		19	672	open-data
+catorce	num	четырнадцать	19	673	open-data
+sentarse	verb	садиться, сесть	19	674	open-data
+arriba	adv|intj	вверх, наверх; вверху, наверху	19	675	open-data
+radio	noun	радиус; техн. спица	19	676	open-data
+entonces	adv	тогда, в то время, в ту пору; тогда, в таком случае, значит; стало быть	19	677	open-data
+abril	noun	апрель; год (по отношению к молодому человеку)	19	678	open-data
+diciembre	noun	декабрь; декабрь	19	679	open-data
+autoevaluación	noun	самооценка	19	680	open-data
+mamá	noun	разг. мама	19	681	open-data
+norte	noun	север; норд (северный ветер)	19	682	open-data
+transcripción	noun	лингв. транскрипция	19	683	open-data
+cerveza	noun	пиво	19	684	open-data
+barco	noun	судно, корабль	19	685	open-data
+guitarra	noun	гитара	19	686	open-data
+éxito	noun	успех	19	687	open-data
+general	adj|noun	общий, всеобщий; генеральный	19	688	open-data
+falda	noun	юбка	19	689	open-data
+planeta	noun	астрон. планета	19	690	open-data
+personal	adj|noun	личный, персональный; персонал	19	691	open-data
+contrario	adj	противоположный; противоречащий, противный; неблагоприятный, противный; противоречивый	19	692	open-data
+huevo	noun	яйцо	19	693	open-data
+anillo	noun	кольцо	19	694	open-data
+cocer	verb	варить, кипятить; вариться, кипеть	19	695	open-data
+dormitorio	noun	спальня	19	696	ai-filled
+disco	noun	диск; дискотека	19	697	ai-filled
+siesta	noun	сиеста, послеобеденный сон	19	698	ai-filled
+catedral	noun	собор	19	699	ai-filled
+montar	verb	садиться (на транспорт); собирать	19	700	ai-filled
+ducharse	verb	принимать душ	19	701	ai-filled
+dirección	noun	руководство; управление, дирекция	18	702	open-data
+invierno	noun	зима	18	703	open-data
+viento	noun	ветер; воздух, атмосфера	18	704	open-data
+población	noun	население; населённый пункт	18	705	open-data
+octubre	noun	октябрь	18	706	open-data
+alfonso	noun	Альфонсо	18	707	open-data
+piano	noun	муз. фортепиано (фортепьяно)	18	708	open-data
+londres	noun	Лондон	18	709	open-data
+febrero	noun	февраль	18	710	open-data
+septiembre	noun	сентябрь	18	711	open-data
+frigorífico	noun	холодильник	18	712	open-data
+dentro	adv	внутри	18	713	open-data
+luna	noun	луна	18	714	open-data
+corregir	verb	корректировать; исправлять	18	715	open-data
+producto	noun	продукт (в разных значениях); результат	18	716	open-data
+botella	noun	бутылка	18	717	open-data
+llamado	noun	зов, призыв	18	718	open-data
+mercado	noun	рынок, базар	18	719	open-data
+lengua	noun	язык; язык	18	720	open-data
+cocinero	noun	повар	18	721	open-data
+ducha	noun		18	722	open-data
+consejo	noun	совет, указание; совет (организация)	18	723	open-data
+dulce	adj|noun	сладкий; пресный (о воде, пище)	18	724	open-data
+principal	adj|noun	главный, главенствующий; основной; первый (среди прочих)	18	725	open-data
+pie	noun	анат. нога, стопа, ступня (человека); нога, лапа, лапка (животного)	18	726	open-data
+marrón	adj	коричневый	18	727	open-data
+descripción	noun	характеристика (описание)	18	728	open-data
+mexicano	adj	мексиканский	18	729	open-data
+escritor	noun	писатель	18	730	open-data
+ayudar	verb	помогать, оказывать помощь кому-либо, вспомошествовать; содействовать, покровительствовать кому-либо; поддерживать кого-либо	18	731	open-data
+oscuro	adj	тёмный, мрачный; тёмный (о цвете)	18	732	open-data
+conseguir	verb	добывать, доставать; приобретать; раздобывать; получать, заполучать; достигать, добиваться; переводится также с помощью безличн. конструкций с гл. удаваться	18	733	open-data
+echar	verb	бросать, кидать, метать; выбрасывать	18	734	open-data
+cliente	noun	клиент	18	735	ai-filled
+tarjeta	noun	карточка (банковская, открытка)	18	736	ai-filled
+opción	noun	вариант, выбор	18	737	ai-filled
+paraguas	noun	зонт	18	738	ai-filled
+nevera	noun	холодильник	18	739	ai-filled
+amable	adj	любезный, приветливый	18	740	ai-filled
+doble	adj	двойной	18	741	ai-filled
+espejo	noun	зеркало	17	742	open-data
+veinticinco	num	двадцать пять	17	743	open-data
+salsa	noun	соус	17	744	open-data
+egipto	noun	Египет	17	745	open-data
+afirmación	noun	утверждение	17	746	open-data
+sitio	noun	место; местность	17	747	open-data
+difícil	adj	трудный	17	748	open-data
+sílaba	noun	слог (часть слова)	17	749	open-data
+electrónico	adj	электронный	17	750	open-data
+bolígrafo	noun	шариковая ручка	17	751	open-data
+arte	noun	искусство, творчество; искусство, мастерство; умение	17	752	open-data
+maleta	noun	чемодан	17	753	open-data
+salida	noun	выход, выезд, вылет; выход (место)	17	754	open-data
+brazo	noun	рука (от плеча до кисти); лапа	17	755	open-data
+idea	noun	идея	17	756	open-data
+experiencia	noun	опыт, опытность	17	757	open-data
+ruidoso	adj	громкий, шумный	17	758	open-data
+aparecer	verb	появляться	17	759	open-data
+vela	noun	парус	17	760	open-data
+peruano	adj	перуанский	17	761	open-data
+funcionar	verb	функционировать, действовать, работать	17	762	open-data
+lavadora	noun	стиральная машина	17	763	ai-filled
+camiseta	noun	футболка	17	764	ai-filled
+enfrente	adv	напротив	17	765	ai-filled
+trece	num	тринадцать	16	766	open-data
+debajo	adv	внизу	16	767	open-data
+alegre	adj	весёлый, радостный	16	768	open-data
+nublado	noun	метеорол. облачность	16	769	open-data
+lotería	noun	лотерея	16	770	open-data
+pepe	adj|noun	плохая (безвкусная) дыня; сиротский	16	771	open-data
+baloncesto	noun	баскетбол	16	772	open-data
+uso	noun	употребление, пользование, использование, применение; навык, опыт; практика	16	773	open-data
+reloj	noun	часы	16	774	open-data
+cocinar	verb	готовить (еду)	16	775	open-data
+elegante	adj	изящный, элегантный; изысканный	16	776	open-data
+pirámide	noun	геометр. пирамида	16	777	open-data
+doler	verb	болеть (о частях и органах тела)	16	778	open-data
+reunión	noun	собрание (заседание); соединение, объединение	16	779	open-data
+afirmativo	adj	положительный, утвердительный	16	780	open-data
+interesante	adj	интересный; занимательный	16	781	open-data
+vivienda	noun	жильё, жилище; квартира; дом	16	782	open-data
+papel	noun	бумага; документ	16	783	open-data
+orden	noun	порядок, упорядоченность; порядок, черёд, последовательность	16	784	open-data
+ajo	noun	ботан. чеснок; долька чеснока	16	785	open-data
+imagen	noun	изображение; образ, картина	16	786	open-data
+musical	adj|noun	музыкальный; мюзикл	16	787	open-data
+dedo	noun	анат. палец; старинная мера длины	16	788	open-data
+decidir	verb	решать (принимать решение)	16	789	open-data
+bocadillo	noun	бутерброд, сэндвич	16	790	ai-filled
+nervioso	adj	нервный	16	791	ai-filled
+diecinueve	num	девятнадцать	15	792	open-data
+judía	adj	еврейский	15	793	open-data
+ecuador	noun	экватор	15	794	open-data
+guía	noun	экскурсовод, гид	15	795	open-data
+sonido	noun	звук, тон, звучание	15	796	open-data
+tilde	noun	тильда	15	797	open-data
+sa	abbrev	юр. сокр. от sociedad anónima; ООО; общество с ограниченной ответственностью	15	798	open-data
+lista	noun	перечень, список, опись; перекличка	15	799	open-data
+conductor	noun	физ. проводник	15	800	open-data
+terraza	noun	уступ	15	801	open-data
+camino	noun	дорога, путь во всех значениях; дорожка, тропинка	15	802	open-data
+exposición	noun	выставка, экспозиция; письменное заявление	15	803	open-data
+limpio	adj	чистый, опрятный; чистый (без примеси)	15	804	open-data
+cómodo	adj	удобный; комфортабельный; чувствующий себя удобно, уютно; довольный, удовлетворённый	15	805	open-data
+carrera	noun	бег; беговая дорожка; трек; скаковой круг	15	806	open-data
+paciente	noun	мед. пациент	15	807	open-data
+delgado	adj	худой, худощавый; тонкий, изящный	15	808	open-data
+mío	pron	мой	15	809	open-data
+volar	verb	летать	15	810	open-data
+lápiz	noun	карандаш	15	811	open-data
+recuerdo	noun	воспоминание, память; напоминание, памятка	15	812	open-data
+tío	noun	дядя	15	813	open-data
+guardar	verb	держать, хранить; охранять, сторожить	15	814	open-data
+madrileño	adj	мадридский	15	815	open-data
+vuestro	pron	ваш, свой (по отношению к вам); ваш	15	816	open-data
+bar	noun	бар	15	817	ai-filled
+párrafo	noun	абзац	15	818	ai-filled
+rocío	noun	роса	14	819	open-data
+diecisiete	num	семнадцать	14	820	open-data
+cordero	noun	ягнёнок	14	821	open-data
+plano	adj|noun	плоскость; плоский	14	822	open-data
+toca	noun	шляпка, шапочка	14	823	open-data
+moreno	noun		14	824	open-data
+serio	adj	серьёзный	14	825	open-data
+milímetro	noun	миллиметр	14	826	open-data
+selva	noun	сельва, тропический лес	14	827	open-data
+cuerpo	noun	матем., физ., хим. тело; тело, туловище, корпус	14	828	open-data
+coma	noun	мед. кома; астрон. кома (газовое и пылевое облако, окружающее ядро кометы)	14	829	open-data
+enero	noun	январь	14	830	open-data
+marzo	noun	март	14	831	open-data
+tierra	noun	Земля, земной шар; земля, материк, суша	14	832	open-data
+humor	noun	юмор	14	833	open-data
+guajiro	noun	крестьянин; деревенщина, мужлан	14	834	open-data
+oración	noun	речь (оратора); молитва	14	835	open-data
+excursión	noun	поездка; экскурсия	14	836	open-data
+pendiente	noun	серьга, серёжка	14	837	open-data
+ciencia	noun	сведение, знание; наука	14	838	open-data
+resto	noun	сдача, остаток; остальное	14	839	open-data
+ancho	adj|noun	широкий; просторный, свободный	14	840	open-data
+programa	noun	программа; план; проект	14	841	open-data
+pierna	noun	анат. нога (вся)	14	842	open-data
+guapo	adj	смелый, дерзкий; нарядный, щеголеватый	14	843	open-data
+pimiento	noun	перец (рода Capsicum, стручковый, как острый, так и сладкий)	14	844	open-data
+revista	noun	журнал; просмотр, проверка	14	845	open-data
+nacional	adj	национальный	14	846	open-data
+correr	verb	бегать; бежать; мчаться, нестись	14	847	open-data
+enfermedad	noun	болезнь, заболевание, недуг; перен. болезнь, отклонение от нормы, расстройство, нарушение	14	848	open-data
+marroquí	adj	марокканский	14	849	open-data
+cuidar	verb	заботиться, ухаживать; охранять	14	850	open-data
+sacar	verb	извлекать; вынимать, вытаскивать, выкладывать; выводить, вывозить	14	851	open-data
+incluir	verb	включать, содержать в себе; включать, прилагать	14	852	open-data
+parar	verb	(тж. pararse) останавливаться; остановить	14	853	open-data
+romper	verb	ломать, разламывать, проламывать; разбивать	14	854	open-data
+picar	verb	колоть, укалывать, протыкать (иглой и т.п.); ранить пикой (быка в корриде)	14	855	open-data
+menú	noun	меню	14	856	ai-filled
+ópera	noun	опера	14	857	ai-filled
+gazpacho	noun	гаспачо	14	858	ai-filled
+accidente	noun	авария; несчастный случай	14	859	ai-filled
+saludar	verb	приветствовать, здороваться	14	860	ai-filled
+bañarse	verb	купаться; принимать ванну	14	861	ai-filled
+francia	noun	Франция	13	862	open-data
+dieciocho	num	восемнадцать	13	863	open-data
+nosotras	pron	мы	13	864	open-data
+oliva	noun	олива	13	865	open-data
+lavabo	noun	умывальник; умывальная комната, туалет	13	866	open-data
+rock	noun	рок-музыка, рок	13	867	open-data
+cebolla	noun	лук (растение); луковица	13	868	open-data
+flamenco	noun	фламинго	13	869	open-data
+estómago	noun	желудок, живот	13	870	open-data
+noviembre	noun	ноябрь	13	871	open-data
+azúcar	noun	сахар; хим. сахарид, углевод	13	872	open-data
+chaqueta	noun	пиджак, жакет, куртка	13	873	open-data
+acentuación	noun	акцентирование, акцентировка	13	874	open-data
+carácter	noun	характер; отличительная черта, признак, особенность	13	875	open-data
+real	adj	реальный, действительный; королевский, царский	13	876	open-data
+china	noun	Китай	13	877	open-data
+anoche	adv	вчера вечером; вчера ночью	13	878	open-data
+literatura	noun	литература; литературное образование	13	879	open-data
+hambre	noun	голод	13	880	open-data
+dicho	noun	пословица, поговорка, выражение	13	881	open-data
+comparativo	noun		13	882	open-data
+turista	noun	турист, путешественник	13	883	open-data
+dolor	noun	боль; печаль, скорбь, горе	13	884	open-data
+mecánico	adj	механический	13	885	open-data
+inteligente	adj	умный	13	886	open-data
+asado	noun	кулин. жаркое	13	887	open-data
+popular	adj	популярный, распространённый; народный	13	888	open-data
+don	noun	дар, подношение; пожертвование; даяние; дар, дарование, способность, талант	13	889	open-data
+lleno	adj	полный	13	890	open-data
+durar	verb	длиться, продолжаться	13	891	open-data
+italiano	adj|noun	итальянский; итальянец, итальянка	13	892	open-data
+partir	verb	делить, разделять; разбивать, разламывать; колоть, дробить, раскалывать	13	893	open-data
+juego	noun	игра в широком смысле; трюк, фокус	13	894	open-data
+nivel	noun	уровень; перен. уровень, степень	13	895	open-data
+internacional	adj	международный; интернациональный	13	896	open-data
+colombiano	adj	колумбийский	13	897	open-data
+entender	verb	понимать, быть сведущим (в чём-либо); понимать, постигать что-либо	13	898	open-data
+gallego	adj	галисийский, относящийся к Галисии	13	899	open-data
+europeo	adj	европейский	13	900	open-data
+acompañar	verb	провожать; следовать (за кем-либо, чем-либо); эскортировать; быть рядом (с кем-либо в беде и т.п.)	13	901	open-data
+subir	verb	(тж vt, subirse) подниматься, перемещаться вверх, восходить; взбираться; (тж subirse) садиться (на лошадь, в автомобиль и т.п.)	13	902	open-data
+diario	noun	дневник; ежедневная газета	13	903	ai-filled
+crema	noun	крем; сливки	13	904	ai-filled
+bolso	noun	сумка (женская)	13	905	ai-filled
+jersey	noun	свитер, джемпер	13	906	ai-filled
+merluza	noun	хек (рыба)	13	907	ai-filled
+flan	noun	флан (десерт)	13	908	ai-filled
+billete	noun	билет; банкнота	13	909	ai-filled
+encuesta	noun	опрос, анкета	13	910	ai-filled
+enseguida	adv	сразу, немедленно	13	911	ai-filled
+últimamente	adv	в последнее время	13	912	ai-filled
+domicilio	noun	жилище; местожительство	12	913	open-data
+ayuda	noun	помощь	12	914	open-data
+instituto	noun	институт; учреждение	12	915	open-data
+málaga	noun	Малага	12	916	open-data
+busca	noun	поиск; юр. розыск	12	917	open-data
+mediodía	noun	полдень	12	918	open-data
+tercero	num	третий	12	919	open-data
+ficción	noun	фикция	12	920	open-data
+ternero	noun		12	921	open-data
+puerto	noun	порт, пристань, гавань	12	922	open-data
+bigote	noun	усы	12	923	open-data
+chile	noun	Чили	12	924	open-data
+conmigo	unknown	со мной	12	925	open-data
+destino	noun	судьба; должность	12	926	open-data
+adiós	intj	прощай!, прощайте!	12	927	open-data
+caliente	adj	тёплый; жаркий, горячий; разогретый; перен. горячий, жаркий (о споре, конфликте и т. п.)	12	928	open-data
+horrible	adj	страшный, ужасный	12	929	open-data
+contaminación	noun	контаминация; заражение, загрязнение	12	930	open-data
+enfermar	verb	заболевать, захварывать; причинять боль, огорчать	12	931	open-data
+tos	noun	кашель	12	932	open-data
+observar	verb	наблюдать, следить	12	933	open-data
+fiebre	noun	лихорадка, горячка; жар; высокая температура	12	934	open-data
+actriz	noun	актриса	12	935	open-data
+palma	noun	анат. ладонь; ботан. пальма	12	936	open-data
+preparado	adj	готовый, подготовленный, приготовленный	12	937	open-data
+llegada	noun	прибытие	12	938	open-data
+oficial	adj|noun	официальный; офицер	12	939	open-data
+contento	adj	довольный; радостный, рад	12	940	open-data
+interesar	verb	интриговать, интересовать	12	941	open-data
+negativo	adj	негативный	12	942	open-data
+fecha	noun	дата	12	943	open-data
+ahorrar	verb	сберегать, экономить, откладывать; копить	12	944	open-data
+pronunciar	verb	произносить (произнести); вымолвить	12	945	open-data
+caminar	verb	передвигаться, перемещаться; идти; ехать; путешествовать	12	946	open-data
+cruzar	verb	пересекать, переходить, переезжать; скрещивать (руки, ноги)	12	947	open-data
+hervir	verb	кипятить	12	948	open-data
+sonar	verb	звонить (в звонок, колокол); звонить, бить (о часах)	12	949	open-data
+microondas	noun	микроволновка	12	950	ai-filled
+lechuga	noun	салат-латук	12	951	ai-filled
+receta	noun	рецепт	12	952	ai-filled
+coro	noun	хор	12	953	ai-filled
+especialmente	adv	особенно	12	954	ai-filled
+educación	noun	воспитание, обучение; образование; воспитанность, благовоспитанность	11	955	open-data
+mercedes	noun	женское имя	11	956	open-data
+trescientos	num	триста	11	957	open-data
+paso	noun	шаг; переход, переезд, переправа	11	958	open-data
+matemática	noun	математика	11	959	open-data
+amor	noun	любовь; любовная связь, роман	11	960	open-data
+diente	noun	зуб; зубец, зазубрина	11	961	open-data
+corbata	noun	галстук	11	962	open-data
+piel	noun	кожа (человека, животного); кожица, кожура (на плодах)	11	963	open-data
+mala	noun	анат. щека; жарг. невезение, неудача	11	964	open-data
+quinientos	num	пятьсот	11	965	open-data
+era	noun	эра	11	966	open-data
+informe	noun	доклад, сообщение; справка, сведения	11	967	open-data
+tónica	noun	муз. тоника	11	968	open-data
+lección	noun	урок; наставление	11	969	open-data
+agencia	noun	агентство	11	970	open-data
+quién	pron	кто	11	971	open-data
+abierto	adj	открытый, раскрытый; отпертый; открытый, незащищённый, неукреплённый	11	972	open-data
+tráfico	noun	торговля	11	973	open-data
+cielo	noun	небо	11	974	open-data
+encuentro	noun	встреча	11	975	open-data
+corazón	noun	анат. сердце (о́рган); сердце, душа	11	976	open-data
+taza	noun	чашка	11	977	open-data
+avenida	noun	аллея	11	978	open-data
+reina	noun	королева; шахм. ферзь	11	979	open-data
+político	adj|noun	политик; политический	11	980	open-data
+significar	verb	значить, означать	11	981	open-data
+palacio	noun	Паласио (испанская фамилия); дворец, замок	11	982	open-data
+original	adj|noun	первоначальный, изначальный; оригинальный, подлинный	11	983	open-data
+saludo	noun	приветствие; привет; поклон; салют	11	984	open-data
+navidad	noun	Рождество	11	985	open-data
+asunto	noun	предмет, вопрос, тема (обсуждения, доклада и т. п.); сюжет, тема; содержание	11	986	open-data
+turístico	adj	туристический	11	987	open-data
+feliz	adj	счастливый, довольный; удачный, успешный, хороший	11	988	open-data
+necesario	adj	нужный, необходимый	11	989	open-data
+cantidad	noun	количество	11	990	open-data
+copa	noun	кубок; рюмка	11	991	open-data
+cultural	adj	культурный, относящийся к культуре	11	992	open-data
+cambio	noun	обмен, замена; изменение	11	993	open-data
+razón	noun	разум, рассудок, ум; размышление, умозаключение, вывод	11	994	open-data
+león	noun	зоол. лев (Panthera leo); Леон (регион в Испании)	11	995	open-data
+tuyo	pron	твой	11	996	open-data
+producir	verb	производить, вырабатывать (продукцию)	11	997	open-data
+vestir	verb	одевать, наряжать (кого-либо во что-либо); надевать (что-либо на кого-либо, что-либо); обивать (мебель и т.п.)	11	998	open-data
+dibujar	verb	рисовать; чертить	11	999	open-data
+cumplir	verb	выполнять, исполнять; исполниться (о возрасте)	11	1000	open-data
+ascensor	noun	лифт	11	1001	ai-filled
+azafata	noun	стюардесса	11	1002	ai-filled
+zapatillas	noun	кроссовки; тапочки	11	1003	ai-filled
+céntrico	adj	расположенный в центре	11	1004	ai-filled
+árabe	adj	арабский	11	1005	ai-filled
+disfrutar	verb	наслаждаться	11	1006	ai-filled
+compartir	verb	делиться, разделять	11	1007	ai-filled
+ponerse	verb	надевать; становиться (каким-либо)	11	1008	ai-filled
+librería	noun	книготорговля	10	1009	open-data
+doscientos	num	двести	10	1010	open-data
+mantequilla	noun	масло (сливочное)	10	1011	open-data
+grecia	noun	Греция	10	1012	open-data
+recorrido	noun		10	1013	open-data
+barba	noun	борода	10	1014	open-data
+irse	verb	уходить, уезжать	10	1015	open-data
+formal	adj	формальный	10	1016	open-data
+rodilla	noun	колено	10	1017	open-data
+ocupado	adj	занятый, занят; занятой (имеющий работу)	10	1018	open-data
+alemania	noun	Германия	10	1019	open-data
+otoño	noun	осень	10	1020	open-data
+mejorar	verb	улучшать	10	1021	open-data
+tomo	unknown	том (книги)	10	1022	open-data
+desarrollo	noun	развитие; развертывание	10	1023	open-data
+panamá	noun	Панама	10	1024	open-data
+cámara	noun	палата, покои (во дворце); совет (королевский, муниципальный и т.п.)	10	1025	open-data
+frecuencia	noun	частота; частотность	10	1026	open-data
+gobierno	noun	правительство; правление, управление, руководство	10	1027	open-data
+mundial	adj	мировой, всемирный	10	1028	open-data
+irán	noun	Иран	10	1029	open-data
+política	noun	политика	10	1030	open-data
+yoga	noun	йога	10	1031	open-data
+elección	noun	выбор, отбор; избрание, голосование	10	1032	open-data
+miedo	noun	страх, боязнь, испуг	10	1033	open-data
+peluquería	noun	парикмахерская	10	1034	open-data
+lima	noun	лайм	10	1035	open-data
+lluvia	noun	дождь; дождевая вода	10	1036	open-data
+normal	adj	нормальный, обыкновенный, обычный; психически нормальный, находящийся в здравом уме (о человеке)	10	1037	open-data
+chino	adj	китайский	10	1038	open-data
+hueco	adj	пустой, полый	10	1039	open-data
+viejo	adj|noun	старый, пожилой; престарелый; старый, давний, старинный, древний	10	1040	open-data
+tortilla	noun	тортилья	10	1041	open-data
+hombro	noun	анат. плечо	10	1042	open-data
+organizar	verb	организовывать	10	1043	open-data
+comedia	noun	комедия	10	1044	open-data
+social	adj	социальный, общественный	10	1045	open-data
+inolvidable	adj	незабвенный, незабываемый	10	1046	open-data
+opinión	noun	мнение, суждение	10	1047	open-data
+condición	noun	условие; свойство, характер	10	1048	open-data
+enfermero	noun	мед. санитар	10	1049	open-data
+pertenecer	verb	принадлежать (кому-л.); относиться (к чему-л.)	10	1050	open-data
+espectáculo	noun	спектакль	10	1051	open-data
+fuente	noun	источник, родник; фонтан	10	1052	open-data
+sentar	verb	сажать, усаживать; укладывать, ставить; закреплять, устанавливать	10	1053	open-data
+oído	noun	слух (тж музыкальный); ухо	10	1054	open-data
+llenar	verb	наполнять	10	1055	open-data
+amarillo	adj	жёлтый	10	1056	open-data
+tema	noun	тема; домашнее задание	10	1057	open-data
+japonés	adj|noun	японец; японский	10	1058	open-data
+importar	verb	ввозить, импортировать; быть важным, иметь значение	10	1059	open-data
+temperatura	noun	температура	10	1060	open-data
+estropear	verb	калечить; разрушать; портить	10	1061	open-data
+calamar	noun	зоол. кальмар	10	1062	open-data
+tradicional	adj	традиционный	10	1063	open-data
+chocar	verb	сталкиваться (с кем-либо, чем-либо); наталкиваться, налетать (на что-либо); задевать, оскорблять; шокировать	10	1064	open-data
+explicar	verb	объяснять, разъяснять	10	1065	open-data
+caer	verb	падать; опадать (о листьях)	10	1066	open-data
+reír	verb	смеяться	10	1067	open-data
+peluquero	noun	парикмахер	10	1068	ai-filled
+aspirina	noun	аспирин	10	1069	ai-filled
+paquete	noun	пакет, посылка	10	1070	ai-filled
+antipático	adj	неприятный, несимпатичный	10	1071	ai-filled
+maravilloso	adj	чудесный, восхитительный	10	1072	ai-filled
+puntual	adj	пунктуальный	10	1073	ai-filled
+castrar	verb	кастрировать	9	1074	open-data
+lavavajillas	noun	посудомоечная машина	9	1075	open-data
+madera	noun	древесина; дерево; лес; разг. ловкость, хватка, сноровка	9	1076	open-data
+árboles	suffix	деревья	9	1077	open-data
+veintiuno	num	двадцать один	9	1078	open-data
+secretario	noun	секретарь; орнитол. птица-секретарь (Sagittarius serpentarius)	9	1079	open-data
+fideo	noun	вермишель; суп из вермишели	9	1080	open-data
+mineral	noun	минерал	9	1081	open-data
+república	noun	республика	9	1082	open-data
+sello	noun	печать, штемпель	9	1083	open-data
+gloria	noun	слава, величие; великолепие, пышность	9	1084	open-data
+pecho	noun	грудь; женская грудь	9	1085	open-data
+cuello	noun	анат. шея; анат. горло	9	1086	open-data
+papá	noun	разг. папа, отец	9	1087	open-data
+muebles	noun	мебель	9	1088	open-data
+negra	noun	негритянка	9	1089	open-data
+aparcamiento	noun	автостоянка, парковка	9	1090	open-data
+lento	adj	медленный, небыстрый; неторопливый; медлительный; вялый	9	1091	open-data
+madrugada	noun		9	1092	open-data
+toalla	noun	полотенце	9	1093	open-data
+garganta	noun	анат. горло; гортань	9	1094	open-data
+pera	noun	груша (плод)	9	1095	open-data
+cataluña	noun	геогр. Каталония	9	1096	open-data
+gamba	noun	креветка	9	1097	open-data
+esquina	noun	угол (улицы, дома)	9	1098	open-data
+gorro	noun	шапка	9	1099	open-data
+mitad	noun	половина; середина	9	1100	open-data
+sueldo	noun	сольдо (монета); заработная плата; жалованье; оклад; ставка	9	1101	open-data
+visita	noun	посещение, визит; визитёр, гость, посетитель	9	1102	open-data
+pasta	noun	масса; паста; тесто	9	1103	open-data
+vestido	noun	одежда, платье; платье	9	1104	open-data
+oreja	noun	ухо	9	1105	open-data
+prima	noun	двоюродная сестра, кузина; премия, бонус	9	1106	open-data
+manera	noun	способ; манера, образ действия, метод; манеры, поведение	9	1107	open-data
+error	noun	ошибка	9	1108	open-data
+completo	adj	полный, целый; совершенный	9	1109	open-data
+vista	noun	зрение; глаза	9	1110	open-data
+época	noun	эпоха	9	1111	open-data
+sanar	verb	вылечить, оздоровить	9	1112	open-data
+toro	noun	зоол. бык	9	1113	open-data
+cristal	noun	кристалл; стекло	9	1114	open-data
+bolsa	noun	сумка; мешок	9	1115	open-data
+interior	adj|noun	внутренний; интерьер, внутренний вид, обстановка	9	1116	open-data
+servicio	noun	служба; услуга	9	1117	open-data
+beso	noun	поцелуй	9	1118	open-data
+posible	adj	возможный, вероятный, осуществимый	9	1119	open-data
+vegetariano	noun	вегетарианец	9	1120	open-data
+enseñar	verb	обучать, учить; преподавать; показывать, предъявлять	9	1121	open-data
+polaco	noun	поляк	9	1122	open-data
+olvidar	verb	забывать	9	1123	open-data
+participar	verb	участвовать, принимать участие	9	1124	open-data
+franco	adj	откровенный, честный; великодушный, благородный	9	1125	open-data
+elemento	noun	элемент; стихия	9	1126	open-data
+peso	noun	вес; песо (денежная единица в ряде стран Латинской Америки)	9	1127	open-data
+turno	noun	очередь, черёд; смена (на заводе, в школе)	9	1128	open-data
+entrenar	verb	тренировать	9	1129	open-data
+local	adj	местный, локальный	9	1130	open-data
+bebé	noun	разг. ребёнок, малыш; карапуз, кроха, малявка; разг. кукла	9	1131	open-data
+relación	noun	отношение; соотношение; связь; перечень, список; опись	9	1132	open-data
+cariñoso	adj	нежный; ласковый; устар. влюблённый	9	1133	open-data
+ocurrir	verb	происходить, случаться; иметь место; опережать, предвосхищать	9	1134	open-data
+enfadar	verb	сердить, злить, раздражать; надоедать, досаждать	9	1135	open-data
+afeitar	verb	брить	9	1136	open-data
+votar	verb	голосовать	9	1137	open-data
+construir	verb	строить, сооружать; конструировать	9	1138	open-data
+dirigir	verb	направлять, посылать; управлять, руководить	9	1139	open-data
+económico	adj	экономический; экономный, бережливый	9	1140	open-data
+continuar	verb	продолжать; продолжаться	9	1141	open-data
+horno	noun	духовка, печь	9	1142	ai-filled
+refresco	noun	прохладительный напиток	9	1143	ai-filled
+bañador	noun	купальник, плавки	9	1144	ai-filled
+concurso	noun	конкурс	9	1145	ai-filled
+informático	adj	компьютерный; программист	9	1146	ai-filled
+deprimido	adj	подавленный, в депрессии	9	1147	ai-filled
+añadir	verb	добавлять	9	1148	ai-filled
+afeitarse	verb	бриться	9	1149	ai-filled
+actualmente	adv	в настоящее время	9	1150	ai-filled
+contener	verb	вмещать	8	1151	open-data
+árbol	noun	дерево; матем. дерево	8	1152	open-data
+almacén	noun	магазин; склад, амбар	8	1153	open-data
+central	adj	центральный	8	1154	open-data
+colombia	noun	Колумбия	8	1155	open-data
+abrigo	noun	укрытие, защита (от дождя, холода и т. п.); кров, убежище, пристанище	8	1156	open-data
+ganado	noun	скот, скотина; стадо	8	1157	open-data
+cartero	noun	почтальон	8	1158	open-data
+noruega	noun	Норвегия	8	1159	open-data
+ballet	noun	балет	8	1160	open-data
+lámpara	noun	лампа	8	1161	open-data
+primavera	noun	весна	8	1162	open-data
+zapato	noun	туфля, ботинок, башмак	8	1163	open-data
+tarea	noun	работа, дело, обязанность; задача, задание	8	1164	open-data
+intención	noun	намерение; цель, умысел	8	1165	open-data
+vaca	noun	зоол. корова	8	1166	open-data
+suerte	noun	счастье, удача, везение; судьба	8	1167	open-data
+distancia	noun	дистанция, расстояние	8	1168	open-data
+negocio	noun	занятие, дело; коммерция, торговля, доходное дело	8	1169	open-data
+descanso	noun	отдых	8	1170	open-data
+boca	noun	рот, губы, уста; чаще pl. пасть	8	1171	open-data
+bebida	noun	питьё, напиток; передышка	8	1172	open-data
+áfrica	noun	Африка	8	1173	open-data
+taquillero	noun	кассир	8	1174	open-data
+bárbaro	adj	варварский, бесчеловечный	8	1175	open-data
+rato	noun	промежуток времени	8	1176	open-data
+japón	adj|noun	Япония; японский	8	1177	open-data
+ión	noun	хим. ион	8	1178	open-data
+taller	noun	мастерская	8	1179	open-data
+imposible	adj	невозможный	8	1180	open-data
+viva	particle	да здравствует!	8	1181	open-data
+abrazo	noun	объятие	8	1182	open-data
+poeta	noun	поэт, стихотворец	8	1183	open-data
+autor	noun	автор	8	1184	open-data
+nieto	noun	внук	8	1185	open-data
+derecho	adj|noun	право; юр. право, юриспруденция	8	1186	open-data
+meteorológico	adj	метеорологический	8	1187	open-data
+depender	verb	зависеть	8	1188	open-data
+oferta	noun		8	1189	open-data
+máquina	noun	машина, аппарат; станок	8	1190	open-data
+clasificar	verb	классифицировать	8	1191	open-data
+punto	noun	грам. точка; очко (в играх)	8	1192	open-data
+nieve	noun	снег, снегопад	8	1193	open-data
+mensaje	noun	послание; поручение	8	1194	open-data
+traje	noun	костюм	8	1195	open-data
+querido	adj|noun	любимый, возлюбленный; дорогой (в обращении)	8	1196	open-data
+soso	adj	плоский, пошлый, банальный	8	1197	open-data
+principio	noun	начало; принцип	8	1198	open-data
+crítico	adj|noun	критический, критичный; критический, решающий, переломный	8	1199	open-data
+titular	adj	титульный (о шрифте); титулованный	8	1200	open-data
+manzana	noun	яблоко; квартал (часть города)	8	1201	open-data
+basar	verb	базировать, основывать	8	1202	open-data
+bombero	noun	пожарный, пожарник	8	1203	open-data
+tratar	verb	обходиться, обращаться (с кем-л.); лечить	8	1204	open-data
+definición	noun	определение; дефиниция	8	1205	open-data
+robar	verb	воровать, красть	8	1206	open-data
+descubrir	verb	открывать, обнаруживать; находить (после поисков)	8	1207	open-data
+propio	adj|noun	собственный, свой; свойственный, присущий (кому-либо); типичный, характерный (для кого-либо)	8	1208	open-data
+conservar	verb	консервировать	8	1209	open-data
+intentar	verb	пытаться, пробовать; делать попытку, предпринимать попытку; намереваться; собираться, иметь намерение	8	1210	open-data
+agenda	noun	ежедневник	8	1211	ai-filled
+practicar	verb	практиковать; заниматься (спортом)	8	1212	ai-filled
+peinarse	verb	причёсываться	8	1213	ai-filled
+enfermera	noun	медсестра	7	1214	open-data
+cuatrocientos	num	четыреста	7	1215	open-data
+bañera	noun	ванна	7	1216	open-data
+cartera	noun	портфель; папка	7	1217	open-data
+quinta	noun		7	1218	open-data
+crédito	noun	доверие	7	1219	open-data
+reserva	noun	резерв, запас; оговорка, поправка	7	1220	open-data
+veintisiete	num	двадцать семь	7	1221	open-data
+pasaporte	noun	паспорт	7	1222	open-data
+alquiler	noun	прокат (пользование за плату)	7	1223	open-data
+sierra	noun	пила; горная цепь, горный хребет; горы	7	1224	open-data
+miércoles	noun	среда день недели	7	1225	open-data
+finalmente	adv	наконец	7	1226	open-data
+tercer	num	третий	7	1227	open-data
+comunidad	noun	сообщество, общество	7	1228	open-data
+mermelada	noun	мармелад	7	1229	open-data
+gordo	adj	толстый, жирный; толстый, плотный	7	1230	open-data
+hielo	noun	лёд	7	1231	open-data
+gripe	noun		7	1232	open-data
+miel	noun	мёд	7	1233	open-data
+recurso	noun		7	1234	open-data
+cita	noun	свидание; цитата	7	1235	open-data
+comparación	noun	сравнение	7	1236	open-data
+iraní	adj	иранский	7	1237	open-data
+sudáfrica	noun	Южно-Африканская Республика	7	1238	open-data
+cadena	noun	цепь	7	1239	open-data
+enseña	noun	знамя, штандарт; символ, эмблема	7	1240	open-data
+ayuntamiento	noun		7	1241	open-data
+encontrarse	verb	находиться; встречаться	7	1242	open-data
+vainilla	noun	ботан. ваниль (Vanilla)	7	1243	open-data
+videojuego	noun	видеоигра	7	1244	open-data
+origen	noun		7	1245	open-data
+debe	verb	ему / ей нужно, он(а) обязан(а), должен / должна	7	1246	open-data
+deportista	noun	спортсмен	7	1247	open-data
+jacinto	noun	ботан. гиацинт; минер. гиацинт	7	1248	open-data
+ajedrez	noun	шахматы	7	1249	open-data
+calefacción	noun	нагревание, обогрев, обогревание, подогрев, подогревание	7	1250	open-data
+consumo	noun		7	1251	open-data
+cuñada	noun	свояченица	7	1252	open-data
+triste	adj	грустный, печальный	7	1253	open-data
+prisa	noun	спешка	7	1254	open-data
+vacío	adj	пустой, порожний	7	1255	open-data
+despertador	noun	будильник	7	1256	open-data
+superficie	noun	поверхность	7	1257	open-data
+cuñado	noun	шурин	7	1258	open-data
+economista	noun	экономист	7	1259	open-data
+proyectar	verb	проецировать	7	1260	open-data
+gris	adj	серый	7	1261	open-data
+cómoda	noun	комод	7	1262	open-data
+significado	noun	значение, смысл	7	1263	open-data
+ciclista	noun	спорт. велосипедист; велогонщик	7	1264	open-data
+regla	noun	линейка; правило	7	1265	open-data
+luminoso	adj	яркий, сияющий, блестящий; световой	7	1266	open-data
+alfombra	noun	ковёр, коврик (для пола); ковровая дорожка; перен. покров, (зелёный) ковёр	7	1267	open-data
+arma	noun	оружие	7	1268	open-data
+escorpión	noun	зоол. скорпион	7	1269	open-data
+operación	noun	действие, операция; матем. вычисление, действие	7	1270	open-data
+pesar	noun|verb	весить; взвешивать	7	1271	open-data
+poesía	noun	поэзия; стихотворение	7	1272	open-data
+departamento	noun		7	1273	open-data
+sección	noun	рассечение, разрез; срез	7	1274	open-data
+representar	verb	представлять (быть представителем); представлять собой, являться	7	1275	open-data
+red	noun	сеть	7	1276	open-data
+telefónico	adj	телефонный	7	1277	open-data
+postal	adj	почтовый	7	1278	open-data
+entrevistar	verb	брать интервью, интервьюировать	7	1279	open-data
+caso	noun	случай, событие, происшествие; дело, вопрос	7	1280	open-data
+comenzar	verb	начинать; начинаться	7	1281	open-data
+enamorado	adj	влюблённый	7	1282	open-data
+egoísta	adj	себялюбивый, эгоистичный	7	1283	open-data
+haya	noun	ботан. бук; лесной бук (Fagus silvatica)	7	1284	open-data
+relativo	adj	относительный	7	1285	open-data
+pared	noun	стена (тж перен.); перегородка; внутренняя стена	7	1286	open-data
+mantener	verb	поддерживать, сохранять; охранять; содержать, держать, кормить	7	1287	open-data
+huerta	noun	огород	7	1288	open-data
+fórmula	noun	формула	7	1289	open-data
+vídeo	noun	видео	7	1290	open-data
+conclusión	noun	завершение, окончание; конец, заключение; вывод, заключение, умозаключение	7	1291	open-data
+digital	adj	анат. пальцевой; относящийся к пальцам; цифровой, числовой	7	1292	open-data
+ruso	adj|noun	русский; российский	7	1293	open-data
+castellano	noun	кастильский; испанский	7	1294	open-data
+guardia	noun	гвардия	7	1295	open-data
+raro	adj	редкий, редкостный, единичный; неплотный; редкий, разреженный	7	1296	open-data
+componer	verb	составлять; сочинять, писать (стихи, музыку)	7	1297	open-data
+rebajar	verb	снижать; понижать; уменьшать (уровень, размеры); понижать, сбавлять (цену); делать скидку	7	1298	open-data
+griego	adj	греческий	7	1299	open-data
+existir	verb	существовать, быть; жить	7	1300	open-data
+hermoso	adj	красивый	7	1301	open-data
+ganador	noun		7	1302	open-data
+crecer	verb	расти	7	1303	open-data
+despedir	verb	увольнять	7	1304	open-data
+discutir	verb	обсуждать (что-либо); дискутировать; спорить, оспаривать; возражать	7	1305	open-data
+suceder	verb	случаться, происходить; (a) следовать (за + твор. п.); сменять	7	1306	open-data
+estanco	noun	табачный киоск	7	1307	ai-filled
+maratón	noun	марафон	7	1308	ai-filled
+natación	noun	плавание	7	1309	ai-filled
+ambiente	noun	атмосфера, обстановка	7	1310	ai-filled
+vinagre	noun	уксус	7	1311	ai-filled
+gimnasia	noun	гимнастика	7	1312	ai-filled
+polo	noun	поло (рубашка); мороженое на палочке	7	1313	ai-filled
+mesita	noun	тумбочка	7	1314	ai-filled
+biografía	noun	биография	7	1315	ai-filled
+generoso	adj	щедрый	7	1316	ai-filled
+hablador	adj	болтливый	7	1317	ai-filled
+esquiar	verb	кататься на лыжах	7	1318	ai-filled
+planchar	verb	гладить (утюгом)	7	1319	ai-filled
+fa	noun	муз. фа	6	1320	open-data
+seiscientos	num	шестьсот	6	1321	open-data
+chimenea	noun	камин, очаг	6	1322	open-data
+ideal	noun	идеал	6	1323	open-data
+menudo	adj	маленький, малый, мелкий; пустяковый, ничтожный	6	1324	open-data
+sudamérica	noun	Южная Америка	6	1325	open-data
+callar	verb	молчать, хранить молчание; промолчать, смолчать; замолкать, смолкать, умолкать	6	1326	open-data
+demás	adj	другой, остальной	6	1327	open-data
+dentista	noun	зубной врач, стоматолог, дантист	6	1328	open-data
+estrecho	adj	узкий	6	1329	open-data
+jota	noun		6	1330	open-data
+excepto	prep	кроме (за исключением)	6	1331	open-data
+irlanda	noun	Ирландия	6	1332	open-data
+abogada	noun	юр. адвокат (женщина)	6	1333	open-data
+décimo	num	десятый	6	1334	open-data
+pelota	noun	мяч	6	1335	open-data
+falta	noun	ошибка; отсутствие, недостаток, нехватка (чего-л.)	6	1336	open-data
+mas	conj	а, но, однако	6	1337	open-data
+imperio	noun	истор. империя	6	1338	open-data
+italia	noun	геогр. Италия	6	1339	open-data
+genio	noun	гений	6	1340	open-data
+jirafa	noun	жираф	6	1341	open-data
+voz	noun	голос; слово	6	1342	open-data
+belén	noun	Вифлеем	6	1343	open-data
+quinto	noun|num	пятый; пятая часть	6	1344	open-data
+festival	noun	фестиваль	6	1345	open-data
+turismo	noun	туризм	6	1346	open-data
+clima	noun	климат	6	1347	open-data
+habitualmente	adv	обычно, обыкновенно	6	1348	open-data
+alcohol	noun	хим. спирт; алкоголь	6	1349	open-data
+probablemente	adv	вероятно; возможно	6	1350	open-data
+contra	noun|prep	против; вопреки	6	1351	open-data
+oeste	noun	запад	6	1352	open-data
+consulta	noun	консультация, совещание, обсуждение; запрос, справка, вопрос	6	1353	open-data
+aún	adv	ещё, всё ещё, до сих пор; тем не менее, всё же, однако	6	1354	open-data
+millonario	noun	миллионер	6	1355	open-data
+agudo	adj	острый, заострённый; резкий (о звуке, боли)	6	1356	open-data
+llana	noun		6	1357	open-data
+bici	noun		6	1358	open-data
+suelo	noun	земля; поверхность земли; почва	6	1359	open-data
+sed	noun		6	1360	open-data
+aula	noun	аудитория (в учебном заведении), классная комната, класс	6	1361	open-data
+condicional	adj	условный	6	1362	open-data
+probable	adj	вероятный, возможный, правдоподобный	6	1363	open-data
+gana	noun	желание	6	1364	open-data
+espacio	noun	пространство; промежуток	6	1365	open-data
+marca	noun	знак; метка	6	1366	open-data
+tía	noun	тетя	6	1367	open-data
+cuanto	pron	сколько	6	1368	open-data
+bienvenido	intj	добро пожаловать!	6	1369	open-data
+gata	noun	зоол. кошка	6	1370	open-data
+impresionante	adj	внушительный, впечатляющий	6	1371	open-data
+fresa	noun	ботан. земляника (растение, ягода); техн. фреза, фрезер	6	1372	open-data
+pala	noun	лопата	6	1373	open-data
+nocturno	adj	ночной	6	1374	open-data
+contacto	noun		6	1375	open-data
+estrella	noun	звезда (небесное тело)	6	1376	open-data
+cáncer	noun	мед. рак	6	1377	open-data
+comercial	adj	коммерческий	6	1378	open-data
+suceso	noun	происшествие, событие; успех, удача	6	1379	open-data
+besar	verb	целовать; касаться, соприкасаться	6	1380	open-data
+faltar	verb	отсутствовать; недоставать, не хватать; кончаться, подходить к концу	6	1381	open-data
+músico	noun	музыкант	6	1382	open-data
+ritmo	noun	ритм	6	1383	open-data
+pescar	verb	рыбачить	6	1384	open-data
+futbolista	noun	футболист	6	1385	open-data
+recado	noun		6	1386	open-data
+común	adj	общий, совместный; общественный	6	1387	open-data
+determinar	verb	определять; решать, постановлять	6	1388	open-data
+suponer	verb	предполагать, допускать, полагать, считать; выдумывать, измышлять, фантазировать	6	1389	open-data
+similar	adj	похожий; сходный, подобный; однородный	6	1390	open-data
+muerto	adj|noun	мёртвый, умерший, убитый; мёртвый (субстантивир.), мертвец, покойник	6	1391	open-data
+democrático	adj	демократический	6	1392	open-data
+comercio	noun	торговля; магазин	6	1393	open-data
+asociación	noun	присоединение, объединение; ассоциация, объединение; союз	6	1394	open-data
+saludable	adj	целебный, целительный	6	1395	open-data
+humano	adj	человечный, гуманный; человеческий	6	1396	open-data
+chileno	adj	чилийский	6	1397	open-data
+ofrecer	verb	предлагать (услуги, помощь); обещать	6	1398	open-data
+viajero	noun	путешественник	6	1399	open-data
+desierto	noun	геогр. пустыня	6	1400	open-data
+kilo	noun	килограмм	6	1401	open-data
+ocupar	verb	занимать (место, должность); занимать (давать занятие, работу)	6	1402	open-data
+protestar	verb	протестовать	6	1403	open-data
+creer	verb	верить (чему-либо); верить, полагать, считать, думать	6	1404	open-data
+apartar	verb	удалять, отдалять	6	1405	open-data
+romántico	adj	романтический, романтичный	6	1406	open-data
+definir	verb	определять, давать определение	6	1407	open-data
+monedero	noun	кошелёк (для монет)	6	1408	ai-filled
+autocar	noun	автобус (междугородний)	6	1409	ai-filled
+churros	noun	чуррос	6	1410	ai-filled
+andén	noun	перрон	6	1411	ai-filled
+esquí	noun	лыжи; горные лыжи	6	1412	ai-filled
+ladrón	noun	вор	6	1413	ai-filled
+papelera	noun	корзина для бумаг	6	1414	ai-filled
+menestra	noun	овощное рагу	6	1415	ai-filled
+paellera	noun	сковорода для паэльи	6	1416	ai-filled
+feo	adj	некрасивый, уродливый	6	1417	ai-filled
+liso	adj	гладкий; прямой (о волосах)	6	1418	ai-filled
+educado	adj	воспитанный, вежливый	6	1419	ai-filled
+encender	verb	включать, зажигать	6	1420	ai-filled
+recoger	verb	собирать; забирать	6	1421	ai-filled
+charlar	verb	болтать, беседовать	6	1422	ai-filled
+paz	noun	покой, спокойствие; мир	5	1423	open-data
+cubano	noun	кубинец	5	1424	open-data
+hachar	verb	рубить топором	5	1425	open-data
+polonia	noun	Польша	5	1426	open-data
+vosotras	pron	вы (фамильярное обращение к группе женщин)	5	1427	open-data
+mochila	noun	рюкзак	5	1428	open-data
+determinado	adj	определённый	5	1429	open-data
+estantería	noun	полка	5	1430	open-data
+nanómetro	noun	нанометр	5	1431	open-data
+afición	noun	влечение, склонность; любовь, привязанность; настойчивость, упорство	5	1432	open-data
+lava	noun	лава	5	1433	open-data
+legumbre	noun	овощ	5	1434	open-data
+bachata	noun	шумное веселье, гулянка	5	1435	open-data
+princesa	noun	принцесса	5	1436	open-data
+lavarse	verb	умываться, мыться	5	1437	open-data
+rizado	noun		5	1438	open-data
+uruguay	noun	Уругвай	5	1439	open-data
+romero	noun	ботан. розмарин (Rosmarinus)	5	1440	open-data
+pasajero	noun	пассажир	5	1441	open-data
+acá	adv	здесь, тут; сюда	5	1442	open-data
+fuego	noun	огонь, пламя; пожар	5	1443	open-data
+referencia	noun		5	1444	open-data
+constar	verb	состоять (из чего-л.)	5	1445	open-data
+giro	noun	круг; вращение, кругообразное движение; оборот; поворот	5	1446	open-data
+yogur	noun	йогурт	5	1447	open-data
+crisis	noun	кризис; поворотный пункт, перелом	5	1448	open-data
+reino	noun		5	1449	open-data
+unido	adj	объединённый, соединённый; единый, сплочённый; дружный	5	1450	open-data
+marina	noun	флот; побережье	5	1451	open-data
+pez	noun	рыба	5	1452	open-data
+vos	pron	устар. возвышенная форма местоимений ты и вы.; (в некоторых странах Латинской Америки) форма местоимения ты.	5	1453	open-data
+nacimiento	noun	рождение, появление на свет; происхождение ( чьё-либо)	5	1454	open-data
+afueras	noun	окрестности; пригород	5	1455	open-data
+sueño	noun	сон (состояние); сон, сновидение	5	1456	open-data
+sexto	noun|num	шестой; шестая часть, одна шестая	5	1457	open-data
+noveno	num	девятый	5	1458	open-data
+crucero	noun	воен. крейсер	5	1459	open-data
+permiso	noun	разрешение, позволение; воен. отпуск, увольнение	5	1460	open-data
+rastro	noun		5	1461	open-data
+soledad	noun	одиночество	5	1462	open-data
+victoria	noun	победа	5	1463	open-data
+panadería	noun	пекарня	5	1464	open-data
+gramatical	adj	грамматический	5	1465	open-data
+cuidado	noun	забота, внимание, уход; опасение, беспокойство	5	1466	open-data
+arquitecto	noun	архитектор	5	1467	open-data
+campeonato	noun		5	1468	open-data
+continuación	noun	продолжение	5	1469	open-data
+naturaleza	noun	природа; сущность, характер, свойство	5	1470	open-data
+suficiente	adj	достаточный	5	1471	open-data
+aparato	noun	аппарат	5	1472	open-data
+joaquín	noun	Хоакин	5	1473	open-data
+violín	noun	скрипка	5	1474	open-data
+india	noun	Индия	5	1475	open-data
+adolescente	noun	подросток	5	1476	open-data
+mercurio	noun	хим. ртуть	5	1477	open-data
+marte	noun	мифол. Марс (римский бог); астрон. Марс (планета)	5	1478	open-data
+seguridad	noun	безопасность, надёжность, сохранность; уверенность, твёрдость; убеждённость	5	1479	open-data
+tontería	noun	глупость, ерунда, чепуха, пустяк	5	1480	open-data
+bahía	noun	геогр. бухта	5	1481	open-data
+exactamente	adv	точно, в точности	5	1482	open-data
+moverse	verb	двигаться	5	1483	open-data
+cuna	noun	колыбель	5	1484	open-data
+independencia	noun	независимость	5	1485	open-data
+resultar	verb	следовать, проистекать, происходить; давать результат	5	1486	open-data
+violeta	noun	ботан. фиалка	5	1487	open-data
+secretaría	noun	секретариат	5	1488	open-data
+líquido	noun	жидкость	5	1489	open-data
+trozo	noun	кусок; обломок; обрубок; отрывок, фрагмент	5	1490	open-data
+quiosco	noun	палатка (торговая), ларёк, киоск	5	1491	open-data
+portugués	adj	португальский	5	1492	open-data
+colocar	verb	помещать, ставить, устанавливать; помещать, вкладывать (капитал)	5	1493	open-data
+conjunción	noun	лингв. союз	5	1494	open-data
+cazar	verb	охотиться, ловить	5	1495	open-data
+diferencia	noun	разница, различие	5	1496	open-data
+comprender	verb	понимать; содержать, включать	5	1497	open-data
+compañía	noun	сопровождение; компания, общество	5	1498	open-data
+agradable	adj	приятный	5	1499	open-data
+pizza	noun	пицца	5	1500	open-data
+olímpico	adj	олимпийский	5	1501	open-data
+caja	noun	ящик, короб; коробка; футляр, шкатулка; ножны; то же, что caja fuerte сейф, несгораемый шкаф	5	1502	open-data
+breve	adj	короткий, краткий	5	1503	open-data
+sorpresa	noun	сюрприз, неожиданность	5	1504	open-data
+sustantivo	adj|noun	существенный; сущностный; субстанциональный, субстанциальный; имя существительное, существительное	5	1505	open-data
+celar	verb	наблюдать, следить, надзирать (за кем-либо, чем-либо)	5	1506	open-data
+ocasión	noun	случай, возможность, шанс	5	1507	open-data
+manta	noun	одеяло	5	1508	open-data
+litro	noun	литр	5	1509	open-data
+obligación	noun	обязанность, долг; обязательство	5	1510	open-data
+diptongo	noun	лингв. дифтонг	5	1511	open-data
+templo	noun	религ. храм	5	1512	open-data
+prometer	verb	обещать	5	1513	open-data
+mixto	adj	смешанный	5	1514	open-data
+bajar	verb	спускаться, сходить вниз, снижаться; перен. спадать, понижаться, опускаться; ослабевать	5	1515	open-data
+monumento	noun	памятник	5	1516	open-data
+física	noun	физика; устар. медицина	5	1517	open-data
+colonial	adj	колониальный	5	1518	open-data
+urbanización	noun	урбанизация	5	1519	open-data
+único	adj	единый, объединённый; единственный; единичный	5	1520	open-data
+recorrer	verb	проходить	5	1521	open-data
+llorar	verb	плакать	5	1522	open-data
+pata	noun	нога, лапа (животного); ножка (мебели)	5	1523	open-data
+suave	adj	мягкий, нежный, приятный; кроткий, тихий, спокойный	5	1524	open-data
+pastel	noun	искусств. пастель	5	1525	open-data
+casero	noun		5	1526	open-data
+pintura	noun	картина; живопись	5	1527	open-data
+cercano	adj	близкий, ближний (близко находящийся); близкий, приятельский, короткий (об отношениях между людьми)	5	1528	open-data
+sano	adj	здоровый; здравый, разумный	5	1529	open-data
+proceder	verb	происходить (вести происхождение); поступать, делать, действовать,	5	1530	open-data
+artista	noun	артист; художник, живописец	5	1531	open-data
+masaje	noun	массаж	5	1532	open-data
+conjunto	noun		5	1533	open-data
+sufrir	verb	страдать, мучиться	5	1534	open-data
+álbum	noun	альбом	5	1535	open-data
+participio	noun	лингв. причастие	5	1536	open-data
+valor	noun	стоимость, цена, ценность; значение, ценность, важность	5	1537	open-data
+útil	adj	полезный, годный; выгодный, доходный	5	1538	open-data
+actuar	verb	действовать	5	1539	open-data
+escalar	verb	лезть	5	1540	open-data
+caluroso	adj	тёплый, горячий; пламенный, пылкий	5	1541	open-data
+regresar	verb	возвращаться; юр. снова вступать во владение	5	1542	open-data
+mover	verb	двигать, перемещать; двигать, шевелить (чем-либо)	5	1543	open-data
+tirar	verb	бросать, кидать; метать; швырять; выбрасывать, выкидывать	5	1544	open-data
+medir	verb	мерить, измерять, замерять	5	1545	open-data
+citar	verb	цитировать	5	1546	open-data
+euro	noun	евро	5	1547	ai-filled
+tarta	noun	торт	5	1548	ai-filled
+mueble	noun	предмет мебели	5	1549	ai-filled
+danza	noun	танец	5	1550	ai-filled
+guion	noun	сценарий; дефис	5	1551	ai-filled
+aseo	noun	туалет, уборная	5	1552	ai-filled
+cataratas	noun	водопад	5	1553	ai-filled
+sencillo	adj	простой	5	1554	ai-filled
+harto	adj	уставший (от чего-то), сытый по горло	5	1555	ai-filled
+apagar	verb	выключать, гасить	5	1556	ai-filled
+intercambiar	verb	обмениваться	5	1557	ai-filled
+canadiense	noun	канадец	4	1558	open-data
+pianista	noun	пианист	4	1559	open-data
+cubana	noun	кубинка	4	1560	open-data
+pi	noun	пи (шестнадцатая буква греческого алфавита); матем. число пи (приблизительно 3,1415; иррациональное число, вычисляемое как отношение длины окружности к её диаметру)	4	1561	open-data
+balón	noun	мяч	4	1562	open-data
+ochocientos	num	восемьсот	4	1563	open-data
+reportaje	noun	репортаж	4	1564	open-data
+pasillo	noun	проход, переход; коридор; длинный стежок (для петель)	4	1565	open-data
+recepción	noun	приём, получение; приём (гостей, посетителей)	4	1566	open-data
+instalación	noun	приспособление, устройство	4	1567	open-data
+atún	noun	зоол. тунец (Thunnus)	4	1568	open-data
+calidad	noun	качество	4	1569	open-data
+despacio	adv	медленно; рег. (Лат. Америка) тихо	4	1570	open-data
+vaciar	verb	опоражнивать, опорожнять, опустошать	4	1571	open-data
+sentido	adj|noun	чувствительный, сентиментальный; ранимый, уязвимый, обидчивый; чувствительный	4	1572	open-data
+labio	noun	анат. губа	4	1573	open-data
+calvo	noun		4	1574	open-data
+torre	noun	башня; шахм. ладья	4	1575	open-data
+camping	noun	кемпинг	4	1576	open-data
+felicidad	noun	счастье, блаженство; удача; везение	4	1577	open-data
+monte	noun	гора; лес	4	1578	open-data
+fe	noun	вера; доверие	4	1579	open-data
+hierro	noun	железо	4	1580	open-data
+setecientos	num	семьсот	4	1581	open-data
+goma	noun	биохим. камедь	4	1582	open-data
+comunicado	noun		4	1583	open-data
+sombrero	noun	шляпа; истор. балдахин (над амвоном)	4	1584	open-data
+collar	noun	колье, ожерелье	4	1585	open-data
+abarca	noun		4	1586	open-data
+oportunidad	noun	своевременность, целесообразность; удобный случай, шанс	4	1587	open-data
+jamaica	noun	Ямайка	4	1588	open-data
+sagrado	adj	религ. священный, сакральный	4	1589	open-data
+arquitectura	noun	архитектура	4	1590	open-data
+ave	noun	птица	4	1591	open-data
+rápidamente	adv	быстро	4	1592	open-data
+geografía	noun	география	4	1593	open-data
+técnico	adj	технический	4	1594	open-data
+gota	noun	подагра; капля	4	1595	open-data
+octavo	num	восьмой	4	1596	open-data
+sauna	noun	сауна	4	1597	open-data
+corte	noun		4	1598	open-data
+fabada	noun	фабада (астурийское блюдо из фасоли с кровяной колбасой и салом)	4	1599	open-data
+par	noun	пара	4	1600	open-data
+total	adj	весь, целый, полный; общий, итоговый	4	1601	open-data
+llamada	noun	зов, призыв; звонок (телефонный)	4	1602	open-data
+castaño	noun	каштан	4	1603	open-data
+tabaco	noun	табак	4	1604	open-data
+calendario	noun	календарь	4	1605	open-data
+atención	noun	внимание; любезность, предупредительность	4	1606	open-data
+pro	prep	за, в защиту, в пользу	4	1607	open-data
+morena	noun	геол. морена	4	1608	open-data
+hockey	noun	хоккей	4	1609	open-data
+indio	noun	хим. индий	4	1610	open-data
+mente	noun	ум, разум; мышление	4	1611	open-data
+grado	noun	ступень; степень	4	1612	open-data
+millón	noun	миллион; перен. множество, большое количество	4	1613	open-data
+bandera	noun	флаг, знамя	4	1614	open-data
+publicidad	noun	реклама; известность	4	1615	open-data
+revolución	noun	революция, переворот; оборот, вращение	4	1616	open-data
+corona	noun		4	1617	open-data
+escalera	noun	лестница	4	1618	open-data
+hablado	verb	сказанный	4	1619	open-data
+roto	adj	сломанный, поломанный; разбитый; разорванный, разодранный; рваный; драный	4	1620	open-data
+emocionante	adj	трогательный, волнующий	4	1621	open-data
+galaxia	noun	астрон. галактика	4	1622	open-data
+grosero	noun	грубиян	4	1623	open-data
+venus	noun	мифол. Венера; астрон. Венера (вторая планета Солнечной системы)	4	1624	open-data
+impresora	noun	принтер	4	1625	open-data
+unión	noun	союз, объединение	4	1626	open-data
+belleza	noun	красота; краса; красавица	4	1627	open-data
+causa	noun	причина; основание; повод, предлог	4	1628	open-data
+notar	verb	замечать (обращать внимание); отмечать, помечать	4	1629	open-data
+sombra	noun	тень	4	1630	open-data
+zanahoria	noun	ботан. морковь (Daucus carota)	4	1631	open-data
+silencio	noun	тишина; молчание, безмолвие	4	1632	open-data
+peligro	noun	опасность, риск	4	1633	open-data
+aspiradora	noun	пылесос	4	1634	open-data
+sacacorchos	noun	штопор	4	1635	open-data
+globo	noun	сфера; шар	4	1636	open-data
+alegría	noun	радость, веселье	4	1637	open-data
+azafrán	noun	ботан. шафран	4	1638	open-data
+empresario	noun	предприниматель	4	1639	open-data
+serán	verb	форма будущего времени третьего лица множественного числа изъявительного наклонения глагола ser	4	1640	open-data
+pozo	noun	колодец	4	1641	open-data
+maravilla	noun	чудо, диво, диковина; удивление, изумление; восхищение	4	1642	open-data
+cedro	noun	ботан. кедр	4	1643	open-data
+boliviano	noun	боливиец	4	1644	open-data
+quitar	verb	снимать, убирать; убирать, устранять	4	1645	open-data
+aceptar	verb	принимать (предложение, подарок, условия); соглашаться (на что-либо)	4	1646	open-data
+ácido	adj|noun	кислый; хим. кислота	4	1647	open-data
+venezolano	adj	венесуэльский	4	1648	open-data
+anotar	verb	записывать	4	1649	open-data
+admitir	verb	принимать (на работу, в учебное заведение, в организацию); допускать (куда-л., к чему-л.)	4	1650	open-data
+proteger	verb	защищать, оберегать, охранять; покровительствовать, поддерживать	4	1651	open-data
+tropical	adj	геогр. тропический	4	1652	open-data
+piedra	noun	камень	4	1653	open-data
+uva	noun	ботан. виноград (ягоды)	4	1654	open-data
+abogado	noun	адвокат, юрист	4	1655	open-data
+rueda	noun	колесо; круг	4	1656	open-data
+vieja	noun	старуха	4	1657	open-data
+raqueta	noun	спорт. ракетка; снегоступ	4	1658	open-data
+caramelo	noun	гастрон. леденец	4	1659	open-data
+dios	noun	религ. бог, божество	4	1660	open-data
+acontecimiento	noun	событие, происшествие	4	1661	open-data
+superior	adj	верхний; превосходящий, наилучший	4	1662	open-data
+verso	noun	стих (стихотворная строка); стихи (поэзия)	4	1663	open-data
+formular	verb	формулировать	4	1664	open-data
+drama	noun	[[]]	4	1665	open-data
+urbano	adj	городской	4	1666	open-data
+eléctrico	adj	электрический	4	1667	open-data
+pesado	adj	тяжелый, увесистый	4	1668	open-data
+sobrino	noun	племянник	4	1669	open-data
+circunstancia	noun	обстоятельство	4	1670	open-data
+bosque	noun	лес	4	1671	open-data
+alegrar	verb	радовать, доставлять радость (кому-либо); веселить; оживлять; украшать, придавать праздничный вид	4	1672	open-data
+señal	noun	сигнал, знак; знак, признак	4	1673	open-data
+cuero	noun	кожа (материал)	4	1674	open-data
+oro	noun	хим. золото	4	1675	open-data
+variable	adj|noun	изменчивый, непостоянный, переменчивый; матем. переменная, переменная величина	4	1676	open-data
+salvo	prep	кроме, за исключением	4	1677	open-data
+traductor	noun	переводчик	4	1678	open-data
+cacahuete	noun	ботан. арахис (Arachis)	4	1679	open-data
+caber	verb	вмещаться, умещаться, укладываться; быть впору (об одежде)	4	1680	open-data
+escoger	verb	выбирать	4	1681	open-data
+herrero	noun		4	1682	open-data
+bello	adj	красивый, прекрасный	4	1683	open-data
+recomendar	verb	рекомендовать, советовать	4	1684	open-data
+pisar	verb	ступать, шагать	4	1685	open-data
+dorar	unknown	золотить, покрывать позолотой; поджаривать	4	1686	open-data
+aconsejar	verb	советовать, рекомендовать	4	1687	open-data
+irregularidad	noun		4	1688	open-data
+mandar	verb	приказывать, командовать, поручать; посылать	4	1689	open-data
+construcción	noun	строительство, стройка; строение, постройка	4	1690	open-data
+enamorar	verb	(~se) влюбляться	4	1691	open-data
+trabajador	noun	работник, рабочий, трудящийся	4	1692	open-data
+conocimiento	noun	знание; познание	4	1693	open-data
+programar	verb	программировать; планировать, составлять план	4	1694	open-data
+suyo	pron	его; её	4	1695	open-data
+imprevisto	adj	неожиданный	4	1696	open-data
+inventar	verb	воображать, представлять, измышлять, изобретать	4	1697	open-data
+acercar	verb	приближать; придвигать; сближать	4	1698	open-data
+amar	verb	любить	4	1699	open-data
+alejar	verb	удалять, отдалять	4	1700	open-data
+merienda	noun	полдник	4	1701	ai-filled
+pizarra	noun	школьная доска	4	1702	ai-filled
+calcetines	noun	носки	4	1703	ai-filled
+carpeta	noun	папка	4	1704	ai-filled
+serie	noun	сериал; серия	4	1705	ai-filled
+filete	noun	филе; стейк	4	1706	ai-filled
+marisco	noun	морепродукты	4	1707	ai-filled
+aventura	noun	приключение	4	1708	ai-filled
+temporada	noun	сезон	4	1709	ai-filled
+cartel	noun	плакат, афиша	4	1710	ai-filled
+guisantes	noun	зелёный горошек	4	1711	ai-filled
+coliflor	noun	цветная капуста	4	1712	ai-filled
+programador	noun	программист	4	1713	ai-filled
+póster	noun	постер	4	1714	ai-filled
+tostadora	noun	тостер	4	1715	ai-filled
+mejillones	noun	мидии	4	1716	ai-filled
+carné	noun	удостоверение (напр. права)	4	1717	ai-filled
+cajón	noun	выдвижной ящик	4	1718	ai-filled
+divorciado	adj	разведённый	4	1719	ai-filled
+maleducado	adj	невоспитанный	4	1720	ai-filled
+introvertido	adj	интровертный	4	1721	ai-filled
+increíble	adj	невероятный	4	1722	ai-filled
+vestirse	verb	одеваться	4	1723	ai-filled
+quitarse	verb	снимать (одежду)	4	1724	ai-filled
+atender	verb	обслуживать; уделять внимание	4	1725	ai-filled
+evitar	verb	избегать	4	1726	ai-filled
+deprisa	adv	быстро, поспешно	4	1727	ai-filled
+ballestero	noun	истор. арбалетчик	3	1728	open-data
+cubierta	noun		3	1729	open-data
+verónica	noun	ботан. вероника (Veronica)	3	1730	open-data
+cualquier	adj	какой-нибудь, какой-либо; какой угодно, всякий, любой	3	1731	open-data
+ratón	noun	зоол. мышь (самец; mus); трусливый воришка	3	1732	open-data
+italiana	adj|noun	итальянская; итальянка	3	1733	open-data
+orquesta	noun	муз. оркестр	3	1734	open-data
+plancha	noun	утюг	3	1735	open-data
+principalmente	adv	преимущественно	3	1736	open-data
+investigación	noun	исследование; юр. следствие	3	1737	open-data
+andas	noun	носилки	3	1738	open-data
+adverbio	noun	лингв. наречие (часть речи)	3	1739	open-data
+badajoz	noun	Бадахос (город)	3	1740	open-data
+secarse	verb	черстветь	3	1741	open-data
+auténtico	adj	подлинный, аутентичный	3	1742	open-data
+novedad	noun	новизна, новое; нововведение, новшество, новинка	3	1743	open-data
+brasilia	noun	Бразилиа (столица Бразилии)	3	1744	open-data
+placer	noun|verb	нравиться, удовлетворять, радовать; удовольствие, радость	3	1745	open-data
+vertical	adj	вертикальный	3	1746	open-data
+infancia	noun	детство	3	1747	open-data
+barbero	noun	барбер, парикмахер	3	1748	open-data
+sobra	noun		3	1749	open-data
+montón	noun	куча, груда; перен. масса, множество	3	1750	open-data
+sobrina	noun	племянница	3	1751	open-data
+ama	noun|verb	-хозяйка, глава дома или семьи; -хозяйка, владелица	3	1752	open-data
+torero	noun	тореадор	3	1753	open-data
+volumen	noun	объём; том	3	1754	open-data
+tratamiento	noun	обработка; лечение	3	1755	open-data
+región	noun	район, область; сфера, область	3	1756	open-data
+penúltimo	adj	предпоследний	3	1757	open-data
+cuenca	noun	Куэнка; глазница	3	1758	open-data
+reo	adj|noun	очередь, черёд; зоол. кумжа, лососная форель	3	1759	open-data
+océano	noun	океан	3	1760	open-data
+prado	noun	луг	3	1761	open-data
+turquía	noun	Турция	3	1762	open-data
+decena	noun	десяток	3	1763	open-data
+lamentar	verb	плакать, стенать; сокрушаться, горевать	3	1764	open-data
+juntar	verb	соединять, связывать; объединять, сосредоточивать	3	1765	open-data
+duro	adj	твёрдый; прочный	3	1766	open-data
+cajero	noun	кассир	3	1767	open-data
+cobra	noun	зоол. кобра, очковая змея	3	1768	open-data
+cereal	noun	ботан. злак	3	1769	open-data
+ello	pron	оно	3	1770	open-data
+apenas	adv	чуть не, почти не, едва, едва лишь; насилу, с трудом; только лишь, всего лишь	3	1771	open-data
+pausa	noun	пауза	3	1772	open-data
+existencia	noun	существование, бытие	3	1773	open-data
+contabilidad	noun	фин. бухгалтерия	3	1774	open-data
+mostrar	verb	показывать, выставлять (напоказ); предъявлять; показывать, указывать	3	1775	open-data
+plantilla	noun	шаблон; стелька	3	1776	open-data
+navegador	noun	мореплаватель, мореход	3	1777	open-data
+conferencia	noun	беседа, совещание; конференция	3	1778	open-data
+pena	noun	наказание, кара; казнь; взыскание; боль, мучение, страдание, терзание	3	1779	open-data
+jarra	noun		3	1780	open-data
+batir	verb	бить, колотить; бить, громить (врага)	3	1781	open-data
+preparación	noun	подготовка, приготовление; мед. препарат	3	1782	open-data
+pino	noun	сосна	3	1783	open-data
+constitución	noun	телосложение, комплекция; конституция	3	1784	open-data
+chorizo	noun		3	1785	open-data
+fondo	noun	дно; фон	3	1786	open-data
+simple	adj	простой, несложный; простой, заурядный	3	1787	open-data
+visitante	noun	посетитель	3	1788	open-data
+vedado	noun	заповедник	3	1789	open-data
+orilla	noun	берег	3	1790	open-data
+físico	noun	физик	3	1791	open-data
+parecido	adj	похожий	3	1792	open-data
+sangre	noun	кровь	3	1793	open-data
+canta	noun	песня	3	1794	open-data
+sanitario	noun	воен. санитар	3	1795	open-data
+disculpar	verb	извинять; оправдывать	3	1796	open-data
+fruto	noun	плод; перен. плод, продукт, результат	3	1797	open-data
+justo	adj|adv	справедливый; точный, меткий, верный, правильный	3	1798	open-data
+pana	noun	авария, поломка	3	1799	open-data
+paga	noun	платёж, выплата, уплата; вознаграждение, отплата, возмещение	3	1800	open-data
+cinturón	noun	ремень, пояс	3	1801	open-data
+campesino	noun	крестьянин	3	1802	open-data
+hierba	noun	ботан. трава	3	1803	open-data
+roca	noun	скала	3	1804	open-data
+tocado	adj|noun	головной убор (женский); причёска	3	1805	open-data
+movimiento	noun	движение; полит. движение	3	1806	open-data
+abajo	adv	вниз, книзу; внизу	3	1807	open-data
+cafetera	noun		3	1808	open-data
+macarrón	noun	макароны	3	1809	open-data
+celular	adj	клеточный	3	1810	open-data
+señorita	noun	сеньорита, барышня, девушка (как обращение)	3	1811	open-data
+cultivador	noun	культиватор	3	1812	open-data
+terrible	adj	страшный, ужасный; перен. страшный, ужасный, жуткий; невыносимый, чудовищный, скверный; отвратительный	3	1813	open-data
+primar	verb	главенствовать, первенствовать; преобладать, доминировать, превалировать	3	1814	open-data
+escolar	adj|noun	школьник; школьный	3	1815	open-data
+agente	noun	агент, посредник, представитель; агент (действующая сила), фактор	3	1816	open-data
+club	noun	клуб	3	1817	open-data
+cónsul	noun	консул	3	1818	open-data
+mistral	noun	мистраль	3	1819	open-data
+canto	noun	пение; поэт. песнь, героическая поэма	3	1820	open-data
+conservatorio	noun	консерватория	3	1821	open-data
+trono	noun		3	1822	open-data
+miembro	noun	член (тела); член (организации)	3	1823	open-data
+personalidad	noun	личность	3	1824	open-data
+militar	adj	военный; военный, военнослужащий	3	1825	open-data
+divertirse	verb	развлекаться, забавляться	3	1826	open-data
+centroamérica	noun	Центральная Америка	3	1827	open-data
+desagradable	adj	неприятный	3	1828	open-data
+plástico	noun	пластик, пластмасса	3	1829	open-data
+fontanero	noun	сантехник	3	1830	open-data
+acercarse	verb	подходить, приближаться	3	1831	open-data
+frente	noun	лоб; перёд, фасад	3	1832	open-data
+niebla	noun	туман	3	1833	open-data
+ventaja	noun	преимущество	3	1834	open-data
+hogar	noun	очаг, плита; дом, жилище, домашний очаг	3	1835	open-data
+boquerón	noun	килька	3	1836	open-data
+estrés	noun	стресс	3	1837	open-data
+manila	noun	Манила	3	1838	open-data
+lancha	noun	лодка, шлюпка	3	1839	open-data
+especie	noun	род, вид, сорт, разновидность; биол. вид	3	1840	open-data
+arena	noun	песок; арена, стадион	3	1841	open-data
+cariño	noun	ласка, нежность; любовь; привязанность	3	1842	open-data
+propósito	noun	цель; намерение	3	1843	open-data
+melocotón	noun	персик (плод)	3	1844	open-data
+repertorio	noun	репертуар	3	1845	open-data
+monje	noun	религ. монах	3	1846	open-data
+morcilla	noun	кровяная колбаса	3	1847	open-data
+basura	noun		3	1848	open-data
+solar	adj	солнечный	3	1849	open-data
+hipnotizador	noun	гипнотизёр	3	1850	open-data
+corrupción	noun	гниение; коррупция	3	1851	open-data
+interpretación	noun	интерпретация, трактовка, толкование	3	1852	open-data
+pegamento	noun		3	1853	open-data
+gerente	noun		3	1854	open-data
+copenhague	noun	Копенгаген	3	1855	open-data
+masa	noun	физ. масса; масса, множество	3	1856	open-data
+sistema	noun	система	3	1857	open-data
+sultán	noun	султан (титул)	3	1858	open-data
+apreciar	verb	оценивать	3	1859	open-data
+ganas	noun	желание	3	1860	open-data
+invitado	noun	гость	3	1861	open-data
+ceremonia	noun	церемония	3	1862	open-data
+bola	noun	шар, шарик; спорт. мяч	3	1863	open-data
+salario	noun	жалованье, плата; заработная плата; награда, вознаграждение	3	1864	open-data
+marino	adj	морской	3	1865	open-data
+moda	noun	мода	3	1866	open-data
+trueque	noun	экон. бартер, обмен	3	1867	open-data
+mortero	noun	воен. миномёт	3	1868	open-data
+inmediatamente	adv	немедленно, тотчас, тут же, сейчас же	3	1869	open-data
+tensión	noun	напряжение, натяжение; физ., эл.-техн. напряжение	3	1870	open-data
+tarar	verb	тарировать	3	1871	open-data
+auditorio	noun	аудитория	3	1872	open-data
+filología	noun	филология	3	1873	open-data
+adonde	adv	куда	3	1874	open-data
+ande	adv	как, каким образом; куда, где	3	1875	open-data
+fila	noun	ряд, вереница; шеренга	3	1876	open-data
+verbal	adj	вербальный; глагольный	3	1877	open-data
+mezquita	noun	мечеть	3	1878	open-data
+grasa	noun	жир, сало; смазка	3	1879	open-data
+ministerio	noun	министерство	3	1880	open-data
+instrumento	noun	инструмент, орудие; муз. инструмент	3	1881	open-data
+biblioteca	noun	библиотека	3	1882	open-data
+abrazar	verb	обнимать, заключать в объятия; окружать, охватывать	3	1883	open-data
+electrodoméstico	noun	бытовой прибор	3	1884	open-data
+almorzar	verb	завтракать; обедать в полдень	3	1885	open-data
+paraguayo	adj	парагвайский	3	1886	open-data
+jugador	noun	игрок	3	1887	open-data
+objetivo	noun	цель; техн. объектив	3	1888	open-data
+gitano	noun		3	1889	open-data
+turco	noun		3	1890	open-data
+sueco	adj	шведский	3	1891	open-data
+documento	noun	документ	3	1892	open-data
+lectura	noun	чтение, прочтение; читка; книги, литература; чтиво	3	1893	open-data
+ano	noun	анус	3	1894	open-data
+material	adj	материальный; телесный, плотский	3	1895	open-data
+pieza	noun	часть, кусок; деталь; кусок; штука (материи); рулон (бумаги)	3	1896	open-data
+bailarín	noun	танцор	3	1897	open-data
+tumba	noun	могила; склеп; катафалк	3	1898	open-data
+pradera	noun	геогр. прерия	3	1899	open-data
+atravesar	verb	пересекать, переходить (улицу, границу); переезжать (через что-либо)	3	1900	open-data
+envolver	verb	завёртывать, заворачивать, обёртывать; окружать (заботой, вниманием и т. п.)	3	1901	open-data
+alrededor	adv|noun	вокруг, кругом; окрестности	3	1902	open-data
+aficionado	noun	знаток (часто используется как знаток сигар)	3	1903	open-data
+ale	noun	эль (напиток)	3	1904	open-data
+cuadrado	noun	геометр. квадрат	3	1905	open-data
+africano	adj	африканский	3	1906	open-data
+fantástico	adj	фантастический; волшебный, феерический; невероятный; неслыханный	3	1907	open-data
+pobre	adj|noun	бедный, неимущий, нуждающийся; бедный, скудный, убогий, жалкий	3	1908	open-data
+firmar	verb	подписывать	3	1909	open-data
+retraso	noun		3	1910	open-data
+heredero	noun		3	1911	open-data
+informativo	adj	информативный, содержательный	3	1912	open-data
+brillante	adj|noun	блестящий; бриллиант	3	1913	open-data
+motor	noun	мотор, двигатель	3	1914	open-data
+declarar	verb	заявлять, объявлять	3	1915	open-data
+dependencia	noun	зависимость	3	1916	open-data
+automóvil	noun	автомобиль	3	1917	open-data
+juez	noun	судья	3	1918	open-data
+literario	adj	литературный	3	1919	open-data
+relato	noun	рассказ; рассказывание, повествование	3	1920	open-data
+permitir	verb	разрешать, позволять	3	1921	open-data
+diseñar	verb	чертить	3	1922	open-data
+navarro	noun	наваррец	3	1923	open-data
+instalar	verb	ставить, помещать, устанавливать (приборы, механизмы)	3	1924	open-data
+emigrar	verb	эмигрировать	3	1925	open-data
+encantador	adj	очаровательный, обворожительный, прелестный, чарующий	3	1926	open-data
+criollo	noun	креол	3	1927	open-data
+vals	noun	вальс	3	1928	open-data
+funcionario	noun	чиновник, государственный служащий, должностное лицо	3	1929	open-data
+distinguir	verb	различать	3	1930	open-data
+puente	noun	мост; палуба	3	1931	open-data
+reconocer	verb	узнать, распознать; признавать (вину, ошибку, поражение)	3	1932	open-data
+ecológico	adj	экологический	3	1933	open-data
+foro	noun	истор. форум; юр. суд, судебный орган; юрисдикция; трибунал	3	1934	open-data
+calentar	verb	греть	3	1935	open-data
+caña	noun	стебель (колосовых); тростник	3	1936	open-data
+sugerir	verb	предлагать, советовать; внушать, подсказывать (мысль, идею)	3	1937	open-data
+academia	noun	академия	3	1938	open-data
+pipa	noun	курительная трубка; дудка	3	1939	open-data
+ambos	adj	оба	3	1940	open-data
+cigarrillo	noun	сигарета	3	1941	open-data
+espacial	adj	пространственный; космический	3	1942	open-data
+curar	verb	лечение	3	1943	open-data
+probar	verb	доказывать; пробовать, испробовать, испытать	3	1944	open-data
+resolver	verb	решать (принимать решение, резолюцию); решать (задачу, уравнение)	3	1945	open-data
+empleado	noun		3	1946	open-data
+abandonar	verb	покидать, оставлять, бросать; отказываться (от чего-либо), уступать	3	1947	open-data
+mojar	verb	мочить, смачивать; увлажнять; макать, обмакивать	3	1948	open-data
+pegar	verb	клеить, приклеивать, наклеивать, склеивать; прикреплять; нашивать, пришивать	3	1949	open-data
+operar	verb	мед. оперировать	3	1950	open-data
+planear	verb	планировать	3	1951	open-data
+suegro	noun	свёкор; тесть	3	1952	open-data
+sándwich	noun	сэндвич	3	1953	ai-filled
+turrón	noun	туррон (нуга)	3	1954	ai-filled
+aceitunas	noun	оливки	3	1955	ai-filled
+espárragos	noun	спаржа	3	1956	ai-filled
+balcón	noun	балкон	3	1957	ai-filled
+jarrón	noun	ваза	3	1958	ai-filled
+fregadero	noun	кухонная раковина	3	1959	ai-filled
+ático	noun	мансарда, пентхаус	3	1960	ai-filled
+colesterol	noun	холестерин	3	1961	ai-filled
+empleo	noun	работа, занятость	3	1962	ai-filled
+banda	noun	музыкальная группа; банда	3	1963	ai-filled
+tranvía	noun	трамвай	3	1964	ai-filled
+imprenta	noun	типография	3	1965	ai-filled
+sanidad	noun	здравоохранение	3	1966	ai-filled
+asignatura	noun	учебный предмет	3	1967	ai-filled
+recreo	noun	перемена (в школе)	3	1968	ai-filled
+bachillerato	noun	старшие классы (бачильерато)	3	1969	ai-filled
+torneo	noun	турнир	3	1970	ai-filled
+zoo	noun	зоопарк	3	1971	ai-filled
+crucigrama	noun	кроссворд	3	1972	ai-filled
+artesanía	noun	ремесло; изделия ручной работы	3	1973	ai-filled
+tacaño	adj	скупой, жадный	3	1974	ai-filled
+completar	verb	заполнять, дополнять, завершать	3	1975	ai-filled
+despertarse	verb	просыпаться	3	1976	ai-filled
+merendar	verb	полдничать	3	1977	ai-filled
+madrugar	verb	рано вставать	3	1978	ai-filled
+fregar	verb	мыть (посуду, пол)	3	1979	ai-filled
+jubilarse	verb	выходить на пенсию	3	1980	ai-filled
+aparcar	verb	парковать(ся)	3	1981	ai-filled
+mezclar	verb	смешивать	3	1982	ai-filled
+elaborar	verb	изготавливать, готовить	3	1983	ai-filled
+aprovechar	verb	использовать, извлекать пользу	3	1984	ai-filled
+grabar	verb	записывать (аудио/видео)	3	1985	ai-filled
+repasar	verb	повторять (материал)	3	1986	ai-filled
+adivinar	verb	угадывать	3	1987	ai-filled
+aproximadamente	adv	приблизительно	3	1988	ai-filled
+generalmente	adv	обычно, как правило	3	1989	ai-filled
+sociedad	noun	общество; экон.общество, товарищество, компания	2	1990	open-data
+coordinación	noun	координация, координирование	2	1991	open-data
+diseño	noun	чертёж	2	1992	open-data
+corrección	noun	исправление, поправка; изменение; корректура, корректирование	2	1993	open-data
+contenido	adj|noun	сдержанный, спокойный; выдержанный, осмотрительный (о человеке); содержание, содержимое (вместилища)	2	1994	open-data
+impresión	noun	впечатление; оттиск, отпечаток	2	1995	open-data
+depósito	noun	склад, хранилище; бак, резервуар	2	1996	open-data
+legal	adj	законный; узаконенный; легальный	2	1997	open-data
+transformación	noun	преобразование, трансформация, превращение; матем. преобразование	2	1998	open-data
+excepción	noun	исключение; изъятие; юр. возражение, отвод	2	1999	open-data
+ley	noun	закон; проба (металла)	2	2000	open-data
+nigeriana	noun	нигерийка	2	2001	open-data
+igualmente	adv	так же, таким же образом; в равной мере	2	2002	open-data
+portugal	noun	Португалия	2	2003	open-data
+ida	noun	ходьба, марш (действие)	2	2004	open-data
+amueblar	verb	меблировать, обставлять мебелью	2	2005	open-data
+pago	noun	оплата, платёж	2	2006	open-data
+jornada	noun		2	2007	open-data
+favorecer	verb	помогать, способствовать; благоприятствовать; поддерживать, защищать; покровительствовать, благодетельствовать	2	2008	open-data
+técnica	noun	техника	2	2009	open-data
+cocción	noun	готовка	2	2010	open-data
+lona	noun	брезент	2	2011	open-data
+pintarse	verb	румяниться	2	2012	open-data
+casualidad	noun	случайность; случай, событие, происшествие	2	2013	open-data
+rostro	noun	лицо; клюв	2	2014	open-data
+sacada	noun	физиол. саккада (быстрое скачкообразное движение глаз)	2	2015	open-data
+moneda	noun	монета	2	2016	open-data
+documentación	noun	документация	2	2017	open-data
+peli	noun	прост. фильм, кинчик	2	2018	open-data
+paraguay	noun	Парагвай	2	2019	open-data
+prueba	noun	доказательство; свидетельство; испытание, проверка; проба; тест	2	2020	open-data
+fenomenal	adj	феноменальный	2	2021	open-data
+lar	noun		2	2022	open-data
+maestro	noun	маэстро, мастер; учитель, преподаватель	2	2023	open-data
+pensión	noun	пенсия	2	2024	open-data
+ordeñar	verb	доить	2	2025	open-data
+moscú	noun	Москва	2	2026	open-data
+cañón	noun	пушка, орудие; ствол, дуло	2	2027	open-data
+coliseo	noun	Колизей	2	2028	open-data
+televisor	adj|noun	телевизор; телевизионный	2	2029	open-data
+pantalla	noun	абажур; щит; заслонка, ширма, прикрытие	2	2030	open-data
+urgente	adj	срочный, неотложный; безотлагательный, спешный	2	2031	open-data
+dirigirse	verb	обращаться (к кому-л.); направляться (куда-л.)	2	2032	open-data
+junta	noun	собрание, заседание; объединение	2	2033	open-data
+bajo	adj|adv|noun|prep	низкий, невысокий; низкий, низинный	2	2034	open-data
+abreviatura	noun	аббревиатура, сокращение	2	2035	open-data
+baile	noun	танец	2	2036	open-data
+destreza	noun	ловкость, сноровка	2	2037	open-data
+rechazar	verb	отвергать, отклонять, отказываться	2	2038	open-data
+camello	noun	зоол. верблюд	2	2039	open-data
+latín	noun	латинский язык, латынь	2	2040	open-data
+pacífico	adj	мирный, миролюбивый; мирный, спокойный, тихий	2	2041	open-data
+costarricense	noun	костариканец	2	2042	open-data
+jeta	noun	рыло	2	2043	open-data
+suecia	noun	Швеция	2	2044	open-data
+vendedora	noun	продавщица	2	2045	open-data
+lama	noun	ил, грязь, тина; лама (в тибетском буддизме)	2	2046	open-data
+leu	noun	фин. лей (денежная единица Румынии и Молдовы)	2	2047	open-data
+zaragoza	noun	Сарагоса	2	2048	open-data
+perfectamente	adv	точно, верно; совершенно; полностью; вполне абсолютно	2	2049	open-data
+continental	adj	континентальный, материковый	2	2050	open-data
+restaurar	verb	реставрировать, восстанавливать	2	2051	open-data
+almuerzo	noun	завтрак; второй (лёгкий) завтрак; ланч; обед (в полдень)	2	2052	open-data
+ligero	adj	легкий (по весу); ловкий, проворный	2	2053	open-data
+recibidor	noun		2	2054	open-data
+séptimo	noun|num	седьмой; седьмая часть, одна седьмая	2	2055	open-data
+acedar	verb	кислить, придавать кислый вкус; вызывать отрыжку (о пище)	2	2056	open-data
+resultado	noun	результат, исход	2	2057	open-data
+maceta	noun		2	2058	open-data
+tejado	noun	архит. крыша (черепичная)	2	2059	open-data
+mesón	noun	физ. мезон	2	2060	open-data
+cuchillo	noun	нож	2	2061	open-data
+higiene	noun	гигиена	2	2062	open-data
+economía	noun	экономика; хозяйство	2	2063	open-data
+pelar	verb	снимать, сдирать или остригать волосы; удалять волосяной покров; обрезать волосы (у человека); ощипывать (птицу)	2	2064	open-data
+batidora	noun	миксер	2	2065	open-data
+bala	noun	пуля; снаряд; ядро	2	2066	open-data
+ambulancia	noun	скорая помощь	2	2067	open-data
+estancia	noun	комната, апартаменты (во дворце); пребывание, бытность (где-либо)	2	2068	open-data
+sabroso	adj	вкусный, лакомый	2	2069	open-data
+pinar	noun	сосняк	2	2070	open-data
+som	noun	сом (денежная единица Киргизии, содержит 100 тийын)	2	2071	open-data
+trabalenguas	noun	труднопроизносимое слово (выражение); скороговорка	2	2072	open-data
+rabo	noun	анат. хвост; черенок, черешок (листка, цветка, плода)	2	2073	open-data
+osa	noun	медведица	2	2074	open-data
+batalla	noun	бой, сражение, битва	2	2075	open-data
+propuesta	noun	предложение	2	2076	open-data
+sonreír	verb	улыбаться, усмехаться	2	2077	open-data
+completamente	adv	совсем, совершенно; полностью	2	2078	open-data
+cristóbal	noun	Христофор, Кристофер	2	2079	open-data
+arqueológico	adj	археологический	2	2080	open-data
+comisaría	noun	полицейский участок	2	2081	open-data
+manar	verb	литься	2	2082	open-data
+muerte	noun	смерть	2	2083	open-data
+héroe	noun	герой (храбрец); герой (персонаж)	2	2084	open-data
+talla	noun	рост (высота); скульптура, изваяние	2	2085	open-data
+águila	noun	орёл	2	2086	open-data
+jabón	noun	мыло	2	2087	open-data
+ocio	noun	досуг, свободное время	2	2088	open-data
+muchacha	noun	девочка; девушка	2	2089	open-data
+ataque	noun	атака, нападение; выпад; нападки, наскок	2	2090	open-data
+sufrimiento	noun	страдание, мучение	2	2091	open-data
+valer	verb	стоить, иметь цену; стоить, заслуживать	2	2092	open-data
+activar	verb	активизировать; торопить	2	2093	open-data
+ligar	verb	связывать; соединять, объединять, сочетать	2	2094	open-data
+acento	noun	лингв. ударение; акцент	2	2095	open-data
+artesano	noun	ремесленник	2	2096	open-data
+quechua	noun	кечуа	2	2097	open-data
+adorar	verb	обожать, поклоняться, боготворить; любить (очень сильно)	2	2098	open-data
+canoa	noun	каноэ	2	2099	open-data
+alpinista	noun	альпинист	2	2100	open-data
+escalada	noun	скалолазание	2	2101	open-data
+alpinismo	noun	альпинизм	2	2102	open-data
+risa	noun	смех	2	2103	open-data
+escritora	noun	писательница	2	2104	open-data
+belga	adj|noun	бельгиец / бельгийка; бельгийский	2	2105	open-data
+conjugación	noun	лингв.спряжение; лингв. спряжение, парадигма спряжения, тип спряжения	2	2106	open-data
+leona	noun	львица	2	2107	open-data
+cualidad	noun	свойство, качество	2	2108	open-data
+paciencia	noun	терпение	2	2109	open-data
+rollo	noun		2	2110	open-data
+efectuar	verb	выполнять, совершать, осуществлять	2	2111	open-data
+mate	adj|noun	матовый; глухой (о голосе)	2	2112	open-data
+directamente	adv	прямо	2	2113	open-data
+centímetro	noun	сантиметр	2	2114	open-data
+cierto	adj	верный, несомненный, точный; известный, определенный	2	2115	open-data
+cono	noun		2	2116	open-data
+jazmín	noun	ботан. жасмин	2	2117	open-data
+herir	verb	ранить; ударять, поражать (оружием)	2	2118	open-data
+inestable	adj	нестабильный, неустойчивый	2	2119	open-data
+pecar	verb	грешить	2	2120	open-data
+altura	noun	высота; вершина (горы)	2	2121	open-data
+seco	adj	сухой, высохший; сухой, засушливый (о климате)	2	2122	open-data
+tranquilidad	noun	спокойствие, тишина	2	2123	open-data
+decoración	noun	украшение; декорирование; украшение, убранство	2	2124	open-data
+bolsillo	noun	карман	2	2125	open-data
+lorena	noun	Лотарингия	2	2126	open-data
+esposa	noun	супруга, жена	2	2127	open-data
+empujar	verb	толкать; заставить, подтолкнуть, вынудить	2	2128	open-data
+césped	noun	газон	2	2129	open-data
+perdón	noun	прощение, извинение; помилование	2	2130	open-data
+residencia	noun		2	2131	open-data
+multa	noun	штраф; пеня	2	2132	open-data
+corrida	noun	бой быков, коррида	2	2133	open-data
+enchufe	noun		2	2134	open-data
+acostado	adj	лежащий, лежачий (о человеке)	2	2135	open-data
+gigante	adj	гигантский	2	2136	open-data
+wikipedia	noun	Википедия	2	2137	open-data
+distante	adj	далёкий, дальний, отдалённый	2	2138	open-data
+acuario	noun	аквариум	2	2139	open-data
+lomo	noun	поясница; хребет	2	2140	open-data
+cerdo	noun	зоол. боров, свинья	2	2141	open-data
+polvo	noun	пыль; порошок	2	2142	open-data
+necesidad	noun	необходимость; нужда	2	2143	open-data
+mejora	noun	улучшение, совершенствование; надбавка (в цене)	2	2144	open-data
+rendimiento	noun	производительность	2	2145	open-data
+consistir	verb	состоять (из чего-л.); состоять, заключаться (в чём-л.)	2	2146	open-data
+beneficio	noun	благодеяние, доброе дело; польза, выгода	2	2147	open-data
+intento	noun	попытка, намерение	2	2148	open-data
+pesca	noun	рыбалка	2	2149	open-data
+naufragio	noun	кораблекрушение	2	2150	open-data
+testigo	noun		2	2151	open-data
+judicial	adj	судебный	2	2152	open-data
+medida	noun	мера (единица измерения); мера, мероприятие	2	2153	open-data
+velocidad	noun	скорость	2	2154	open-data
+ampliar	verb	расширять; увеличивать	2	2155	open-data
+resfriado	noun	мед. простуда	2	2156	open-data
+juventud	noun	молодость; молодёжь	2	2157	open-data
+lavaplatos	noun	посудомоечная машина	2	2158	open-data
+entrenador	noun	тренер	2	2159	open-data
+interés	noun	интерес; выгода, прибыль	2	2160	open-data
+ovni	abbrev	сокр. от objeto volador no identificado (неопознанный летающий объект)	2	2161	open-data
+máximo	adj	максимальный, наибольший	2	2162	open-data
+oca	noun	гусь, гусыня	2	2163	open-data
+corcovado	adj	горбатый	2	2164	open-data
+suplemento	noun		2	2165	open-data
+compuesto	adj	сложный, составной, разнородный	2	2166	open-data
+rebaja	noun	скидка	2	2167	open-data
+cirujano	noun	хирург	2	2168	open-data
+enseñanza	noun	обучение, преподавание; образование, просвещение	2	2169	open-data
+sólo	adv	только, лишь	2	2170	open-data
+nostalgia	noun	ностальгия	2	2171	open-data
+meditación	noun	медитация	2	2172	open-data
+parqué	noun	паркет	2	2173	open-data
+pastelería	noun	кондитерская	2	2174	open-data
+oposición	noun	противодействие	2	2175	open-data
+pájaro	noun	птица; разг., пенис	2	2176	open-data
+colega	noun	коллега	2	2177	open-data
+respeto	noun	уважение, почтение; почёт	2	2178	open-data
+selección	noun	выбор, отбор; селекция	2	2179	open-data
+energético	adj	энергетический	2	2180	open-data
+diverso	adj	разный, различный, разнообразный	2	2181	open-data
+pascual	adj	пасхальный	2	2182	open-data
+conquistar	verb	завоёвывать, покорять	2	2183	open-data
+mito	noun		2	2184	open-data
+católico	adj	религ. католический	2	2185	open-data
+religión	noun	религия; вероисповедание	2	2186	open-data
+territorio	noun	территория, земля, местность	2	2187	open-data
+caribeño	adj	карибский	2	2188	open-data
+democracia	noun	демократия	2	2189	open-data
+ciudadela	noun	цитадель	2	2190	open-data
+hallar	verb	находить, обнаруживать; считать, полагать (иметь мнение)	2	2191	open-data
+islámico	adj	религ. исламский	2	2192	open-data
+copia	noun	изобилие; копия	2	2193	open-data
+sonora	noun	Сонора	2	2194	open-data
+nervio	noun	нерв	2	2195	open-data
+comisión	noun	комиссия (организация); комиссия, комиссионные	2	2196	open-data
+cortina	noun	театр. занавес; штора, гардина	2	2197	open-data
+presupuesto	noun	фин. бюджет	2	2198	open-data
+rapidez	noun	скорость	2	2199	open-data
+dirigido	adj	управляемый	2	2200	open-data
+fijo	adj	стабильный, устойчивый; прочный; неподвижный; твёрдый	2	2201	open-data
+absoluto	adj	абсолютный, полный, безусловный	2	2202	open-data
+mies	noun	нива, (зрелые, спелые) хлеба, злаки; время жатвы	2	2203	open-data
+plata	noun	серебро; деньги	2	2204	open-data
+fenómeno	noun	явление, феномен	2	2205	open-data
+salmón	noun	зоол. лосось (salmo)	2	2206	open-data
+energía	noun	физ. энергия	2	2207	open-data
+malta	noun	солод	2	2208	open-data
+lácteo	adj	молочный (приготовленный из молока, с молоком)	2	2209	open-data
+perfil	noun		2	2210	open-data
+respetar	verb	уважать; почитать, чтить	2	2211	open-data
+abundante	adj	избыточный, обильный	2	2212	open-data
+hueso	noun	кость; косточка (плода)	2	2213	open-data
+jarabe	noun		2	2214	open-data
+asustar	verb	пугать, напугать, испугать; страшить, устрашать	2	2215	open-data
+poro	noun	пора; скважина, пустота (в минерале); раковина; пузырь (в металле)	2	2216	open-data
+porro	noun	травка (в значении — наркотик)	2	2217	open-data
+nube	noun	облако, туча	2	2218	open-data
+canino	noun	клык	2	2219	open-data
+paño	noun	сукно; ткань; полотнище, полотно	2	2220	open-data
+daño	noun	порча, повреждение, ущерб, убыток, урон; вред	2	2221	open-data
+cola	noun	хвост; шлейф	2	2222	open-data
+atmosférico	adj	атмосферный	2	2223	open-data
+droga	noun	лекарство; аптекарский товар; наркотик	2	2224	open-data
+cenicero	noun	пепельница	2	2225	open-data
+milenio	noun	тысячелетие	2	2226	open-data
+australia	noun	Австралия	2	2227	open-data
+tijeras	noun	ножницы	2	2228	open-data
+socialista	adj|noun	полит. социалист; социалистический	2	2229	open-data
+divorciarse	verb	разводиться; расторгать свой брак	2	2230	open-data
+separarse	verb	разводиться; расторгать свой брак	2	2231	open-data
+contexto	noun		2	2232	open-data
+modo	noun	способ, манера, образ действия; грам. наклонение	2	2233	open-data
+computador	noun		2	2234	open-data
+adoptar	verb	усыновлять, удочерять; принимать, одобрять (закон, резолюцию)	2	2235	open-data
+posibilidad	noun	возможность	2	2236	open-data
+detalle	noun	техн. деталь (механизма); деталь, подробность	2	2237	open-data
+atar	verb	связывать, завязывать, привязывать	2	2238	open-data
+cuerda	noun	верёвка; шнур; канат; трос; струна (муз. инструмента)	2	2239	open-data
+tiburón	noun	ихтиол. акула (Selachimorpha); карьерист; пройдоха; делец	2	2240	open-data
+exterior	adj	внешний	2	2241	open-data
+gramo	noun	грамм	2	2242	open-data
+incómodo	adj	неудобный	2	2243	open-data
+muestra	noun	вывеска (на двери магазина и т.п.); отличительный знак; образец, образчик	2	2244	open-data
+invitación	noun	приглашение	2	2245	open-data
+latinoamericano	adj	латиноамериканский	2	2246	open-data
+guatemalteco	noun	гватемалец	2	2247	open-data
+hondureño	adj	гондурасский	2	2248	open-data
+panameño	adj	панамский	2	2249	open-data
+salvadoreño	noun	сальвадорец	2	2250	open-data
+cultivar	verb	возделывать, обрабатывать, культивировать (землю); выращивать, разводить, культивировать (растения, культуры)	2	2251	open-data
+hoja	noun	ботан. лист; лист (бумаги, металла и т.п.)	2	2252	open-data
+pepino	noun	огурец	2	2253	open-data
+falla	noun	недостаток, дефект, брак; геол. трещина, разрыв, излом; сдвиг (горных пород)	2	2254	open-data
+nación	noun	нация; национальность; народ, племя	2	2255	open-data
+mentira	noun	ложь, обман	2	2256	open-data
+petición	noun	просьба; прошение, ходатайство, петиция	2	2257	open-data
+habitar	verb	жить, проживать; обитать; населять; занимать (дом, жилище)	2	2258	open-data
+fantasma	noun	привидение, призрак	2	2259	open-data
+ejecutivo	noun		2	2260	open-data
+representación	noun	спектакль, представление; изображение	2	2261	open-data
+proponer	verb	предлагать	2	2262	open-data
+musulmán	noun	мусульманин, магометанин	2	2263	open-data
+calcular	verb	вычислять, считать, подсчитывать, рассчитывать, исчислять; оценивать, определять цену	2	2264	open-data
+fabricar	verb	фабриковать	2	2265	open-data
+magnífico	adj	великолепный, превосходный, отличный; величественный, великолепный	2	2266	open-data
+nombrar	verb	назвать (дать имя); называть, упоминать	2	2267	open-data
+concreto	adj	конкретный	2	2268	open-data
+delicioso	adj	вкусный, лакомый	2	2269	open-data
+alma	noun	душа	2	2270	open-data
+lograr	verb	достигать, добиваться; удаваться	2	2271	open-data
+rezar	verb	молить, молиться	2	2272	open-data
+poema	noun	поэма, стихотворение	2	2273	open-data
+sala	noun	зал; гостиная	2	2274	open-data
+gas	noun	хим. газ	2	2275	open-data
+acto	noun	акт, действие	2	2276	open-data
+engordar	verb	располнеть, растолстеть	2	2277	open-data
+experto	noun		2	2278	open-data
+surrealista	noun	искусств. сюрреалист	2	2279	open-data
+padrino	noun	крёстный отец	2	2280	open-data
+bisabuelo	noun	прадед	2	2281	open-data
+entregar	verb	вручать, отдавать, передавать; воен. сдавать (город, крепость)	2	2282	open-data
+humanidad	noun	человечество; человечность, гуманность	2	2283	open-data
+tapar	noun	накрывать, покрывать; закрывать, затыкать	2	2284	open-data
+fuerza	noun	сила, крепость (физическая); сила (ума, воли, характера и т. п.)	2	2285	open-data
+ingeniero	noun	инженер	2	2286	open-data
+lucio	noun	ихтиол. щука	2	2287	open-data
+registrar	verb	регистрировать, записывать; вносить в список	2	2288	open-data
+morder	verb	кусать, откусывать	2	2289	open-data
+copiar	verb	копировать	2	2290	open-data
+descender	verb	спускаться; происходить (от кого-либо); быть потомком (кого-либо)	2	2291	open-data
+histórico	adj	исторический	2	2292	open-data
+redondo	adj	круглый	2	2293	open-data
+techo	noun	потолок; перекрытие; крыша, кровля	2	2294	open-data
+quemadura	noun		2	2295	open-data
+propina	noun	чаевые	2	2296	open-data
+atento	adj	внимательный	2	2297	open-data
+fallecer	verb	умереть, скончаться; иссякать, кончаться	2	2298	open-data
+vena	noun	вена	2	2299	open-data
+tela	noun	ткань, материя; анат. ткань	2	2300	open-data
+apuntar	verb	записывать, делать записи; указывать	2	2301	open-data
+plantear	verb	ставить, выдвигать (вопрос, проблему); предлагать, излагать (план, проект)	2	2302	open-data
+armar	verb	вооружать; снаряжать, оснащать; заряжать	2	2303	open-data
+semáforo	noun	светофор	2	2304	open-data
+dudar	verb	сомневаться	2	2305	open-data
+carro	noun	повозка, двуколка; грузовик	2	2306	open-data
+escapar	verb	убегать, сбегать; спасаться бегством	2	2307	open-data
+saltar	verb	прыгать, скакать	2	2308	open-data
+caminante	noun	ходок; пешеход	2	2309	open-data
+billón	num	триллион	2	2310	open-data
+habitante	noun	житель	2	2311	ai-filled
+paquistaní	adj	пакистанский	1	2312	open-data
+bielorrusia	noun	Белоруссия	1	2313	open-data
+bielorrusa	noun	белоруска	1	2314	open-data
+viuda	noun	вдова	1	2315	open-data
+bibliotecaria	noun	библиотекарь (о женщине)	1	2316	open-data
+no	particle	нет; не	1	2317	open-data
+lógico	adj	логичный	1	2318	open-data
+judío	noun	еврей	1	2319	open-data
+localizar	verb	локализовать	1	2320	open-data
+lata	noun		1	2321	open-data
+metropolitano	noun	метрополитен, метро	1	2322	open-data
+anión	noun	хим. анион	1	2323	open-data
+laguna	noun	геогр. лагуна	1	2324	open-data
+palo	noun	палка; трость; посох; жердь; кол; дерево, древесина	1	2325	open-data
+frontera	noun	граница (государственная)	1	2326	open-data
+oso	noun	медведь	1	2327	open-data
+elíptico	adj	геометр. эллиптический	1	2328	open-data
+planetario	adj|noun	планетный; планетарный; планетарий	1	2329	open-data
+loto	noun	ботан. лотос	1	2330	open-data
+cervecería	noun	пивоварня	1	2331	open-data
+escena	noun	сцена (театральные подмостки); сцена (эпизод)	1	2332	open-data
+dama	noun	шахм. ферзь; дамка	1	2333	open-data
+caballero	noun	всадник; дворянин	1	2334	open-data
+mara	noun	зоол. мара; банда	1	2335	open-data
+ruina	noun		1	2336	open-data
+mamar	verb	сосать (грудь); разг. есть, глотать, пожирать	1	2337	open-data
+numerar	verb	нумеровать	1	2338	open-data
+algodón	noun	ботан. хлопок, хлопчатник	1	2339	open-data
+entero	adj	весь, целый; целый, цельный	1	2340	open-data
+arruga	noun	морщина; складка; сборка	1	2341	open-data
+fachada	noun		1	2342	open-data
+barroco	noun	истор. барокко	1	2343	open-data
+particular	adj	особый, отдельный; особенный, своеобразный	1	2344	open-data
+secreto	adj|noun	секрет, тайна; секретный, тайный	1	2345	open-data
+motociclismo	noun	мотоспорт	1	2346	open-data
+herencia	noun	наследие	1	2347	open-data
+reforma	noun	реформа	1	2348	open-data
+tablas	noun	спорт. ничья	1	2349	open-data
+dominar	verb	доминировать, господствовать	1	2350	open-data
+demora	noun		1	2351	open-data
+bielorruso	adj	белорусский	1	2352	open-data
+varsovia	noun	Варшава	1	2353	open-data
+americano	adj|noun	американец; американский	1	2354	open-data
+yerno	noun	зять	1	2355	open-data
+disminuir	verb	уменьшать, убавлять; сокращать; уменьшаться, убывать; сокращаться	1	2356	open-data
+cepillar	verb	чистить (щёткой)	1	2357	open-data
+bufanda	noun	шарф	1	2358	open-data
+ministro	noun	министр	1	2359	open-data
+morado	noun		1	2360	open-data
+muela	noun	мельничный жёрнов; точильный круг, точило	1	2361	open-data
+fundamental	adj	фундаментальный, основополагающий	1	2362	open-data
+evaluar	verb	оценивать, давать оценку; определять стоимость	1	2363	open-data
+progreso	noun	прогресс	1	2364	open-data
+cota	noun	панцирь; чешуйчатая кольчуга	1	2365	open-data
+cuidadosamente	adv	заботливо	1	2366	open-data
+graduado	adj	градуированный; дипломированный; имеющий высшее образование (учёную степень)	1	2367	open-data
+profundidad	noun	глубина	1	2368	open-data
+competencia	noun	спор, полемика; соперничество; конкуренция	1	2369	open-data
+agrupar	verb	группировать, объединять; сосредоточивать, собирать	1	2370	open-data
+sugerencia	noun	подсказка	1	2371	open-data
+guerrero	noun		1	2372	open-data
+ramo	noun	ветка; букет	1	2373	open-data
+wolframio	noun	хим. вольфрам	1	2374	open-data
+cereza	noun		1	2375	open-data
+argelia	noun	Алжир	1	2376	open-data
+rumano	noun	румын	1	2377	open-data
+provincia	noun		1	2378	open-data
+honduras	noun	Гондурас	1	2379	open-data
+nicaragua	noun	Никарагуа	1	2380	open-data
+atlántico	adj	атлантический	1	2381	open-data
+uruguayo	adj	уругвайский	1	2382	open-data
+uruguaya	noun	уругвайка	1	2383	open-data
+muralla	noun	архит. стена	1	2384	open-data
+romano	adj	римский	1	2385	open-data
+giralda	noun	флюгер	1	2386	open-data
+jara	noun	Хара; ладанник	1	2387	open-data
+jardinero	noun		1	2388	open-data
+arquitecta	noun	архитектор	1	2389	open-data
+pus	noun	мед. гной	1	2390	open-data
+bingo	noun	бинго (настольная игра типа лото)	1	2391	open-data
+cartón	noun	картон	1	2392	open-data
+despedirse	verb	распроститься, распрощаться	1	2393	open-data
+leal	adj	лояльный	1	2394	open-data
+lote	noun	доля, часть, порция; партия (товара)	1	2395	open-data
+peca	noun	веснушка	1	2396	open-data
+provincial	adj	провинциальный	1	2397	open-data
+milagro	noun	чудо, диво; жертвенный дар, приношение	1	2398	open-data
+emisora	noun	радио. передатчик	1	2399	open-data
+auxiliar	adj	вспомогательный	1	2400	open-data
+mímica	noun	мимика	1	2401	open-data
+galleta	unknown	галета; лепёшка; сухое печенье	1	2402	open-data
+aerolínea	noun	авиакомпания	1	2403	open-data
+facultad	noun		1	2404	open-data
+símbolo	noun	символ	1	2405	open-data
+ampo	noun	снежинка	1	2406	open-data
+decorar	verb	декорировать, украшать	1	2407	open-data
+grueso	adj	толстый, жирный, полный; тучный; грузный; крупный, большой	1	2408	open-data
+muro	noun	стена; ограда, забор	1	2409	open-data
+cuchara	noun	ложка	1	2410	open-data
+tenedor	noun	вилка; владелец, держатель	1	2411	open-data
+mantel	noun	скатерть	1	2412	open-data
+salchicha	noun		1	2413	open-data
+parra	noun	виноград, виноградная лоза	1	2414	open-data
+bata	noun	халат	1	2415	open-data
+sabor	noun		1	2416	open-data
+lechón	noun	поросёнок	1	2417	open-data
+brasa	noun	раскалённые угли	1	2418	open-data
+ronda	noun	ночной обход, проверка постов; шумная ночная толпа	1	2419	open-data
+esperanza	noun	надежда	1	2420	open-data
+espina	noun	шип, колючка; заноза	1	2421	open-data
+capricho	noun	каприз, причуда	1	2422	open-data
+concepción	noun	концепция	1	2423	open-data
+campus	noun	кампус, университетский городок (территория университета или иного учебного заведения)	1	2424	open-data
+lineal	adj	линейный	1	2425	open-data
+abonar	verb	одобрять; улучшать, совершенствовать; удобрять (почву)	1	2426	open-data
+bardo	noun	бард	1	2427	open-data
+barril	noun	бочка, бочонок; баррель	1	2428	open-data
+ferrocarril	noun	железная дорога	1	2429	open-data
+localización	noun	локализация	1	2430	open-data
+alternativo	adj	альтернативный	1	2431	open-data
+asesinar	verb	убивать (злодейски)	1	2432	open-data
+tropa	noun	толпа; войска	1	2433	open-data
+napoleónico	adj	наполеоновский	1	2434	open-data
+defensa	noun	защита, оборона, охрана	1	2435	open-data
+románico	adj	романский	1	2436	open-data
+medieval	adj	средневековый	1	2437	open-data
+alarma	noun	тревога, сигнал тревоги; тревога, беспокойство, волнение	1	2438	open-data
+cobre	noun	медь	1	2439	open-data
+billar	noun	бильярд	1	2440	open-data
+odiar	verb	ненавидеть, питать отвращение	1	2441	open-data
+gaviota	noun	орнитол. чайка	1	2442	open-data
+canal	noun	канал	1	2443	open-data
+antena	noun	антенна	1	2444	open-data
+yacer	verb	лежать; покоиться	1	2445	open-data
+peseta	noun	песета (денежная единица Испании до 2002 года)	1	2446	open-data
+oda	noun	филол. ода	1	2447	open-data
+ángulo	noun	геометр. угол	1	2448	open-data
+monasterio	noun	религ. монастырь	1	2449	open-data
+nazareno	noun		1	2450	open-data
+doctora	noun	докторша, женщина-врач; жена врача	1	2451	open-data
+capitán	noun	воен. капитан; морск. капитан	1	2452	open-data
+adornar	verb	украшать	1	2453	open-data
+nodo	noun	узел, точка пересечения; нарост, желвак; подагрическая шишка	1	2454	open-data
+tero	noun	зоол. чибис (любая птица из рода Vanellus)	1	2455	open-data
+cementerio	noun	кладбище	1	2456	open-data
+juguete	noun		1	2457	open-data
+golosina	noun	сладкое кондитерское изделие, десерт	1	2458	open-data
+festividad	noun	празднество, торжество; праздничность; торжественность	1	2459	open-data
+nevada	noun	снегопад; выпавший снег	1	2460	open-data
+anal	adj	анат. анальный, заднепроходный	1	2461	open-data
+acueducto	noun	акведук	1	2462	open-data
+alcázar	noun	алькасар	1	2463	open-data
+pato	noun	утка, селезень	1	2464	open-data
+americana	noun	американка; пиджак, жакет	1	2465	open-data
+pantalón	noun	брюки, штаны	1	2466	open-data
+higo	noun	инжир, смоква, фига	1	2467	open-data
+comunicar	verb	сообщать, извещать; соединять	1	2468	open-data
+jungla	noun	джунгли	1	2469	open-data
+cargar	verb	грузить, загружать	1	2470	open-data
+pabellón	noun	павильон; палатка, шатёр; балдахин, полог	1	2471	open-data
+aviación	noun	авиация	1	2472	open-data
+destruir	verb	разрушать	1	2473	open-data
+reflejar	verb	отражать	1	2474	open-data
+exponer	verb	выставлять, экспонировать; выставлять, выносить (на солнце и т.п.)	1	2475	open-data
+contemporáneo	adj	современный	1	2476	open-data
+bombardeo	noun	бомбардировка	1	2477	open-data
+estampado	adj	штампованный	1	2478	open-data
+cinta	noun	лента, тесьма; подвязка; лента, плёнка (магнитофонная и т. п.)	1	2479	open-data
+joya	noun	драгоценность, ювелирное изделие; драгоценная брошь; награда, вознаграждение; премия	1	2480	open-data
+nana	noun	замужняя женщина; матрона; бабушка, бабуля	1	2481	open-data
+religioso	adj	религиозный	1	2482	open-data
+imperial	adj	имперский	1	2483	open-data
+fortaleza	noun	крепость	1	2484	open-data
+trueno	noun	метеорол. гром	1	2485	open-data
+lago	noun	озеро	1	2486	open-data
+abrupto	adj	крутой, обрывистый; резкий, внезапный	1	2487	open-data
+tallar	verb	ваять	1	2488	open-data
+escalón	noun	уступ	1	2489	open-data
+vegetal	adj|noun	растущий, находящийся в периоде вегетации; растительный, вегетативный	1	2490	open-data
+tejido	noun	ткань; тканьё	1	2491	open-data
+portátil	adj	переносной, портативный	1	2492	open-data
+brújula	noun	компас	1	2493	open-data
+guión	noun	штандарт; хоругвь	1	2494	open-data
+alba	noun	рассвет, заря	1	2495	open-data
+terminación	noun	окончание, завершение, конец, прекращение, истечение (срока); окончание, конечная часть, оконечность, край	1	2496	open-data
+ubicación	noun	местоположение, размещение, локализация	1	2497	open-data
+toronto	noun	Торонто	1	2498	open-data
+melanina	noun	биохим. меланин	1	2499	open-data
+cortés	adj	вежливый, учтивый	1	2500	open-data
+suavizar	verb	смягчать, размягчать	1	2501	open-data
+mayonesa	noun	майонез	1	2502	open-data
+caracol	noun		1	2503	open-data
+posición	noun	положение, состояние; положение, местоположение	1	2504	open-data
+meta	noun	предел, рубеж; финиш	1	2505	open-data
+mojado	adj	мокрый	1	2506	open-data
+gorra	noun	шапка, фуражка, кепка	1	2507	open-data
+encargo	noun	поручение; заказ	1	2508	open-data
+uña	noun	анат. ноготь	1	2509	open-data
+pizzería	noun	пиццерия	1	2510	open-data
+escocés	adj	шотландский	1	2511	open-data
+administración	noun	управление, заведование, администрирование; администрация,управление	1	2512	open-data
+comunión	noun	религ. причастие, евхаристия	1	2513	open-data
+medialuna	noun	кулин. круассан, рогалик	1	2514	open-data
+harina	noun	мука́	1	2515	open-data
+platillo	noun	блюдце; чашка весов	1	2516	open-data
+fríjol	noun	ботан. фасоль (Phaseolus)	1	2517	open-data
+jugo	noun	сок	1	2518	open-data
+guatemala	noun	Гватемала	1	2519	open-data
+torio	noun	хим. торий	1	2520	open-data
+sudamericano	adj	южноамериканский	1	2521	open-data
+extremadamente	adv	чрезвычайно, крайне	1	2522	open-data
+base	noun	база; перен. основа, основание, базис	1	2523	open-data
+ciervo	noun	зоол. олень	1	2524	open-data
+arrullo	noun	воркованье; ласковый лепет (влюбленных)	1	2525	open-data
+aun	adv	пока, ещё; до сих пор; ещё	1	2526	open-data
+sede	noun		1	2527	open-data
+himno	noun	гимн	1	2528	open-data
+escultor	noun	скульптор	1	2529	open-data
+admirado	adj	восхищённый, восторженный	1	2530	open-data
+salina	noun	соляная копь, соляной рудник; солеварня, градирня	1	2531	open-data
+ilusión	noun	иллюзия	1	2532	open-data
+everest	noun	Эверест	1	2533	open-data
+ilustración	noun	иллюстрация	1	2534	open-data
+apéndice	noun	анат. аппендикс (червеобразный отросток слепой кишки)	1	2535	open-data
+cartografía	noun	картография	1	2536	open-data
+cabecera	noun		1	2537	open-data
+gráfico	adj	графический	1	2538	open-data
+biología	noun	биология	1	2539	open-data
+química	noun	химия	1	2540	open-data
+queja	noun	жалоба, сетование, стон; обида, досада	1	2541	open-data
+comodidad	noun	удобство, комфорт	1	2542	open-data
+cueva	noun	спелеол. пещера	1	2543	open-data
+australiano	adj|noun	австралиец; австралийский	1	2544	open-data
+aéreo	adj	воздушный; воздушный, авиационный	1	2545	open-data
+psicólogo	noun	психолог	1	2546	open-data
+circo	noun	цирк	1	2547	open-data
+mosquito	noun	москит, мошка; комар	1	2548	open-data
+plasma	noun	физ. плазма	1	2549	open-data
+hacerse	verb	стать, становиться, делаться	1	2550	open-data
+soldado	noun	солдат	1	2551	open-data
+izquierdo	adj|noun	левый; Искьердо (испанская фамилия)	1	2552	open-data
+argel	noun	Алжир (город)	1	2553	open-data
+buscador	noun	комп. поисковая система	1	2554	open-data
+talento	noun	талант	1	2555	open-data
+débil	adj	слабый	1	2556	open-data
+incompleto	adj	неполный	1	2557	open-data
+paranoico	noun		1	2558	open-data
+realidad	noun	реальность, действительность	1	2559	open-data
+cesta	noun	корзина	1	2560	open-data
+costo	noun		1	2561	open-data
+reinar	verb	царствовать	1	2562	open-data
+varón	noun	мужчина, муж	1	2563	open-data
+funda	noun	чехол, покрышка	1	2564	open-data
+contribución	noun	вклад (что-либо ценное, вносимое кем-либо в науку, культуру, в общее дело)	1	2565	open-data
+concordia	noun	согласие, взаимопонимание; лад; единодушие; юр. договорённость, соглашение	1	2566	open-data
+peer	verb	пердеть, бздеть	1	2567	open-data
+apropiado	adj	подходящий, годный	1	2568	open-data
+matrimonio	noun	брак, супружество; бракосочетание, свадьба	1	2569	open-data
+anunciador	noun	предвестник	1	2570	open-data
+funcionamiento	noun	функционирование; работа, действие (механизма, системы)	1	2571	open-data
+camión	noun	грузовой автомобиль, грузовик	1	2572	open-data
+folio	noun	полигр. лист (бумаги, книги)	1	2573	open-data
+portero	noun	привратник; швейцар, портье; спорт. вратарь	1	2574	open-data
+prohibido	adj	запрещённый	1	2575	open-data
+argumento	noun		1	2576	open-data
+cese	noun		1	2577	open-data
+agricultor	noun	земледелец	1	2578	open-data
+corriente	adj|noun	текучий, проточный (о воде); текущий (о годе, месяце)	1	2579	open-data
+eclipse	noun	астрон. затмение	1	2580	open-data
+loco	adj|noun	сумасшедший, помешанный, умалишённый; безрассудный, безумный; сумасбродный; отчаянный	1	2581	open-data
+regreso	noun	возвращение, возврат (куда-л., к чему-л.); обратное движение; регресс; упадок	1	2582	open-data
+provocar	verb	провоцировать	1	2583	open-data
+circulación	noun	циркуляция; круговращение; обращение; хождение, обращение (денег, бумаг)	1	2584	open-data
+raso	adj	гладкий, ровный, плоский; низкий, почти касающийся земли	1	2585	open-data
+normalidad	noun	нормальность	1	2586	open-data
+negativamente	adv	отрицательно	1	2587	open-data
+fino	adj	тонкий; изящный, стройный	1	2588	open-data
+porcentaje	noun		1	2589	open-data
+sel	noun	рег. пастбище	1	2590	open-data
+término	noun	конец, окончание; граница, предел	1	2591	open-data
+espontáneo	adj	спонтанный	1	2592	open-data
+heno	noun		1	2593	open-data
+canela	noun	корица	1	2594	open-data
+rama	noun	сук, ветвь, ветка; ветвь, линия (родства)	1	2595	open-data
+vagón	noun	вагон	1	2596	open-data
+peligroso	adj	опасный	1	2597	open-data
+toque	noun	мазок (кистью)	1	2598	open-data
+científico	adj|noun	научный; ученый	1	2599	open-data
+demostrar	verb	доказывать; показывать, демонстрировать	1	2600	open-data
+biológico	adj	биологический	1	2601	open-data
+trastorno	noun	переворачивание; приведение в беспорядок; нарушение порядка; расстройство, путаница, беспорядок	1	2602	open-data
+cerebro	noun	мозг	1	2603	open-data
+insomnio	noun	бессонница	1	2604	open-data
+col	noun	капуста	1	2605	open-data
+punta	noun	остриё	1	2606	open-data
+pescador	noun	рыбак, рыболов	1	2607	open-data
+robo	noun	воровство, кража; краденая вещь, краденое	1	2608	open-data
+federación	noun	федерация	1	2609	open-data
+golpear	verb	бить, ударять; стучать	1	2610	open-data
+casco	noun	копыто	1	2611	open-data
+delito	noun		1	2612	open-data
+marinero	noun	моряк, матрос	1	2613	open-data
+mecánica	noun	физ. механика	1	2614	open-data
+inauguración	noun	полит. инаугурация	1	2615	open-data
+sindicato	noun	профсоюз; синдикат	1	2616	open-data
+astronauta	noun	астронавт	1	2617	open-data
+alineación	noun	равнение	1	2618	open-data
+complicado	adj	сложный, запутанный	1	2619	open-data
+felicitar	verb	поздравлять	1	2620	open-data
+extraño	adj	странный; чужой	1	2621	open-data
+incidente	noun	случай; инцидент	1	2622	open-data
+lentamente	adv	медленно	1	2623	open-data
+rayo	noun	луч (света); молния	1	2624	open-data
+estimular	verb	поощрять, стимулировать	1	2625	open-data
+modalidad	noun	лингв. модальность	1	2626	open-data
+directa	noun		1	2627	open-data
+explicación	noun	объяснение	1	2628	open-data
+comienzo	noun	начало	1	2629	open-data
+horizontal	adj	горизонтальный	1	2630	open-data
+coser	verb	шить; сшивать; соединять; связывать	1	2631	open-data
+recompensa	noun		1	2632	open-data
+documental	adj	документальный	1	2633	open-data
+aprobado	adj	одобренный, принятый	1	2634	open-data
+conciencia	noun	совесть; сознание	1	2635	open-data
+rebelde	adj	мятежный, повстанческий, бунтующий, бунтарский	1	2636	open-data
+sobrar	verb	быть в избытке, иметься в излишке; оставаться (лишним)	1	2637	open-data
+triunfo	noun		1	2638	open-data
+éste	pron	этот	1	2639	open-data
+cinematográfico	adj	кинематографический	1	2640	open-data
+perfeccionar	verb	совершенствовать, улучшать	1	2641	open-data
+acostumbrado	adj	неизбежный, постоянный, обычный	1	2642	open-data
+acaso	adv|noun	случайность, случай; возможно, может быть	1	2643	open-data
+regularmente	adj	регулярный	1	2644	open-data
+espeleología	noun	спелеология	1	2645	open-data
+templado	adj	воздержанный; сдержанный, умеренный	1	2646	open-data
+afeitado	adj	бритый	1	2647	open-data
+levante	noun	восток	1	2648	open-data
+disposición	noun	расположение, размещение, диспозиция; воен. дислокация	1	2649	open-data
+juzgado	noun		1	2650	open-data
+bronca	noun	разг. ссора, склока, перебранка; разг. нагоняй, нахлобучка, взбучка	1	2651	open-data
+óptico	adj	оптический	1	2652	open-data
+contestador	noun	автоответчик	1	2653	open-data
+limitado	adj	ограниченный	1	2654	open-data
+relatar	verb	рассказывать, повествовать; сообщать, докладывать	1	2655	open-data
+interrogar	verb	спрашивать	1	2656	open-data
+momia	noun	мумия	1	2657	open-data
+identificarse	verb	идентифицироваться; быть идентичным (чему-либо); солидаризироваться (с кем-либо); выступать заодно (с кем-либо) ; присоединяться (к кому-либо)	1	2658	open-data
+gallina	noun	курица	1	2659	open-data
+bastar	verb	быть достаточным, хватать	1	2660	open-data
+correspondencia	noun	переписка, корреспонденция	1	2661	open-data
+enorme	adj	огромный	1	2662	open-data
+sema	noun	лингв. сема; с.-х., сема (хлеб из муки обойного помола со шкварками)	1	2663	open-data
+tacón	noun	каблук	1	2664	open-data
+egipcio	adj	египетский	1	2665	open-data
+nudo	noun	узел, петля; ботан. сучок (в древесине)	1	2666	open-data
+valle	noun	геогр. долина, лощина, дол; поэт. юдоль	1	2667	open-data
+nubio	adj	нубийский	1	2668	open-data
+nilo	noun	Нил (река в Африке); Ниль (река в Польше)	1	2669	open-data
+albergue	noun	отель, гостиница	1	2670	open-data
+mejilla	noun	анат. щека	1	2671	open-data
+espagueti	noun	кулин. спагетти	1	2672	open-data
+miserable	adj	несчастный, жалкий, убогий	1	2673	open-data
+soma	noun	биол. сома; тело клетки	1	2674	open-data
+parlamentario	adj	парламентский	1	2675	open-data
+independiente	adj	независимый	1	2676	open-data
+escape	noun	поспешное бегство, побег; утечка (газа, жидкости и т. п.); течь	1	2677	open-data
+latino	adj	латинский	1	2678	open-data
+escenario	noun	сценарий	1	2679	open-data
+parisino	noun	парижанин	1	2680	open-data
+pobreza	noun		1	2681	open-data
+nieta	noun	внучка	1	2682	open-data
+burro	noun	осёл; дурак, невежда, осёл	1	2683	open-data
+realmente	adv	действительно	1	2684	open-data
+perezoso	noun	лентяй, лодырь	1	2685	open-data
+tímido	adj	несмелый, боязливый, робкий	1	2686	open-data
+dormilón	noun	соня, засоня, дрыхун	1	2687	open-data
+astuto	adj	коварный	1	2688	open-data
+fiel	adj	верный, преданный; достоверный, правдивый	1	2689	open-data
+lavado	noun	умывание, мытьё	1	2690	open-data
+aspirar	verb	стремиться, жаждать; вдыхать	1	2691	open-data
+amo	noun	господин, барин; хозяин, владелец	1	2692	open-data
+eco	noun	эхо	1	2693	open-data
+extraordinario	adj	необыкновенный, экстраординарный; удивительный; чрезвычайный; внеочередной	1	2694	open-data
+nuera	noun	невестка, сноха	1	2695	open-data
+coincidir	verb	соглашаться	1	2696	open-data
+taiwán	noun	Тайвань	1	2697	open-data
+sorprender	verb	удивлять, поражать, изумлять; заставать врасплох, захватывать неожиданно	1	2698	open-data
+obligatorio	adj	обязательный	1	2699	open-data
+suiza	adj|noun	швейцарский; Швейцария	1	2700	open-data
+liberación	noun	освобождение	1	2701	open-data
+aro	noun	обруч; большое кольцо	1	2702	open-data
+circular	verb	кружить, вращаться; циркулировать, ходить туда и обратно; двигаться, передвигаться	1	2703	open-data
+sostener	verb	держать, поддерживать (чтобы не упало); подпирать	1	2704	open-data
+honor	noun	честь, почёт; почести	1	2705	open-data
+tradición	noun	традиция	1	2706	open-data
+mole	adj|noun	мягкий, нежный; гладкий; разг. громада; махина, глыба	1	2707	open-data
+rincón	noun	угол (внутренний); перен. угол, приют, прибежище	1	2708	open-data
+funcional	adj	функциональный; действующий; рабочий	1	2709	open-data
+armonía	noun	гармония	1	2710	open-data
+fantasía	noun	фантазия, творческое воображение; мечта, плод фантазии (воображения)	1	2711	open-data
+enfrentamiento	noun	столкновение, конфронтация; спорт. поединок, встреча	1	2712	open-data
+asistir	verb	ассистировать	1	2713	open-data
+préstamo	noun	заём, ссуда; заимствование	1	2714	open-data
+contestación	noun	ответ; спор; оспаривание	1	2715	open-data
+reseña	noun	рецензия	1	2716	open-data
+parto	adj|noun	роды, рождение; истор. парфянский	1	2717	open-data
+emoción	noun	эмоция	1	2718	open-data
+problemático	adj	проблематичный	1	2719	open-data
+inspirar	verb	вдохновлять, воодушевлять	1	2720	open-data
+artístico	adj	артистический, артистичный; художественный	1	2721	open-data
+pomo	noun	ботан. яблоко (плод); флакон для благовоний (для духо́в)	1	2722	open-data
+prender	verb	брать, схватывать, хватать; задерживать, арестовывать	1	2723	open-data
+caos	noun	хаос	1	2724	open-data
+watt	noun	физ. ватт	1	2725	open-data
+genial	adj	свойственный от природы, прирожденный, природный, врождённый; гениальный	1	2726	open-data
+gemelos	noun	бинокль	1	2727	open-data
+electricidad	noun	электричество	1	2728	open-data
+radical	adj	радикальный	1	2729	open-data
+vitamina	noun	витамин	1	2730	open-data
+hormiga	noun		1	2731	open-data
+mosca	noun	муха	1	2732	open-data
+signo	noun		1	2733	open-data
+diversión	noun	отвлечение; развлечение, увеселение	1	2734	open-data
+enchilada	noun	энчилада (блюдо мексиканской кухни)	1	2735	open-data
+integral	noun	матем. интеграл	1	2736	open-data
+industrial	adj	индустриальный	1	2737	open-data
+metal	noun	металл	1	2738	open-data
+orgulloso	adj	гордый	1	2739	open-data
+columpio	noun	качели	1	2740	open-data
+gasolina	noun	бензин	1	2741	open-data
+puro	adj	чистый (не грязный); чистый, беспримесный	1	2742	open-data
+fotográfico	adj	фотографический	1	2743	open-data
+tableta	noun	мед. таблетка	1	2744	open-data
+canguro	noun	зоол. кенгуру	1	2745	open-data
+comprometer	verb	компрометировать	1	2746	open-data
+editar	verb	редактировать, издавать	1	2747	open-data
+asesor	noun		1	2748	open-data
+jurídico	adj	юридический	1	2749	open-data
+intercambio	noun		1	2750	open-data
+solicitud	noun		1	2751	open-data
+comprador	noun	покупатель	1	2752	open-data
+oler	verb	нюхать; пахнуть	1	2753	open-data
+desaparecer	verb	исчезать, пропадать	1	2754	open-data
+yugoslavia	noun	Югославия	1	2755	open-data
+albania	noun	Албания	1	2756	open-data
+libia	noun	Ливия	1	2757	open-data
+israel	noun	Израиль	1	2758	open-data
+jordania	noun	Иордания	1	2759	open-data
+siria	noun	Сирия	1	2760	open-data
+fibra	noun	волокно; жилка	1	2761	open-data
+moderado	adj	воздержанный; сдержанный, умеренный	1	2762	open-data
+ucrania	noun	Украина	1	2763	open-data
+anglosajón	adj	англосаксонский	1	2764	open-data
+miga	noun	крошка, кусочек	1	2765	open-data
+jazz	noun	муз. джаз	1	2766	open-data
+oveja	noun	зоол. овца	1	2767	open-data
+escultura	noun	скульптура (вид искусства)	1	2768	open-data
+chiste	noun	шутка, острота; хохма; забавный случай	1	2769	open-data
+habanero	adj|noun	гаванский; гаванец, житель или уроженец Гаваны	1	2770	open-data
+libra	noun	фунт (мера веса); фунт (денежная единица)	1	2771	open-data
+teca	noun	тик, тектона, тиковое дерево	1	2772	open-data
+puerco	noun	зоол. свинья (самец), кабан, боров; неряха	1	2773	open-data
+tira	noun	лента, полоса (бумаги, ткани, кожи и т. п.); дорога, путь	1	2774	open-data
+síntoma	noun	мед. симптом	1	2775	open-data
+totalmente	adv	вполне, полностью, целиком	1	2776	open-data
+separado	adj	отдельный; сепаратный	1	2777	open-data
+controlar	verb	контролировать	1	2778	open-data
+reflexionar	verb	размышлять, обдумывать, раздумывать; физ. отражать (свет, звук, тепло)	1	2779	open-data
+convenir	verb	соглашаться, договариваться; подходить, годиться	1	2780	open-data
+terapia	noun	мед. терапия	1	2781	open-data
+calma	noun	спокойствие, тишина	1	2782	open-data
+requerir	verb	требовать, предписывать, предлагать; проверять, обследовать	1	2783	open-data
+candidato	noun	кандидат	1	2784	open-data
+parcial	adj	частичный	1	2785	open-data
+través	noun	кривизна; перекос;; отклонение, наклон, уклон	1	2786	open-data
+uniforme	adj	единообразный	1	2787	open-data
+producción	noun	производство; продукция	1	2788	open-data
+alcanzar	verb	догонять, настигать; достигать, добиваться (цели)	1	2789	open-data
+organización	noun	организм (человека); организация, формирование	1	2790	open-data
+alcalde	noun	алькальд, председатель муниципального совета, мэр; истор. городской судья (в средневековой Испании)	1	2791	open-data
+tortuga	noun	зоол. черепаха (лат. Testudines); воен., истор. черепаха (боевое построение)	1	2792	open-data
+rano	noun	лягушка (самец)	1	2793	open-data
+serpiente	noun		1	2794	open-data
+dueño	noun	хозяин, владелец, обладатель	1	2795	open-data
+diplomático	adj	дипломатический	1	2796	open-data
+espíritu	noun	дух; душа; живость, бодрость	1	2797	open-data
+cuento	noun	рассказ; сказка	1	2798	open-data
+constante	adj|noun	матем. константа, постоянная; постоянный	1	2799	open-data
+detective	noun		1	2800	open-data
+temático	adj	тематический	1	2801	open-data
+libar	verb	сосать, посасывать (нектар - о пчеле); совершать возлияние	1	2802	open-data
+experimentar	verb	экспериментировать	1	2803	open-data
+malaria	noun	мед. малярия	1	2804	open-data
+nave	noun	корабль, судно	1	2805	open-data
+lector	noun	читатель	1	2806	open-data
+invertir	verb	инвертировать	1	2807	open-data
+gel	noun	хим. гель	1	2808	open-data
+perfume	noun	духи	1	2809	open-data
+barca	noun	лодка, барка	1	2810	open-data
+materia	noun	материя, вещество	1	2811	open-data
+acostumbrar	verb	приучать; иметь привычку, обычно делать (что-либо)	1	2812	open-data
+trato	noun	обращение, обхождение; общение, дружба	1	2813	open-data
+campeona	noun		1	2814	open-data
+coreógrafo	noun	хореограф	1	2815	open-data
+fundar	verb	базировать, основывать	1	2816	open-data
+rector	noun	ректор	1	2817	open-data
+aspecto	noun	вид, внешность; аспект, точка зрения, взгляд	1	2818	open-data
+primario	adj	спец. примарный	1	2819	open-data
+esposo	noun	супруг, муж	1	2820	open-data
+administrar	verb	администрировать, управлять	1	2821	open-data
+teoría	noun	теория	1	2822	open-data
+auto	noun	юр. судебное решение, постановление; театр. ауто (короткая драма с библейским сюжетом)	1	2823	open-data
+caza	noun	охота	1	2824	open-data
+poso	noun	отстой, осадок	1	2825	open-data
+resta	noun	матем. вычитание; остаток	1	2826	open-data
+dictadura	noun	диктатура	1	2827	open-data
+autonomía	noun	автономия	1	2828	open-data
+ron	noun	ром	1	2829	open-data
+golpe	noun	удар	1	2830	open-data
+obrero	noun	работник, рабочий, трудящийся	1	2831	open-data
+alianza	noun	объединение, соединение; сплочение; союз, объединение, содружество, альянс	1	2832	open-data
+discurso	noun	речь (дар речи); речь, выступление	1	2833	open-data
+campamento	noun	расположение лагерем (действие); воен. лагерь	1	2834	open-data
+tachar	verb	вычёркивать	1	2835	open-data
+cepillo	noun		1	2836	open-data
+dogo	noun		1	2837	open-data
+pulóver	noun	пуловер	1	2838	open-data
+mirada	noun	взгляд	1	2839	open-data
+gemelo	noun	близнец	1	2840	open-data
+remojar	verb	намокнуть	1	2841	open-data
+sopera	noun		1	2842	open-data
+bate	noun	спорт. бита	1	2843	open-data
+centena	noun	сотня	1	2844	open-data
+hectárea	noun	гектар	1	2845	open-data
+muñeca	noun	анат. запястье	1	2846	open-data
+rumor	noun	слух, молва; гул голосов, гомон	1	2847	open-data
+peninsular	adj	геогр. полуостровной (относящийся к полуострову)	1	2848	open-data
+causar	verb	причинять; вызывать, производить (быть причиной)	1	2849	open-data
+raíz	noun	ботан. корень; корень, основа, причина	1	2850	open-data
+aparatos	noun	аппаратура	1	2851	open-data
+apretar	verb	сжимать, сдавливать	1	2852	open-data
+cultivo	noun		1	2853	open-data
+leñador	noun	лесоруб, дровосек	1	2854	open-data
+misterioso	adj	таинственный, загадочный	1	2855	open-data
+sendero	noun	тропинка, дорожка	1	2856	open-data
+atrás	adv	сзади, позади; назад	1	2857	open-data
+calzada	noun	мостовая	1	2858	open-data
+cortesía	noun	вежливость	1	2859	open-data
+desordenado	adj	неаккуратный, неряшливый; неубранный; беспорядочный (о жизни, поведении)	1	2860	open-data
+cubo	noun	геометр. куб; ведро	1	2861	open-data
+insoportable	adj	невыносимый, непереносимый, нестерпимый	1	2862	open-data
+exacto	adj	точный	1	2863	open-data
+delfín	noun	зоол. дельфин	1	2864	open-data
+volcánico	adj	вулканический	1	2865	open-data
+bucear	verb	нырять	1	2866	open-data
+suprimir	verb	устранять, упразднять, отменять, уничтожать, ликвидировать	1	2867	open-data
+estúpido	adj	глупый	1	2868	open-data
+tóxico	adj	токсичный	1	2869	open-data
+doctoral	adj	докторский	1	2870	open-data
+tesis	noun		1	2871	open-data
+periodismo	noun	журналистика	1	2872	open-data
+posterior	adj	последующий; позднейший, следующий; задний	1	2873	open-data
+grapadora	noun	степлер	1	2874	open-data
+llavero	noun		1	2875	open-data
+pronóstico	noun	прогноз	1	2876	open-data
+pene	noun	анат. пенис, половой член	1	2877	open-data
+incendio	noun	пожар	1	2878	open-data
+veterinario	noun	ветеринар	1	2879	open-data
+programación	noun	информ. программирование	1	2880	open-data
+dinamarca	noun	Дания	1	2881	open-data
+estocolmo	noun	Стокгольм	1	2882	open-data
+pelotón	noun	мяч (детский); клубок (спутанных ниток и т. п.); пучок (волос и т. п.)	1	2883	open-data
+testar	verb	тестировать	1	2884	open-data
+definitivo	adj	окончательный; бесповоротный	1	2885	open-data
+obtener	verb	получить; достичь, добиться	1	2886	open-data
+onda	noun	волна; физ. волна	1	2887	open-data
+sima	noun	пропасть, бездна; карниз, лепное украшение	1	2888	open-data
+asco	noun	отвращение	1	2889	open-data
+filipinas	noun	Филиппины	1	2890	open-data
+almendra	noun	ботан. миндаль (плоды)	1	2891	open-data
+ola	noun	волна	1	2892	open-data
+tragar	verb	глотать	1	2893	open-data
+tebeo	noun	(детский) комикс	1	2894	open-data
+efectivamente	adv	действительно	1	2895	open-data
+calar	verb	пропитывать; мочить; промачивать; пронзать; протыкать, прокалывать; пробивать	1	2896	open-data
+semanal	adj	еженедельный	1	2897	open-data
+obligar	verb	заставлять, обязывать, принуждать	1	2898	open-data
+dietética	noun	диетология; диететика	1	2899	open-data
+asiático	noun	азиат	1	2900	open-data
+quizás	adv	то же, что quizá; возможно, пожалуй, вероятно, быть может, может быть; наверное	1	2901	open-data
+broma	noun	шутка	1	2902	open-data
+maternidad	noun	материнство	1	2903	open-data
+baba	noun	разг. слюна; слюни; слизь	1	2904	open-data
+vendar	verb	бинтовать, перевязывать; накладывать повязку; ослеплять, затемнять (рассудок, разум)	1	2905	open-data
+rever	verb	пересматривать	1	2906	open-data
+vacunación	noun	мед. вакцинация; вакцинирование	1	2907	open-data
+prevención	noun	приготовления, подготовка; сборы; снабжение, обеспечение	1	2908	open-data
+suramérica	noun	Южная Америка	1	2909	open-data
+caballo	noun	конь, лошадь; шахм. конь	1	2910	open-data
+córcega	noun	Корсика	1	2911	open-data
+sicilia	noun	Сицилия	1	2912	open-data
+pastilla	noun	таблетка	1	2913	ai-filled
+hamburguesa	noun	гамбургер	1	2914	ai-filled
+chuleta	noun	отбивная	1	2915	ai-filled
+característica	noun	характеристика, особенность	1	2916	ai-filled
+relacionar	verb	связывать, соотносить	1	2917	ai-filled
+señalar	verb	указывать, отмечать	1	2918	ai-filled
+dedicar	verb	посвящать	1	2919	ai-filled
+anunciar	verb	объявлять, анонсировать	1	2920	ai-filled
