@@ -28,8 +28,9 @@ concept: the **live LLM enrichment proxy is dropped**. Full design:
 
 **Built 2026-07-10:** `assets/dictionary/dictionary.sqlite` — 2920 lemmas (2716
 open-data + 204 ai-filled), 5272 senses, es→ru, ~908KB; `seed_inbox.tsv` (2920 Inbox
-candidates). Pipeline: [`tools/dictionary-pipeline/`](../tools/dictionary-pipeline/).
-Still pending: algorithmic conjugation (presente) generation.
+candidates); plus 2850 presente conjugation forms across 475 verbs (algorithmic,
+`conjugation` table). Pipeline: [`tools/dictionary-pipeline/`](../tools/dictionary-pipeline/).
+Data-side build complete; app-side pending Flutter SDK install.
 
 ## 2026-07-10 — Review: grading derived from result; exercise types + mix mode
 

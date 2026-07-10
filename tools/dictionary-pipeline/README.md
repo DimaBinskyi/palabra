@@ -44,9 +44,13 @@ PDFs are intentionally **not** committed.
    the open data lacked (`ordenador`, `paella`, reflexive verbs, …). Source data — kept.
 8. `build_sqlite.py` — merge open-data + ai-filled, rank by frequency, emit
    `dictionary.sqlite` (schema: `lemma` + `sense` + `meta`) and `seed_inbox.tsv`.
+9. `conjugate.py` — generate presente-indicative forms (rule-based + curated
+   irregular/stem-change maps, self-tested) → adds a `conjugation` table.
 
 ## Current output (2026-07-10)
 
-`dictionary.sqlite`: 2920 lemmas (2716 open-data + 204 ai-filled), 5272 senses, ~908KB,
-CC BY-SA. Frequency ranking from the A1/A2 textbooks. `seed_inbox.tsv`: 2920 Inbox
-candidates. **Not yet done:** algorithmic conjugation (presente) generation.
+`dictionary.sqlite`: 2920 lemmas (2716 open-data + 204 ai-filled), 5272 senses,
+plus 2850 presente conjugation forms across 475 verbs, ~1.25MB, CC BY-SA. Frequency
+ranking from the A1/A2 textbooks. `seed_inbox.tsv`: 2920 Inbox candidates.
+Conjugation skips ~10 non-infinitive verb entries (OCR noise) + 2 accent/reflexive
+edge cases (`freír`, `irse`). MVP is presente only; other tenses are future work.
