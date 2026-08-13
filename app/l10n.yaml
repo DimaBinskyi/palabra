@@ -1,0 +1,11 @@
+# Russian is the only UI locale and it is forced in `MaterialApp` — there is no
+# language picker and no fallback chain to keep straight. The ARB still exists
+# because ICU is the only sane way to write Russian plurals (одно слово / два
+# слова / пять слов) and because a generated class makes a missing string a
+# compile error rather than a blank on screen.
+arb-dir: lib/src/l10n
+template-arb-file: app_ru.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+output-dir: lib/src/l10n/generated
+nullable-getter: false

@@ -7,10 +7,9 @@ MVP scope: presente indicative only, 6 forms per verb. Rule-based engine:
   +  spelling rules (-cer/-cir zc, -ger/-gir j, -guir drop-u, -uir add-y, -iar/-uar accent)
   +  reflexive (-se) handling. Self-tested against known forms before writing.
 """
-import os, sqlite3
+import sqlite3
 
-BASE = "/Users/admin/Downloads/Palabra_build"
-DB = os.path.join(BASE, "dictionary.sqlite")
+import paths
 
 ENDINGS = {
     "ar": ["o", "as", "a", "amos", "áis", "an"],
@@ -152,7 +151,7 @@ def selftest():
 def main():
     if not selftest():
         print("ABORT: self-test failed, not writing DB"); return
-    con = sqlite3.connect(DB); cur = con.cursor()
+    con = sqlite3.connect(paths.require(paths.DB)); cur = con.cursor()
     cur.execute("DROP TABLE IF EXISTS conjugation")
     cur.execute("""CREATE TABLE conjugation(
         id TEXT PRIMARY KEY, lemma_id TEXT, form TEXT, tense TEXT, mood TEXT,
@@ -160,21 +159,28 @@ def main():
     cur.execute("CREATE INDEX idx_conj_lemma ON conjugation(lemma_id)")
     verbs = cur.execute("SELECT id, text FROM lemma WHERE part_of_speech LIKE '%verb%'").fetchall()
     persons = [(1,"sg"),(2,"sg"),(3,"sg"),(1,"pl"),(2,"pl"),(3,"pl")]
-    n = 0; nirr = 0
+    n = 0; nirr = 0; nconj = 0
     for lid, text in verbs:
         forms, irr = conjugate(text)
         if not forms:
             continue
+        nconj += 1
         if irr:
             nirr += 1
         for i,(p,num) in enumerate(persons):
             cur.execute("INSERT INTO conjugation VALUES (?,?,?,?,?,?,?,?)",
                 (f"{lid}_c{i}", lid, forms[i], "presente", "indicative", p, num, 1 if irr else 0))
             n += 1
+    # The promotion cascade sizes itself from these two numbers, and every UI
+    # string that quotes "how many cards will this create" reads them from the
+    # shipped bundle rather than from a plan document.
+    for k, v in [("conjugations", str(n)), ("conjugated_verbs", str(nconj)),
+                 ("verb_lemmas", str(len(verbs)))]:
+        cur.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, v))
     con.commit()
     total_verbs = len(verbs)
-    print(f"conjugated {total_verbs} verbs -> {n} forms ({nirr} irregular/stem-change, "
-          f"{total_verbs-nirr} regular)")
+    print(f"conjugated {nconj}/{total_verbs} verbs -> {n} forms ({nirr} irregular/stem-change, "
+          f"{nconj-nirr} regular)")
     for v in ("ir","tener","acostarse","hablar","conocer"):
         row = cur.execute("""SELECT c.form FROM conjugation c JOIN lemma l ON c.lemma_id=l.id
                              WHERE l.text=? ORDER BY c.person, c.number DESC""", (v,)).fetchall()

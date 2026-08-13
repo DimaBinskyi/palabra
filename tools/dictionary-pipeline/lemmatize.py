@@ -11,17 +11,14 @@ Output:
   - dropped.tsv   word<TAB>freq   (tokens that did not validate)
 Prints a summary + top lemmas.
 """
-import os
 from collections import defaultdict
 
-BASE = "/Users/admin/Downloads/Palabra_build"
-LEMMA_LIST = os.path.join(BASE, "lemmatization-es.txt")
-CANDIDATES = os.path.join(BASE, "candidates.tsv")
+import paths
 
 def load_lemmatizer():
     form2lemma = {}
     lemmas = set()
-    with open(LEMMA_LIST, encoding="utf-8-sig") as fh:
+    with open(paths.require(paths.LEMMA_LIST), encoding="utf-8-sig") as fh:
         for line in fh:
             parts = line.rstrip("\n").split("\t")
             if len(parts) != 2:
@@ -44,7 +41,7 @@ def main():
     in_forms = 0
     validated = 0
 
-    with open(CANDIDATES, encoding="utf-8") as fh:
+    with open(paths.require(paths.CANDIDATES), encoding="utf-8") as fh:
         for line in fh:
             w, c = line.rstrip("\n").split("\t")
             c = int(c)
@@ -62,11 +59,11 @@ def main():
 
     lemmas_sorted = sorted(lemma_freq.items(), key=lambda x: -x[1])
 
-    with open(os.path.join(BASE, "lemmas.tsv"), "w", encoding="utf-8") as out:
+    with open(paths.LEMMAS, "w", encoding="utf-8") as out:
         for lemma, freq in lemmas_sorted:
             forms = ",".join(sorted(lemma_forms[lemma]))
             out.write(f"{lemma}\t{freq}\t{len(lemma_forms[lemma])}\t{forms}\n")
-    with open(os.path.join(BASE, "dropped.tsv"), "w", encoding="utf-8") as out:
+    with open(paths.DROPPED, "w", encoding="utf-8") as out:
         for w, c in sorted(dropped, key=lambda x: -x[1]):
             out.write(f"{w}\t{c}\n")
 

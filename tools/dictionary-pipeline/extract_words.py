@@ -11,11 +11,10 @@ Ranking = in-corpus frequency (how often a word appears across the textbooks),
 which for A1/A2 books approximates "what a beginner meets most". Real
 noise-filtering / lemmatization happens later against the dictionary pack.
 """
-import sys, re, glob, os, unicodedata
+import sys, re, glob, os
 from collections import Counter
 
-OCR_DIR = "/Users/admin/Downloads/Palabra_build/ocr"
-OUT_DIR = "/Users/admin/Downloads/Palabra_build"
+import paths
 
 # Trivial Spanish function words a learner already knows — filtered from candidates
 # (kept in all_words.tsv so nothing is truly lost).
@@ -40,7 +39,7 @@ def tokenize(text):
     return re.findall(r"[a-záéíóúüñ]{2,}", text)
 
 def main():
-    files = sys.argv[1:] or sorted(glob.glob(os.path.join(OCR_DIR, "*.txt")))
+    files = sys.argv[1:] or sorted(glob.glob(os.path.join(paths.require(paths.OCR_DIR), "*.txt")))
     if not files:
         print("no OCR files found", file=sys.stderr); sys.exit(1)
     counts = Counter()
@@ -56,10 +55,11 @@ def main():
     all_items = counts.most_common()
     candidates = [(w, c) for w, c in all_items if w not in STOP]
 
-    with open(os.path.join(OUT_DIR, "all_words.tsv"), "w", encoding="utf-8") as out:
+    paths.ensure_base()
+    with open(paths.ALL_WORDS, "w", encoding="utf-8") as out:
         for w, c in all_items:
             out.write(f"{w}\t{c}\n")
-    with open(os.path.join(OUT_DIR, "candidates.tsv"), "w", encoding="utf-8") as out:
+    with open(paths.CANDIDATES, "w", encoding="utf-8") as out:
         for w, c in candidates:
             out.write(f"{w}\t{c}\n")
 

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup rules for Android 11 and below (`android:fullBackupContent`).
+  Android 12+ ignores this file entirely and reads `data_extraction_rules.xml`
+  instead, so the two must be kept in step; they say the same thing.
+
+  This app has no server and no sync, so the platform backup is one of only two
+  things standing between the user and losing an archive that exists in exactly
+  one copy. The other is the `.palabra` export, which is the layer that survives
+  switching platforms or turning this one off.
+
+  Path map (path_provider on Android):
+    getApplicationDocumentsDirectory() -> app_flutter/   (domain "root")
+    getApplicationSupportDirectory()   -> files/         (domain "file")
+
+  The whole `app_flutter` directory is included rather than just
+  `palabra.sqlite`, because SQLite in WAL mode keeps recent transactions in the
+  `-wal` sidecar: backing up the main file alone can silently restore a database
+  that is missing the last session.
+-->
+<full-backup-content>
+    <include domain="root" path="app_flutter" />
+
+    <!-- Crash breadcrumbs, never transmitted and worthless on another device. -->
+    <exclude domain="root" path="app_flutter/diagnostics" />
+
+    <!-- The 1.2MB read-only dictionary copy (`files/dictionary.sqlite` and its
+         stamp) is deliberately NOT named here. Once an <include> exists the
+         backup is an allowlist, so `files/` is already out, and Android Lint
+         rejects an <exclude> that points outside every included path
+         (FullBackupContent, a lint that fails the release build). Anyone adding
+         a `file` domain include later must add those two excludes with it. -->
+</full-backup-content>

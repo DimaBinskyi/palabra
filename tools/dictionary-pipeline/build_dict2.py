@@ -15,18 +15,15 @@ Outputs:
   dict_ru.jsonl    final glossed dictionary {word, freq, pos, glosses[], ipa}
   gaps_true.tsv    unresolved corpus words w/ freq (real OOV -> LLM fill or drop)
 """
-import os, json
+import json
 from collections import defaultdict
 
-BASE = "/Users/admin/Downloads/Palabra_build"
-RU = os.path.join(BASE, "ru_wikt_es.jsonl")
-LEMMA_LIST = os.path.join(BASE, "lemmatization-es.txt")
-CANDIDATES = os.path.join(BASE, "candidates.tsv")
+import paths
 
 def load_ru():
     by_word = defaultdict(list)
     form2head = {}
-    with open(RU, encoding="utf-8") as fh:
+    with open(paths.require(paths.RU_WIKT), encoding="utf-8") as fh:
         for line in fh:
             line = line.strip()
             if not line:
@@ -54,7 +51,7 @@ def load_ru():
 
 def load_michmech():
     form2lemma = {}
-    with open(LEMMA_LIST, encoding="utf-8-sig") as fh:
+    with open(paths.require(paths.LEMMA_LIST), encoding="utf-8-sig") as fh:
         for line in fh:
             parts = line.rstrip("\n").split("\t")
             if len(parts) != 2:
@@ -73,7 +70,7 @@ def main():
     src_counts = defaultdict(int)  # how each token resolved
     gaps = defaultdict(int)
 
-    with open(CANDIDATES, encoding="utf-8") as fh:
+    with open(paths.require(paths.CANDIDATES), encoding="utf-8") as fh:
         for line in fh:
             w, c = line.rstrip("\n").split("\t"); c = int(c)
             if w in ru:
@@ -97,11 +94,11 @@ def main():
                       "pos": "|".join(sorted(set(p for p in poss if p))),
                       "glosses": all_gloss[:6], "ipa": ipa})
 
-    with open(os.path.join(BASE, "dict_ru.jsonl"), "w", encoding="utf-8") as out:
+    with open(paths.DICT_RU, "w", encoding="utf-8") as out:
         for e in built:
             out.write(json.dumps(e, ensure_ascii=False) + "\n")
     gaps_sorted = sorted(gaps.items(), key=lambda x: -x[1])
-    with open(os.path.join(BASE, "gaps_true.tsv"), "w", encoding="utf-8") as out:
+    with open(paths.GAPS_TRUE, "w", encoding="utf-8") as out:
         for w, f in gaps_sorted:
             out.write(f"{w}\t{f}\n")
 

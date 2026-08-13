@@ -1,0 +1,501 @@
+{
+  "@@locale": "ru",
+  "@@x-notes": "The single source of every user-facing string. Russian is the only UI locale; the app forces it. Keys are grouped by surface and the plural forms are ICU one/few/many/other because Russian needs all four (1 слово, 2 слова, 5 слов, 1.5 слова). Copy discipline that is load-bearing: frequency_rank comes from the owner's Nuevo espanol en marcha A1-A2 textbooks, so every string says «в учебниках A1–A2» and never «самых частых слов испанского» — pizza sits around rank 1500 and makes the broader claim visibly false.",
+
+  "appTitle": "Palabra",
+  "@appTitle": {
+    "description": "Product name. Never translated, never transliterated."
+  },
+
+  "actionClose": "Закрыть",
+  "actionCancel": "Отмена",
+  "actionUndo": "Отменить",
+  "actionRetry": "Попробовать снова",
+  "actionSave": "Сохранить",
+  "actionDone": "Готово",
+  "actionStart": "Начать",
+  "actionOpen": "Открыть",
+  "actionDetails": "Подробности",
+  "@actionDetails": {
+    "description": "Expander on the error view. With no crash reporting, raw text on screen is the only diagnostic channel."
+  },
+
+  "spanishSemantics": "по-испански: {text}",
+  "@spanishSemantics": {
+    "description": "Screen-reader label for every Spanish string. Flutter's semantics tree has no per-node language, so VoiceOver reads Spanish with the Russian voice; announcing the language first is the mitigation.",
+    "placeholders": {
+      "text": {"type": "String"}
+    }
+  },
+
+  "wordsCount": "{count, plural, one{{count} слово} few{{count} слова} many{{count} слов} other{{count} слова}}",
+  "@wordsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "sensesCount": "{count, plural, one{{count} значение} few{{count} значения} many{{count} значений} other{{count} значения}}",
+  "@sensesCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "unitsCount": "{count, plural, one{{count} единица} few{{count} единицы} many{{count} единиц} other{{count} единицы}}",
+  "@unitsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "formsCount": "{count, plural, one{{count} форма} few{{count} формы} many{{count} форм} other{{count} формы}}",
+  "@formsCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "daysCount": "{count, plural, one{{count} день} few{{count} дня} many{{count} дней} other{{count} дня}}",
+  "@daysCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "lapsesCount": "{count, plural, one{{count} срыв} few{{count} срыва} many{{count} срывов} other{{count} срыва}}",
+  "@lapsesCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "timesMetCount": "{count, plural, one{встречено {count} раз} few{встречено {count} раза} many{встречено {count} раз} other{встречено {count} раза}}",
+  "@timesMetCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+
+  "tabCapture": "Слово",
+  "tabReview": "Сегодня",
+  "tabInbox": "Инбокс",
+  "tabDictionary": "Словарь",
+
+  "bootFailureTitle": "Не удалось открыть словарь",
+  "bootFailureBody": "Приложение не смогло прочитать встроенный словарь. Попробуйте открыть его ещё раз; если не поможет — переустановите приложение.",
+  "errorTitle": "Что-то пошло не так",
+
+  "captureHint": "una palabra…",
+  "@captureHint": {
+    "description": "Placeholder of the capture field. Deliberately Spanish: the field expects a Spanish word and shows it in the same italic serif the answer will have."
+  },
+  "captureManualGlossHint": "перевод…",
+  "captureContextHint": "где / от кого",
+  "@captureContextHint": {
+    "description": "Optional one-line provenance field. With media capture cut, this is the only thing keeping Sources non-empty — and it is the best cloze source we have."
+  },
+  "captureChooseSense": "ЗНАЧЕНИЕ — ВЫБЕРИТЕ ТО, ЧТО ВЫ ВСТРЕТИЛИ",
+  "captureNotInDictionary": "НЕТ В СЛОВАРЕ — НАПИШИТЕ ПЕРЕВОД САМИ",
+  "captureSaveToInbox": "Сохранить в инбокс",
+  "captureVerbHint": "формы presente появятся, когда вы отправите глагол в словарь",
+  "@captureVerbHint": {
+    "description": "Conjugation units are created at promotion, not at capture. The old wording («вместе с ним в инбокс попадут N форм presente») is now false and must not survive."
+  },
+  "captureAdded": "«{word}» — в инбоксе",
+  "@captureAdded": {
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "captureAlreadyThere": "«{word}» уже был — добавлена ещё одна встреча",
+  "@captureAlreadyThere": {
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "captureEmptyTitle": "Тихий архив слов, с которыми вы живёте.",
+  "captureEmptyBody": "Начните с любого — запишите его выше.",
+  "captureStarterTitle": "Начните с частых слов",
+  "captureBundleLink": "Ещё {count} слов из учебника →",
+  "@captureBundleLink": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "captureReverseTitle": "ПО-РУССКИ — ВОТ ЧТО ЕСТЬ В СЛОВАРЕ",
+  "@captureReverseTitle": {
+    "description": "Shown when the query is mostly Cyrillic: a Russian speaker's phone sits in the Cyrillic layout, so ru→es lookup is a normal path, not a dead end."
+  },
+
+  "inboxTitle": "Инбокс",
+  "inboxHeader": "ИНБОКС — {count}",
+  "@inboxHeader": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxRemaining": "осталось {count}",
+  "@inboxRemaining": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxEmptyTitle": "Инбокс пуст.",
+  "inboxEmptyBody": "Слова появятся здесь, когда вы их поймаете.",
+  "inboxSeedRemaining": "В учебнике осталось ещё {count} — открыть словарь учебника",
+  "@inboxSeedRemaining": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxFilterAll": "Все",
+  "inboxFilterMine": "Мои",
+  "inboxFilterFromTextbook": "Из учебника",
+  "inboxFilterVerbs": "Глаголы",
+  "inboxSortNewest": "новые",
+  "inboxSortFrequency": "по частоте",
+  "inboxSortOldest": "старые",
+  "inboxSelectToHere": "выбрать до сюда",
+  "inboxTriageAll": "Разобрать всё",
+  "inboxPromoteSelected": "В словарь ({count})",
+  "@inboxPromoteSelected": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxDismissSelected": "Убрать ({count})",
+  "@inboxDismissSelected": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxExtraSenses": "+{count} значения",
+  "@inboxExtraSenses": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxExtraForms": "+{count} форм",
+  "@inboxExtraForms": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxWriteFailed": "Не удалось сохранить — список обновлён",
+  "@inboxWriteFailed": {
+    "description": "A silent desync would show phantom rows that reappear on next launch, so a failed write is announced."
+  },
+  "bulkPromotePlan": "{words} · по {perDay} в день · последнее {lastDate}",
+  "@bulkPromotePlan": {
+    "description": "The real arithmetic of a bulk promotion. Without it the introduction queue is a trap the user cannot see.",
+    "placeholders": {
+      "words": {"type": "String"},
+      "perDay": {"type": "int"},
+      "lastDate": {"type": "DateTime", "format": "yMMMMd"}
+    }
+  },
+  "bulkPromoteConjugationNote": "вместе с глаголами добавятся {count}",
+  "@bulkPromoteConjugationNote": {
+    "description": "The conjugation cascade consumes introduction slots, so its size is stated before the user commits.",
+    "placeholders": {
+      "count": {"type": "String"}
+    }
+  },
+
+  "dictionaryTitle": "Словарь",
+  "dictionaryHeader": "СЛОВАРЬ — {words}",
+  "@dictionaryHeader": {
+    "placeholders": {
+      "words": {"type": "String"}
+    }
+  },
+  "dictionarySegmentMine": "Мои слова",
+  "dictionarySegmentAll": "Все слова",
+  "dictionarySearchHint": "поиск по словам и переводам",
+  "dictionaryNothingFound": "Ничего не нашлось",
+  "dictionaryCatchThisWord": "Поймать это слово",
+  "dictionaryFilterAll": "Все",
+  "dictionaryFilterVerbs": "Глаголы",
+  "dictionaryFilterPostponed": "Отложенные",
+  "dictionaryFilterHard": "Трудные",
+  "dictionarySortAlphabetical": "по алфавиту",
+  "dictionarySortRecent": "недавние",
+  "dictionarySortFrequency": "по частоте",
+  "dictionarySortDifficulty": "по трудности",
+  "dictionaryUnitsMeta": "{units} · {due} к повторению",
+  "@dictionaryUnitsMeta": {
+    "placeholders": {
+      "units": {"type": "String"},
+      "due": {"type": "int"}
+    }
+  },
+
+  "bundleBrowseTitle": "Словарь учебника",
+  "bundleBrowseSubtitle": "{count} слов, частых в учебниках A1–A2",
+  "@bundleBrowseSubtitle": {
+    "description": "MUST say «в учебниках A1–A2». frequency_rank is textbook-derived, and claiming «самых частых слов испанского» is falsifiable in five seconds of scrolling.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "bundleFromTextbook": "из учебников A1–A2",
+  "bundleAlreadyKnow": "я это уже знаю",
+  "bundleAddToInbox": "В инбокс",
+
+  "wordCardStatusActive": "в словаре",
+  "wordCardStatusInbox": "в инбоксе",
+  "wordCardStatusNotLearning": "не изучается",
+  "wordCardEditGloss": "Исправить перевод",
+  "wordCardAddSense": "Добавить своё значение",
+  "wordCardYourTranslation": "ваш перевод",
+  "wordCardRestoreOriginal": "вернуть исходное",
+  "wordCardLearnPresente": "учить формы presente",
+  "wordCardReviewNow": "Повторить сейчас",
+  "wordCardPostpone": "Отложить",
+  "wordCardRemove": "Убрать",
+  "wordCardScheduleLine": "следующее повторение через {days} · держится ~{stability} · {lapses}",
+  "@wordCardScheduleLine": {
+    "description": "FSRS state in plain language. At retention 0.9 the interval is about round(stability), so stability is directly readable as «holds for about N days».",
+    "placeholders": {
+      "days": {"type": "String"},
+      "stability": {"type": "String"},
+      "lapses": {"type": "String"}
+    }
+  },
+  "wordCardSourceMeta": "{times} · впервые {firstDate}",
+  "@wordCardSourceMeta": {
+    "placeholders": {
+      "times": {"type": "String"},
+      "firstDate": {"type": "DateTime", "format": "MMMMd"}
+    }
+  },
+  "wordCardOpenDataNote": "Значение из Русского Викисловаря, CC BY-SA",
+  "@wordCardOpenDataNote": {
+    "description": "Rendered only for senses whose dataSource is openData, so the app never over-claims Wiktionary provenance."
+  },
+  "wordCardRemoved": "«{word}» убрано",
+  "@wordCardRemoved": {
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+
+  "conjugationYo": "yo",
+  "conjugationTu": "tú",
+  "conjugationEl": "él/ella",
+  "conjugationNosotros": "nosotros",
+  "conjugationVosotros": "vosotros",
+  "conjugationEllos": "ellos/ellas",
+
+  "reviewTitle": "Сегодня",
+  "reviewDueLine": "{count, plural, one{{count} слово ждёт возвращения} few{{count} слова ждут возвращения} many{{count} слов ждут возвращения} other{{count} слова ждут возвращения}}",
+  "@reviewDueLine": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "reviewArchiveLine": "{total} · {inbox} в инбоксе · {active} на повторении",
+  "@reviewArchiveLine": {
+    "placeholders": {
+      "total": {"type": "String"},
+      "inbox": {"type": "int"},
+      "active": {"type": "int"}
+    }
+  },
+  "reviewYearAgo": "Год назад вы поймали слово",
+  "@reviewYearAgo": {
+    "description": "Followed by the word itself in italic serif, so the word is not interpolated into the sentence."
+  },
+  "reviewNothingDue": "На сегодня всё. Следующее слово вернётся {date}.",
+  "@reviewNothingDue": {
+    "placeholders": {
+      "date": {"type": "DateTime", "format": "MMMMd"}
+    }
+  },
+  "reviewNothingDueEver": "На сегодня всё.",
+  "reviewNothingActive": "Пока нечего повторять — отберите слова из инбокса.",
+  "reviewOpenInbox": "Открыть инбокс",
+  "reviewModeMix": "Микс по умолчанию",
+  "reviewModeRecognition": "Узнавание",
+  "reviewModeProduction": "Ввод",
+  "reviewModeCloze": "Пропуск в предложении",
+  "reviewModeConjugation": "Спряжения",
+  "reviewModeListening": "Аудирование",
+  "@reviewModeListening": {
+    "description": "Opt-in only, offered exclusively when a Spanish voice is installed. Never part of the default mix."
+  },
+  "reviewCheck": "Проверить",
+  "reviewNext": "Дальше",
+  "reviewHint": "Подсказка",
+  "reviewEasy": "Легко",
+  "@reviewEasy": {
+    "description": "The optional explicit tap, offered only after a clean fast first-attempt answer. Not a self-rating row — a four-button grid would reintroduce the Anki model the derived-grading decision rejected."
+  },
+  "reviewCorrectAnswer": "Правильный ответ",
+  "reviewAccentMissing": "почти — не хватает ударения",
+  "reviewSynonymHint": "Тоже верно — но здесь мы учим",
+  "@reviewSynonymHint": {
+    "description": "Followed by the target word in italic serif."
+  },
+  "reviewShowCard": "Показать карточку",
+  "reviewAddContext": "Добавить контекст",
+  "reviewPostpone": "Отложить",
+  "reviewLeechPrompt": "Это слово не даётся. Отложить его или привязать к живому воспоминанию?",
+  "reviewClozeBlank": "_____",
+  "@reviewClozeBlank": {
+    "description": "Fixed width regardless of the answer's length: length is a free hint, and because the grade is derived from correctness and speed rather than self-rated, a free hint corrupts the scheduler's input."
+  },
+  "reviewSummaryReturnedLine": "{count, plural, one{Вы вернулись к {count} слову.} few{Вы вернулись к {count} словам.} many{Вы вернулись к {count} словам.} other{Вы вернулись к {count} словам.}}",
+  "@reviewSummaryReturnedLine": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "reviewSummaryUnsettled": "{count, plural, one{Одно пока не улеглось — оно придёт завтра.} few{{count} пока не улеглись — они придут завтра.} many{{count} пока не улеглись — они придут завтра.} other{{count} пока не улеглись — они придут завтра.}}",
+  "@reviewSummaryUnsettled": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "reviewSummaryNeedsAttention": "уточните перевод",
+  "reviewSummaryRemaining": "ещё {count} ждут",
+  "@reviewSummaryRemaining": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "reviewSummaryExcluded": "{count} пропущено — они не подходят выбранному режиму",
+  "@reviewSummaryExcluded": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+
+  "settingsTitle": "Настройки",
+  "settingsHonesty": "Все ваши слова хранятся только на этом устройстве. Ни один байт не уходит в сеть. Резервная копия — на вас.",
+  "@settingsHonesty": {
+    "description": "Opens the screen, immediately above the export button. The honest truth is that the archive dies with the phone; saying it next to the fix is what turns the weakness into the trust signal."
+  },
+  "settingsExport": "Экспорт данных",
+  "settingsLastExport": "последняя копия — {date}",
+  "@settingsLastExport": {
+    "placeholders": {
+      "date": {"type": "DateTime", "format": "yMMMMd"}
+    }
+  },
+  "settingsNeverExported": "копии ещё не было",
+  "settingsGroupReview": "Повторение",
+  "settingsNewPerDay": "Новых слов в день",
+  "settingsPerSession": "Слов за подход",
+  "settingsConjugationOnPromote": "Формы presente вместе с глаголом",
+  "settingsDefaultMode": "Режим по умолчанию",
+  "settingsTts": "Озвучивание",
+  "settingsTtsTest": "Проверить голос",
+  "settingsRebalanceOffer": "Пересчитать даты для уже отобранных слов?",
+  "settingsRebalance": "Пересчитать",
+  "settingsGroupData": "Данные",
+  "settingsSeedProgress": "Слова из учебника: импортировано {imported} из {total}",
+  "@settingsSeedProgress": {
+    "placeholders": {
+      "imported": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "settingsSeedAddMore": "добавить ещё {count}",
+  "@settingsSeedAddMore": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "settingsSeedAddAll": "добавить все",
+  "settingsRemovedWords": "Убранные слова",
+  "settingsKnownWords": "Слова, которые я знаю",
+  "settingsRestore": "Восстановить из файла",
+  "settingsGroupAbout": "О приложении",
+  "settingsAttribution": "Источники и лицензии",
+  "settingsPackageLicenses": "Лицензии библиотек",
+  "settingsHowItWorks": "Как это работает",
+  "settingsAppVersion": "версия приложения {version}",
+  "@settingsAppVersion": {
+    "placeholders": {
+      "version": {"type": "String"}
+    }
+  },
+  "settingsDictionaryVersion": "версия словаря {version}",
+  "@settingsDictionaryVersion": {
+    "placeholders": {
+      "version": {"type": "String"}
+    }
+  },
+  "settingsSendReport": "Отправить отчёт",
+
+  "attributionTitle": "Источники и лицензии",
+  "attributionCreator": "Русский Викисловарь (ru.wiktionary.org) и его участники",
+  "attributionExtraction": "Извлечение: kaikki.org / Wiktextract",
+  "attributionLicenseName": "CC BY-SA 3.0/4.0",
+  "@attributionLicenseName": {
+    "description": "Pre-2023 ru.wiktionary revisions are 3.0; §4(b) permits distributing adaptations under a later version."
+  },
+  "attributionLicenseUri": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "attributionSourceUri": "https://kaikki.org/dictionary/Russian/",
+  "@attributionSourceUri": {
+    "description": "Rendered as selectable text and NEVER as a tappable link: nothing in this app may initiate a network request."
+  },
+  "attributionModified": "Данные изменены: значения отобраны и переформатированы, разметка удалена, добавлены частотность и формы спряжения",
+  "attributionRedistribution": "Весь встроенный словарь распространяется под CC BY-SA 4.0.",
+  "attributionAiFilled": "{filled} из {total} значений написаны при сборке модели, а не взяты из Викисловаря",
+  "@attributionAiFilled": {
+    "description": "Worded so it does not claim the ai-filled rows are independent original work.",
+    "placeholders": {
+      "filled": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "attributionWarranty": "Материал предоставляется «как есть», без каких-либо гарантий.",
+  "attributionNoExtraRestrictions": "Никаких дополнительных ограничений на эти данные не накладывается.",
+  "attributionFullLicenseTitle": "Полный текст лицензии",
+  "attributionFsrs": "FSRS — © 2022 Open Spaced Repetition — MIT",
+  "attributionFonts": "Шрифты — Literata и Inter, SIL Open Font License 1.1",
+  "attributionLocalRows": "В вашем словаре: {openData} из Викисловаря · {aiFilled} из модели · {user} ваших",
+  "@attributionLocalRows": {
+    "placeholders": {
+      "openData": {"type": "int"},
+      "aiFilled": {"type": "int"},
+      "user": {"type": "int"}
+    }
+  },
+
+  "backupTitle": "Резервная копия",
+  "backupExportDescription": "Один файл со всеми словами, историей повторений и вложениями. Куда его положить — решаете вы: приложение не выходит в сеть.",
+  "backupExportAction": "Сохранить копию",
+  "backupImportAction": "Восстановить из файла",
+  "backupImportWarning": "Восстановление ЗАМЕНЯЕТ всё, что сейчас в приложении. Слияния не будет: две разошедшиеся истории повторений без синхронизации соединить нельзя, не испортив обе.",
+  "backupImportConfirmPrompt": "Напишите «заменить», чтобы подтвердить",
+  "backupImportConfirmWord": "заменить",
+  "backupImportSafetyCopy": "Перед заменой сделана копия текущих данных.",
+  "backupExportDone": "Копия готова",
+  "backupImportDone": "Данные восстановлены",
+
+  "onboardingTitle": "С чего начать",
+  "onboardingBody": "В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2.",
+  "@onboardingBody": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "onboardingSeed500": "500 самых частых",
+  "onboardingSeedAll": "Все {count}",
+  "@onboardingSeedAll": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "onboardingSeedNone": "Пока ничего",
+  "onboardingReassurance": "Слова попадут в инбокс, а не в повторение. Ничего не начнёт спрашивать вас, пока вы не решите.",
+  "onboardingLoopCatch": "Поймать — слово из разговора, вывески, книги.",
+  "onboardingLoopTriage": "Разобрать — одним движением, когда удобно.",
+  "onboardingLoopReturn": "Вернуть — короткий подход утром, без счётчиков и серий.",
+  "onboardingLoopOffline": "Всё офлайн — ни один байт не уходит в сеть.",
+  "onboardingImporting": "Слова из учебника: импортировано {imported} из {total}",
+  "@onboardingImporting": {
+    "placeholders": {
+      "imported": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  }
+}

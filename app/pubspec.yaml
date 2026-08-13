@@ -7,28 +7,24 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # The following defines the version and build number for your application.
 # A version number is three numbers separated by dots, like 1.2.43
 # followed by an optional build number separated by a +.
-# Both the version and the builder number may be overridden in flutter
-# build by specifying --build-name and --build-number, respectively.
-# In Android, build-name is used as versionName while build-number used as versionCode.
-# Read more about Android versioning at https://developer.android.com/studio/publish/versioning
-# In iOS, build-name is used as CFBundleShortVersionString while build-number is used as CFBundleVersion.
-# Read more about iOS versioning at
-# https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-# In Windows, build-name is used as the major, minor, and patch parts
-# of the product and file versions while build-number is used as the build suffix.
 version: 1.0.0+1
 
 environment:
   sdk: ^3.13.0
 
-# Dependencies specify other packages that your package needs in order to work.
-# To automatically upgrade your package dependencies to the latest versions
-# consider running `flutter pub upgrade --major-versions`. Alternatively,
-# dependencies can be manually updated by changing the version numbers below to
-# the latest version available on pub.dev. To see which dependencies have newer
-# versions available, run `flutter pub outdated`.
+# NOTHING here may reach the network at runtime. Every dependency below was
+# picked with that constraint first: `share_plus` hands a file to the system
+# share sheet (the OS, not us, talks to iCloud/Drive/Telegram), `file_selector`
+# is a document picker, `archive` is pure Dart, `flutter_tts` is on-device
+# synthesis. Rejected on this rule alone: `google_fonts` (HTTP-fetches fonts on
+# first use), `pdfrx` (pulls `http` + `url_launcher` into the graph),
+# `file_picker`. Also rejected: `fsrs` (the algorithm is vendored into
+# `lib/src/domain/srs/` so the MIT notice and our five patches stay auditable)
+# and every state-management / routing package — see docs/DECISIONS.md.
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
 
   # The following adds the Cupertino Icons font to your application.
@@ -41,18 +37,46 @@ dependencies:
   uuid: ^4.6.0
   path_provider: ^2.1.6
 
+  # Russian plurals and date formatting for the ARB-generated strings.
+  intl: ^0.20.2
+  # Promoted from transitive: `StreamGroup` merges the several Drift watch
+  # streams a single screen composes.
+  async: ^2.13.0
+  # Backup export: hand a `.palabra` zip to the system share sheet.
+  share_plus: ^13.3.0
+  # Backup import: the Flutter-team document picker.
+  file_selector: ^1.1.0
+  archive: ^4.0.9
+  # Tap-to-hear on word cards and post-answer feedback only, never inside the
+  # graded loop. Hidden entirely when no Spanish voice is installed.
+  flutter_tts: ^4.2.5
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
-  # activated in the `analysis_options.yaml` file located at the root of your
-  # package. See that file for information about deactivating specific lint
-  # rules and activating additional ones.
+  # activated in the `analysis_options.yaml` file located at the root of this
+  # package.
   flutter_lints: ^6.0.0
   drift_dev: ^2.34.5
   build_runner: ^2.16.0
+  flutter_launcher_icons: ^0.14.4
+  # `design_system_test.dart` reads pubspec.yaml itself to assert the font
+  # declarations and the absence of the forbidden packages. Dev-only: it does
+  # not enter the shipped graph.
+  yaml: ^3.1.2
+
+# One 1024×1024 source (a flat italic-serif "á", cream on terracotta) generates
+# every platform icon size, so the identity can never drift between platforms.
+flutter_launcher_icons:
+  image_path: "assets/icon/icon-1024.png"
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  adaptive_icon_background: "#98382C"
+  adaptive_icon_foreground: "assets/icon/icon-1024.png"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -65,35 +89,46 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # The bundled read-only es->ru dictionary + the starter Inbox seed, built at dev
-  # time by tools/dictionary-pipeline. This is what makes the app work offline with
-  # no server; see docs/superpowers/specs/2026-07-10-free-bundled-architecture-design.md
+  # Russian UI strings come from lib/src/l10n/app_ru.arb through gen_l10n; see
+  # l10n.yaml. Generation runs on `pub get`, so the strings can never drift out
+  # of sync with a hand-maintained Dart constant class.
+  generate: true
+
+  # The bundled read-only es->ru dictionary, built at dev time by
+  # tools/dictionary-pipeline. This is what makes the app work offline with no
+  # server; see docs/superpowers/specs/2026-07-10-free-bundled-architecture-design.md
+  #
+  # `seed_inbox.tsv` is deliberately NOT shipped: it is a lossier duplicate of
+  # the same data (its gloss column is a `;`-join, so `ir` reads "идти; ехать"
+  # where the bundle has three distinct senses). The seed import reads the
+  # bundle. The file stays in the repo as a pipeline artifact.
   assets:
     - assets/dictionary/dictionary.sqlite
-    - assets/dictionary/seed_inbox.tsv
+    - assets/fonts/
+    - assets/legal/
+    - assets/icon/
 
-  # An image asset can refer to one or more resolution-specific "variants", see
-  # https://flutter.dev/to/resolution-aware-images
-
-  # For details regarding adding assets from package dependencies, see
-  # https://flutter.dev/to/asset-from-package
-
-  # To add custom fonts to your application, add a fonts section here,
-  # in this "flutter" section. Each entry in this list should have a
-  # "family" key with the font family name, and a "fonts" key with a
-  # list giving the asset and other descriptors for the font. For
-  # example:
-  # fonts:
-  #   - family: Schyler
-  #     fonts:
-  #       - asset: fonts/Schyler-Regular.ttf
-  #       - asset: fonts/Schyler-Italic.ttf
-  #         style: italic
-  #   - family: Trajan Pro
-  #     fonts:
-  #       - asset: fonts/TrajanPro.ttf
-  #       - asset: fonts/TrajanPro_Bold.ttf
-  #         weight: 700
+  # Literata and Inter are COMMITTED, not fetched. `google_fonts` downloads over
+  # HTTP at first use, which would break the product's single hardest promise;
+  # and the previous `fontFamily: 'Georgia'` with a Literata fallback resolved to
+  # nothing at all on Android, silently deleting "Spanish words are always italic
+  # serif" — the app's most identity-defining rule — on half of target devices.
   #
-  # For details regarding fonts from package dependencies,
-  # see https://flutter.dev/to/font-from-package
+  # Both files are VARIABLE fonts (wght 200–900 for Literata, 100–900 for Inter),
+  # declared once with no weight descriptors: measured on Flutter 3.47,
+  # `TextStyle.fontWeight` drives the `wght` axis directly, so listing the same
+  # file under several weights would register identical instances and change
+  # nothing. `design_system_test.dart` holds that measurement in place.
+  #
+  # The italic entry points at a TRUE italic file. Without it Flutter synthesises
+  # an oblique slant — and since every Spanish word in this app is italic, a fake
+  # slant would be visible on every screen.
+  fonts:
+    - family: Literata
+      fonts:
+        - asset: assets/fonts/Literata.ttf
+        - asset: assets/fonts/Literata-Italic.ttf
+          style: italic
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf

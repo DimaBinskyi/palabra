@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Night-mode window themes. Palabra has no dark mode: `PalabraTheme.dark` is the
+  light scheme, because a warm cream page is the product, and a dark variant of
+  it would be a second design system to keep honest for no one.
+
+  So these styles exist only to stop the OS from briefly disagreeing. The
+  template parented them on `Theme.Black.NoTitleBar` and painted
+  `?android:colorBackground`, which is black — a dark-mode phone flashed black
+  between the icon tap and Flutter's first cream frame, on every single launch.
+-->
 <resources>
-    <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is on -->
-    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <!-- Show a splash screen on the activity. Automatically removed when
-             the Flutter engine draws its first frame -->
+    <!-- Applied while the process is starting. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
-    <!-- Theme applied to the Android Window as soon as the process has started.
-         This theme determines the color of the Android Window while your
-         Flutter UI initializes, as well as behind your Flutter UI while its
-         running.
-
-         This Theme is only used starting with V2 of Flutter's Android embedding. -->
-    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+    <!-- Applied as soon as the process has started, and left behind the Flutter
+         UI for the rest of the session. -->
+    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@color/palabra_cream</item>
     </style>
 </resources>

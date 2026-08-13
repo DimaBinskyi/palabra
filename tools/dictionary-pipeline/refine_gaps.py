@@ -9,13 +9,10 @@ Buckets each clean gap:
 
 Outputs new_lemmas.tsv (lemma<TAB>freq) + prints bucket counts and top new lemmas.
 """
-import os, json
+import json
 from collections import defaultdict
 
-BASE = "/Users/admin/Downloads/Palabra_build"
-DICT = os.path.join(BASE, "dict_ru.jsonl")
-LEMMA_LIST = os.path.join(BASE, "lemmatization-es.txt")
-CLEAN = os.path.join(BASE, "clean_gaps.tsv")
+import paths
 
 META = set("""
 pretérito preterito indefinido imperfecto imperativo imperativos subjuntivo indicativo
@@ -32,7 +29,7 @@ subordinada subordinadas
 
 def load_michmech():
     f2l, lemset = {}, set()
-    with open(LEMMA_LIST, encoding="utf-8-sig") as fh:
+    with open(paths.require(paths.LEMMA_LIST), encoding="utf-8-sig") as fh:
         for line in fh:
             p = line.rstrip("\n").split("\t")
             if len(p) == 2 and p[0] and p[1]:
@@ -42,7 +39,7 @@ def load_michmech():
 
 def main():
     D = set()
-    with open(DICT, encoding="utf-8") as fh:
+    with open(paths.require(paths.DICT_RU), encoding="utf-8") as fh:
         for line in fh:
             D.add(json.loads(line)["word"])
     f2l, lemset = load_michmech()
@@ -50,7 +47,7 @@ def main():
     buckets = defaultdict(int)
     new_freq = defaultdict(int)
     folded_freq = defaultdict(int)
-    with open(CLEAN, encoding="utf-8") as fh:
+    with open(paths.require(paths.CLEAN_GAPS), encoding="utf-8") as fh:
         for line in fh:
             w, c = line.rstrip("\n").split("\t"); c = int(c)
             L = f2l.get(w) or (w if w in lemset else None)
@@ -64,7 +61,7 @@ def main():
                 buckets["new"] += 1; new_freq[L] += c
 
     new_sorted = sorted(new_freq.items(), key=lambda x: -x[1])
-    with open(os.path.join(BASE, "new_lemmas.tsv"), "w", encoding="utf-8") as out:
+    with open(paths.NEW_LEMMAS, "w", encoding="utf-8") as out:
         for w, c in new_sorted:
             out.write(f"{w}\t{c}\n")
 

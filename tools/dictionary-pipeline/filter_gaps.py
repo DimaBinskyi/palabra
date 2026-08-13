@@ -7,9 +7,7 @@ OCR junk (too short / no vowel / known abbreviations). Emits a clean list.
 import os, re, glob
 from collections import defaultdict
 
-BASE = "/Users/admin/Downloads/Palabra_build"
-OCR_DIR = os.path.join(BASE, "ocr")
-GAPS = os.path.join(BASE, "gaps_true.tsv")
+import paths
 
 VOWELS = set("aeiouáéíóúü")
 JUNK = {"adj","ud","uds","sr","sra","ej","pag","pág","num","núm","tel","etc",
@@ -17,7 +15,7 @@ JUNK = {"adj","ud","uds","sr","sra","ej","pag","pág","num","núm","tel","etc",
 
 def case_stats():
     low = defaultdict(int); cap = defaultdict(int)
-    for f in glob.glob(os.path.join(OCR_DIR, "*.txt")):
+    for f in glob.glob(os.path.join(paths.require(paths.OCR_DIR), "*.txt")):
         with open(f, encoding="utf-8", errors="replace") as fh:
             txt = re.sub(r"=+\s*PAGE\s*\d+\s*=+", " ", fh.read())
         for tok in re.findall(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}", txt):
@@ -31,7 +29,7 @@ def case_stats():
 def main():
     low, cap = case_stats()
     clean, names, junk = [], [], []
-    with open(GAPS, encoding="utf-8") as fh:
+    with open(paths.require(paths.GAPS_TRUE), encoding="utf-8") as fh:
         for line in fh:
             w, c = line.rstrip("\n").split("\t"); c = int(c)
             if len(w) < 3 or w in JUNK or not any(ch in VOWELS for ch in w):
@@ -41,12 +39,12 @@ def main():
                 names.append((w, c)); continue
             clean.append((w, c))
     clean.sort(key=lambda x: -x[1])
-    for name, lst in [("clean_gaps.tsv", clean), ("gap_names.tsv", names), ("gap_junk.tsv", junk)]:
-        with open(os.path.join(BASE, name), "w", encoding="utf-8") as out:
+    for dest, lst in [(paths.CLEAN_GAPS, clean), (paths.GAP_NAMES, names), (paths.GAP_JUNK, junk)]:
+        with open(dest, "w", encoding="utf-8") as out:
             for w, c in sorted(lst, key=lambda x: -x[1]):
                 out.write(f"{w}\t{c}\n")
 
-    print(f"gaps in            : {sum(1 for _ in open(GAPS, encoding='utf-8'))}")
+    print(f"gaps in            : {sum(1 for _ in open(paths.GAPS_TRUE, encoding='utf-8'))}")
     print(f"-> dropped names   : {len(names)}")
     print(f"-> dropped junk    : {len(junk)}")
     print(f"-> CLEAN real gaps : {len(clean)}")

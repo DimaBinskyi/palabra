@@ -1,0 +1,810 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Russian (`ru`).
+class AppLocalizationsRu extends AppLocalizations {
+  AppLocalizationsRu([String locale = 'ru']) : super(locale);
+
+  @override
+  String get appTitle => 'Palabra';
+
+  @override
+  String get actionClose => 'Закрыть';
+
+  @override
+  String get actionCancel => 'Отмена';
+
+  @override
+  String get actionUndo => 'Отменить';
+
+  @override
+  String get actionRetry => 'Попробовать снова';
+
+  @override
+  String get actionSave => 'Сохранить';
+
+  @override
+  String get actionDone => 'Готово';
+
+  @override
+  String get actionStart => 'Начать';
+
+  @override
+  String get actionOpen => 'Открыть';
+
+  @override
+  String get actionDetails => 'Подробности';
+
+  @override
+  String spanishSemantics(String text) {
+    return 'по-испански: $text';
+  }
+
+  @override
+  String wordsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count слова',
+      many: '$count слов',
+      few: '$count слова',
+      one: '$count слово',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sensesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count значения',
+      many: '$count значений',
+      few: '$count значения',
+      one: '$count значение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String unitsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count единицы',
+      many: '$count единиц',
+      few: '$count единицы',
+      one: '$count единица',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String formsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count формы',
+      many: '$count форм',
+      few: '$count формы',
+      one: '$count форма',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String daysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дня',
+      many: '$count дней',
+      few: '$count дня',
+      one: '$count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String lapsesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count срыва',
+      many: '$count срывов',
+      few: '$count срыва',
+      one: '$count срыв',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String timesMetCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'встречено $count раза',
+      many: 'встречено $count раз',
+      few: 'встречено $count раза',
+      one: 'встречено $count раз',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tabCapture => 'Слово';
+
+  @override
+  String get tabReview => 'Сегодня';
+
+  @override
+  String get tabInbox => 'Инбокс';
+
+  @override
+  String get tabDictionary => 'Словарь';
+
+  @override
+  String get bootFailureTitle => 'Не удалось открыть словарь';
+
+  @override
+  String get bootFailureBody =>
+      'Приложение не смогло прочитать встроенный словарь. Попробуйте открыть его ещё раз; если не поможет — переустановите приложение.';
+
+  @override
+  String get errorTitle => 'Что-то пошло не так';
+
+  @override
+  String get captureHint => 'una palabra…';
+
+  @override
+  String get captureManualGlossHint => 'перевод…';
+
+  @override
+  String get captureContextHint => 'где / от кого';
+
+  @override
+  String get captureChooseSense => 'ЗНАЧЕНИЕ — ВЫБЕРИТЕ ТО, ЧТО ВЫ ВСТРЕТИЛИ';
+
+  @override
+  String get captureNotInDictionary => 'НЕТ В СЛОВАРЕ — НАПИШИТЕ ПЕРЕВОД САМИ';
+
+  @override
+  String get captureSaveToInbox => 'Сохранить в инбокс';
+
+  @override
+  String get captureVerbHint =>
+      'формы presente появятся, когда вы отправите глагол в словарь';
+
+  @override
+  String captureAdded(String word) {
+    return '«$word» — в инбоксе';
+  }
+
+  @override
+  String captureAlreadyThere(String word) {
+    return '«$word» уже был — добавлена ещё одна встреча';
+  }
+
+  @override
+  String get captureEmptyTitle => 'Тихий архив слов, с которыми вы живёте.';
+
+  @override
+  String get captureEmptyBody => 'Начните с любого — запишите его выше.';
+
+  @override
+  String get captureStarterTitle => 'Начните с частых слов';
+
+  @override
+  String captureBundleLink(int count) {
+    return 'Ещё $count слов из учебника →';
+  }
+
+  @override
+  String get captureReverseTitle => 'ПО-РУССКИ — ВОТ ЧТО ЕСТЬ В СЛОВАРЕ';
+
+  @override
+  String get inboxTitle => 'Инбокс';
+
+  @override
+  String inboxHeader(int count) {
+    return 'ИНБОКС — $count';
+  }
+
+  @override
+  String inboxRemaining(int count) {
+    return 'осталось $count';
+  }
+
+  @override
+  String get inboxEmptyTitle => 'Инбокс пуст.';
+
+  @override
+  String get inboxEmptyBody => 'Слова появятся здесь, когда вы их поймаете.';
+
+  @override
+  String inboxSeedRemaining(int count) {
+    return 'В учебнике осталось ещё $count — открыть словарь учебника';
+  }
+
+  @override
+  String get inboxFilterAll => 'Все';
+
+  @override
+  String get inboxFilterMine => 'Мои';
+
+  @override
+  String get inboxFilterFromTextbook => 'Из учебника';
+
+  @override
+  String get inboxFilterVerbs => 'Глаголы';
+
+  @override
+  String get inboxSortNewest => 'новые';
+
+  @override
+  String get inboxSortFrequency => 'по частоте';
+
+  @override
+  String get inboxSortOldest => 'старые';
+
+  @override
+  String get inboxSelectToHere => 'выбрать до сюда';
+
+  @override
+  String get inboxTriageAll => 'Разобрать всё';
+
+  @override
+  String inboxPromoteSelected(int count) {
+    return 'В словарь ($count)';
+  }
+
+  @override
+  String inboxDismissSelected(int count) {
+    return 'Убрать ($count)';
+  }
+
+  @override
+  String inboxExtraSenses(int count) {
+    return '+$count значения';
+  }
+
+  @override
+  String inboxExtraForms(int count) {
+    return '+$count форм';
+  }
+
+  @override
+  String get inboxWriteFailed => 'Не удалось сохранить — список обновлён';
+
+  @override
+  String bulkPromotePlan(String words, int perDay, DateTime lastDate) {
+    final intl.DateFormat lastDateDateFormat = intl.DateFormat.yMMMMd(
+      localeName,
+    );
+    final String lastDateString = lastDateDateFormat.format(lastDate);
+
+    return '$words · по $perDay в день · последнее $lastDateString';
+  }
+
+  @override
+  String bulkPromoteConjugationNote(String count) {
+    return 'вместе с глаголами добавятся $count';
+  }
+
+  @override
+  String get dictionaryTitle => 'Словарь';
+
+  @override
+  String dictionaryHeader(String words) {
+    return 'СЛОВАРЬ — $words';
+  }
+
+  @override
+  String get dictionarySegmentMine => 'Мои слова';
+
+  @override
+  String get dictionarySegmentAll => 'Все слова';
+
+  @override
+  String get dictionarySearchHint => 'поиск по словам и переводам';
+
+  @override
+  String get dictionaryNothingFound => 'Ничего не нашлось';
+
+  @override
+  String get dictionaryCatchThisWord => 'Поймать это слово';
+
+  @override
+  String get dictionaryFilterAll => 'Все';
+
+  @override
+  String get dictionaryFilterVerbs => 'Глаголы';
+
+  @override
+  String get dictionaryFilterPostponed => 'Отложенные';
+
+  @override
+  String get dictionaryFilterHard => 'Трудные';
+
+  @override
+  String get dictionarySortAlphabetical => 'по алфавиту';
+
+  @override
+  String get dictionarySortRecent => 'недавние';
+
+  @override
+  String get dictionarySortFrequency => 'по частоте';
+
+  @override
+  String get dictionarySortDifficulty => 'по трудности';
+
+  @override
+  String dictionaryUnitsMeta(String units, int due) {
+    return '$units · $due к повторению';
+  }
+
+  @override
+  String get bundleBrowseTitle => 'Словарь учебника';
+
+  @override
+  String bundleBrowseSubtitle(int count) {
+    return '$count слов, частых в учебниках A1–A2';
+  }
+
+  @override
+  String get bundleFromTextbook => 'из учебников A1–A2';
+
+  @override
+  String get bundleAlreadyKnow => 'я это уже знаю';
+
+  @override
+  String get bundleAddToInbox => 'В инбокс';
+
+  @override
+  String get wordCardStatusActive => 'в словаре';
+
+  @override
+  String get wordCardStatusInbox => 'в инбоксе';
+
+  @override
+  String get wordCardStatusNotLearning => 'не изучается';
+
+  @override
+  String get wordCardEditGloss => 'Исправить перевод';
+
+  @override
+  String get wordCardAddSense => 'Добавить своё значение';
+
+  @override
+  String get wordCardYourTranslation => 'ваш перевод';
+
+  @override
+  String get wordCardRestoreOriginal => 'вернуть исходное';
+
+  @override
+  String get wordCardLearnPresente => 'учить формы presente';
+
+  @override
+  String get wordCardReviewNow => 'Повторить сейчас';
+
+  @override
+  String get wordCardPostpone => 'Отложить';
+
+  @override
+  String get wordCardRemove => 'Убрать';
+
+  @override
+  String wordCardScheduleLine(String days, String stability, String lapses) {
+    return 'следующее повторение через $days · держится ~$stability · $lapses';
+  }
+
+  @override
+  String wordCardSourceMeta(String times, DateTime firstDate) {
+    final intl.DateFormat firstDateDateFormat = intl.DateFormat.MMMMd(
+      localeName,
+    );
+    final String firstDateString = firstDateDateFormat.format(firstDate);
+
+    return '$times · впервые $firstDateString';
+  }
+
+  @override
+  String get wordCardOpenDataNote =>
+      'Значение из Русского Викисловаря, CC BY-SA';
+
+  @override
+  String wordCardRemoved(String word) {
+    return '«$word» убрано';
+  }
+
+  @override
+  String get conjugationYo => 'yo';
+
+  @override
+  String get conjugationTu => 'tú';
+
+  @override
+  String get conjugationEl => 'él/ella';
+
+  @override
+  String get conjugationNosotros => 'nosotros';
+
+  @override
+  String get conjugationVosotros => 'vosotros';
+
+  @override
+  String get conjugationEllos => 'ellos/ellas';
+
+  @override
+  String get reviewTitle => 'Сегодня';
+
+  @override
+  String reviewDueLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count слова ждут возвращения',
+      many: '$count слов ждут возвращения',
+      few: '$count слова ждут возвращения',
+      one: '$count слово ждёт возвращения',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewArchiveLine(String total, int inbox, int active) {
+    return '$total · $inbox в инбоксе · $active на повторении';
+  }
+
+  @override
+  String get reviewYearAgo => 'Год назад вы поймали слово';
+
+  @override
+  String reviewNothingDue(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.MMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'На сегодня всё. Следующее слово вернётся $dateString.';
+  }
+
+  @override
+  String get reviewNothingDueEver => 'На сегодня всё.';
+
+  @override
+  String get reviewNothingActive =>
+      'Пока нечего повторять — отберите слова из инбокса.';
+
+  @override
+  String get reviewOpenInbox => 'Открыть инбокс';
+
+  @override
+  String get reviewModeMix => 'Микс по умолчанию';
+
+  @override
+  String get reviewModeRecognition => 'Узнавание';
+
+  @override
+  String get reviewModeProduction => 'Ввод';
+
+  @override
+  String get reviewModeCloze => 'Пропуск в предложении';
+
+  @override
+  String get reviewModeConjugation => 'Спряжения';
+
+  @override
+  String get reviewModeListening => 'Аудирование';
+
+  @override
+  String get reviewCheck => 'Проверить';
+
+  @override
+  String get reviewNext => 'Дальше';
+
+  @override
+  String get reviewHint => 'Подсказка';
+
+  @override
+  String get reviewEasy => 'Легко';
+
+  @override
+  String get reviewCorrectAnswer => 'Правильный ответ';
+
+  @override
+  String get reviewAccentMissing => 'почти — не хватает ударения';
+
+  @override
+  String get reviewSynonymHint => 'Тоже верно — но здесь мы учим';
+
+  @override
+  String get reviewShowCard => 'Показать карточку';
+
+  @override
+  String get reviewAddContext => 'Добавить контекст';
+
+  @override
+  String get reviewPostpone => 'Отложить';
+
+  @override
+  String get reviewLeechPrompt =>
+      'Это слово не даётся. Отложить его или привязать к живому воспоминанию?';
+
+  @override
+  String get reviewClozeBlank => '_____';
+
+  @override
+  String reviewSummaryReturnedLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Вы вернулись к $count словам.',
+      many: 'Вы вернулись к $count словам.',
+      few: 'Вы вернулись к $count словам.',
+      one: 'Вы вернулись к $count слову.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewSummaryUnsettled(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count пока не улеглись — они придут завтра.',
+      many: '$count пока не улеглись — они придут завтра.',
+      few: '$count пока не улеглись — они придут завтра.',
+      one: 'Одно пока не улеглось — оно придёт завтра.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewSummaryNeedsAttention => 'уточните перевод';
+
+  @override
+  String reviewSummaryRemaining(int count) {
+    return 'ещё $count ждут';
+  }
+
+  @override
+  String reviewSummaryExcluded(int count) {
+    return '$count пропущено — они не подходят выбранному режиму';
+  }
+
+  @override
+  String get settingsTitle => 'Настройки';
+
+  @override
+  String get settingsHonesty =>
+      'Все ваши слова хранятся только на этом устройстве. Ни один байт не уходит в сеть. Резервная копия — на вас.';
+
+  @override
+  String get settingsExport => 'Экспорт данных';
+
+  @override
+  String settingsLastExport(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'последняя копия — $dateString';
+  }
+
+  @override
+  String get settingsNeverExported => 'копии ещё не было';
+
+  @override
+  String get settingsGroupReview => 'Повторение';
+
+  @override
+  String get settingsNewPerDay => 'Новых слов в день';
+
+  @override
+  String get settingsPerSession => 'Слов за подход';
+
+  @override
+  String get settingsConjugationOnPromote => 'Формы presente вместе с глаголом';
+
+  @override
+  String get settingsDefaultMode => 'Режим по умолчанию';
+
+  @override
+  String get settingsTts => 'Озвучивание';
+
+  @override
+  String get settingsTtsTest => 'Проверить голос';
+
+  @override
+  String get settingsRebalanceOffer =>
+      'Пересчитать даты для уже отобранных слов?';
+
+  @override
+  String get settingsRebalance => 'Пересчитать';
+
+  @override
+  String get settingsGroupData => 'Данные';
+
+  @override
+  String settingsSeedProgress(int imported, int total) {
+    return 'Слова из учебника: импортировано $imported из $total';
+  }
+
+  @override
+  String settingsSeedAddMore(int count) {
+    return 'добавить ещё $count';
+  }
+
+  @override
+  String get settingsSeedAddAll => 'добавить все';
+
+  @override
+  String get settingsRemovedWords => 'Убранные слова';
+
+  @override
+  String get settingsKnownWords => 'Слова, которые я знаю';
+
+  @override
+  String get settingsRestore => 'Восстановить из файла';
+
+  @override
+  String get settingsGroupAbout => 'О приложении';
+
+  @override
+  String get settingsAttribution => 'Источники и лицензии';
+
+  @override
+  String get settingsPackageLicenses => 'Лицензии библиотек';
+
+  @override
+  String get settingsHowItWorks => 'Как это работает';
+
+  @override
+  String settingsAppVersion(String version) {
+    return 'версия приложения $version';
+  }
+
+  @override
+  String settingsDictionaryVersion(String version) {
+    return 'версия словаря $version';
+  }
+
+  @override
+  String get settingsSendReport => 'Отправить отчёт';
+
+  @override
+  String get attributionTitle => 'Источники и лицензии';
+
+  @override
+  String get attributionCreator =>
+      'Русский Викисловарь (ru.wiktionary.org) и его участники';
+
+  @override
+  String get attributionExtraction => 'Извлечение: kaikki.org / Wiktextract';
+
+  @override
+  String get attributionLicenseName => 'CC BY-SA 3.0/4.0';
+
+  @override
+  String get attributionLicenseUri =>
+      'https://creativecommons.org/licenses/by-sa/4.0/';
+
+  @override
+  String get attributionSourceUri => 'https://kaikki.org/dictionary/Russian/';
+
+  @override
+  String get attributionModified =>
+      'Данные изменены: значения отобраны и переформатированы, разметка удалена, добавлены частотность и формы спряжения';
+
+  @override
+  String get attributionRedistribution =>
+      'Весь встроенный словарь распространяется под CC BY-SA 4.0.';
+
+  @override
+  String attributionAiFilled(int filled, int total) {
+    return '$filled из $total значений написаны при сборке модели, а не взяты из Викисловаря';
+  }
+
+  @override
+  String get attributionWarranty =>
+      'Материал предоставляется «как есть», без каких-либо гарантий.';
+
+  @override
+  String get attributionNoExtraRestrictions =>
+      'Никаких дополнительных ограничений на эти данные не накладывается.';
+
+  @override
+  String get attributionFullLicenseTitle => 'Полный текст лицензии';
+
+  @override
+  String get attributionFsrs => 'FSRS — © 2022 Open Spaced Repetition — MIT';
+
+  @override
+  String get attributionFonts =>
+      'Шрифты — Literata и Inter, SIL Open Font License 1.1';
+
+  @override
+  String attributionLocalRows(int openData, int aiFilled, int user) {
+    return 'В вашем словаре: $openData из Викисловаря · $aiFilled из модели · $user ваших';
+  }
+
+  @override
+  String get backupTitle => 'Резервная копия';
+
+  @override
+  String get backupExportDescription =>
+      'Один файл со всеми словами, историей повторений и вложениями. Куда его положить — решаете вы: приложение не выходит в сеть.';
+
+  @override
+  String get backupExportAction => 'Сохранить копию';
+
+  @override
+  String get backupImportAction => 'Восстановить из файла';
+
+  @override
+  String get backupImportWarning =>
+      'Восстановление ЗАМЕНЯЕТ всё, что сейчас в приложении. Слияния не будет: две разошедшиеся истории повторений без синхронизации соединить нельзя, не испортив обе.';
+
+  @override
+  String get backupImportConfirmPrompt =>
+      'Напишите «заменить», чтобы подтвердить';
+
+  @override
+  String get backupImportConfirmWord => 'заменить';
+
+  @override
+  String get backupImportSafetyCopy =>
+      'Перед заменой сделана копия текущих данных.';
+
+  @override
+  String get backupExportDone => 'Копия готова';
+
+  @override
+  String get backupImportDone => 'Данные восстановлены';
+
+  @override
+  String get onboardingTitle => 'С чего начать';
+
+  @override
+  String onboardingBody(int count) {
+    return 'В приложении уже есть $count слов из учебников Nuevo español en marcha A1–A2.';
+  }
+
+  @override
+  String get onboardingSeed500 => '500 самых частых';
+
+  @override
+  String onboardingSeedAll(int count) {
+    return 'Все $count';
+  }
+
+  @override
+  String get onboardingSeedNone => 'Пока ничего';
+
+  @override
+  String get onboardingReassurance =>
+      'Слова попадут в инбокс, а не в повторение. Ничего не начнёт спрашивать вас, пока вы не решите.';
+
+  @override
+  String get onboardingLoopCatch =>
+      'Поймать — слово из разговора, вывески, книги.';
+
+  @override
+  String get onboardingLoopTriage =>
+      'Разобрать — одним движением, когда удобно.';
+
+  @override
+  String get onboardingLoopReturn =>
+      'Вернуть — короткий подход утром, без счётчиков и серий.';
+
+  @override
+  String get onboardingLoopOffline =>
+      'Всё офлайн — ни один байт не уходит в сеть.';
+
+  @override
+  String onboardingImporting(int imported, int total) {
+    return 'Слова из учебника: импортировано $imported из $total';
+  }
+}

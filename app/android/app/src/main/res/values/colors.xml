@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The two colours the platform layer needs.
+
+  `palabra_cream` must stay byte-identical to `PalabraColors.cream` in
+  lib/src/theme/palabra_colors.dart: the window background is what the user
+  looks at between tapping the icon and Flutter's first frame, and any other
+  value shows up as a flash. The brief forbids splash screens, so the launch
+  screen is not a screen — it is the first frame's background, drawn early.
+
+  `ic_launcher_background` is written by `dart run flutter_launcher_icons` from
+  the `adaptive_icon_background` key in pubspec.yaml. It is the terracotta the
+  adaptive icon's "á" sits on; edit it there, not here.
+-->
+<resources>
+    <color name="palabra_cream">#FFFFF8F6</color>
+    <color name="ic_launcher_background">#98382C</color>
+</resources>

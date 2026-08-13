@@ -4,8 +4,11 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Russian, not $(DEVELOPMENT_LANGUAGE), which is `en` from the Xcode
+	     template. The entire UI is Russian; the development region is what iOS
+	     falls back to and what the App Store shows as the primary language. -->
 	<key>CFBundleDevelopmentRegion</key>
-	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<string>ru</string>
 	<key>CFBundleDisplayName</key>
 	<string>Palabra</string>
 	<key>CFBundleExecutable</key>
@@ -14,8 +17,14 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<!-- Declaring the only localisation there is stops iOS advertising English
+	     on a Russian device and then rendering Russian anyway. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>ru</string>
+	</array>
 	<key>CFBundleName</key>
-	<string>palabra</string>
+	<string>Palabra</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -24,6 +33,11 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Palabra ships no cryptography of its own and calls nothing over TLS, so
+	     it is exempt. Without this key every upload stalls on the manual export
+	     compliance questionnaire in App Store Connect. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -53,11 +67,14 @@
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+	<!-- Portrait only on iPhone. Every screen here is one column of large serif
+	     with a deliberate measure; rotated, that is two lines of text stranded in
+	     a letterbox. Landscape is not a feature we are withholding, it is a
+	     layout nobody designed. iPad keeps all four because an iPad app that
+	     locks orientation has to opt out of multitasking to do it. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

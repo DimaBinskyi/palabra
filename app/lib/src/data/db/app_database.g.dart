@@ -59,6 +59,18 @@ class $LemmasTable extends Lemmas with TableInfo<$LemmasTable, Lemma> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _wordFoldedMeta = const VerificationMeta(
+    'wordFolded',
+  );
+  @override
+  late final GeneratedColumn<String> wordFolded = GeneratedColumn<String>(
+    'word_folded',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _languageMeta = const VerificationMeta(
     'language',
   );
@@ -126,6 +138,7 @@ class $LemmasTable extends Lemmas with TableInfo<$LemmasTable, Lemma> {
     updatedAt,
     deletedAt,
     word,
+    wordFolded,
     language,
     partOfSpeech,
     gender,
@@ -179,6 +192,12 @@ class $LemmasTable extends Lemmas with TableInfo<$LemmasTable, Lemma> {
       );
     } else if (isInserting) {
       context.missing(_wordMeta);
+    }
+    if (data.containsKey('word_folded')) {
+      context.handle(
+        _wordFoldedMeta,
+        wordFolded.isAcceptableOrUnknown(data['word_folded']!, _wordFoldedMeta),
+      );
     }
     if (data.containsKey('language')) {
       context.handle(
@@ -249,6 +268,10 @@ class $LemmasTable extends Lemmas with TableInfo<$LemmasTable, Lemma> {
         DriftSqlType.string,
         data['${effectivePrefix}text'],
       )!,
+      wordFolded: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}word_folded'],
+      )!,
       language: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}language'],
@@ -293,6 +316,14 @@ class Lemma extends DataClass implements Insertable<Lemma> {
   final int updatedAt;
   final int? deletedAt;
   final String word;
+
+  /// [word] through `foldEs` — lowercased, accents stripped, `ñ` preserved.
+  ///
+  /// A stored column rather than an expression because SQLite's `lower()` is
+  /// ASCII-only: it cannot turn `Está` into `esta`, so search would silently
+  /// miss every accented headword. Written on insert and re-derived by the
+  /// migration; never edited by hand.
+  final String wordFolded;
   final String language;
   final String partOfSpeech;
   final String? gender;
@@ -312,6 +343,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     required this.updatedAt,
     this.deletedAt,
     required this.word,
+    required this.wordFolded,
     required this.language,
     required this.partOfSpeech,
     this.gender,
@@ -329,6 +361,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
       map['deleted_at'] = Variable<int>(deletedAt);
     }
     map['text'] = Variable<String>(word);
+    map['word_folded'] = Variable<String>(wordFolded);
     map['language'] = Variable<String>(language);
     map['part_of_speech'] = Variable<String>(partOfSpeech);
     if (!nullToAbsent || gender != null) {
@@ -357,6 +390,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
           ? const Value.absent()
           : Value(deletedAt),
       word: Value(word),
+      wordFolded: Value(wordFolded),
       language: Value(language),
       partOfSpeech: Value(partOfSpeech),
       gender: gender == null && nullToAbsent
@@ -381,6 +415,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       deletedAt: serializer.fromJson<int?>(json['deletedAt']),
       word: serializer.fromJson<String>(json['word']),
+      wordFolded: serializer.fromJson<String>(json['wordFolded']),
       language: serializer.fromJson<String>(json['language']),
       partOfSpeech: serializer.fromJson<String>(json['partOfSpeech']),
       gender: serializer.fromJson<String?>(json['gender']),
@@ -400,6 +435,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
       'updatedAt': serializer.toJson<int>(updatedAt),
       'deletedAt': serializer.toJson<int?>(deletedAt),
       'word': serializer.toJson<String>(word),
+      'wordFolded': serializer.toJson<String>(wordFolded),
       'language': serializer.toJson<String>(language),
       'partOfSpeech': serializer.toJson<String>(partOfSpeech),
       'gender': serializer.toJson<String?>(gender),
@@ -417,6 +453,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     int? updatedAt,
     Value<int?> deletedAt = const Value.absent(),
     String? word,
+    String? wordFolded,
     String? language,
     String? partOfSpeech,
     Value<String?> gender = const Value.absent(),
@@ -429,6 +466,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     word: word ?? this.word,
+    wordFolded: wordFolded ?? this.wordFolded,
     language: language ?? this.language,
     partOfSpeech: partOfSpeech ?? this.partOfSpeech,
     gender: gender.present ? gender.value : this.gender,
@@ -445,6 +483,9 @@ class Lemma extends DataClass implements Insertable<Lemma> {
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       word: data.word.present ? data.word.value : this.word,
+      wordFolded: data.wordFolded.present
+          ? data.wordFolded.value
+          : this.wordFolded,
       language: data.language.present ? data.language.value : this.language,
       partOfSpeech: data.partOfSpeech.present
           ? data.partOfSpeech.value
@@ -468,6 +509,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('word: $word, ')
+          ..write('wordFolded: $wordFolded, ')
           ..write('language: $language, ')
           ..write('partOfSpeech: $partOfSpeech, ')
           ..write('gender: $gender, ')
@@ -485,6 +527,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     updatedAt,
     deletedAt,
     word,
+    wordFolded,
     language,
     partOfSpeech,
     gender,
@@ -501,6 +544,7 @@ class Lemma extends DataClass implements Insertable<Lemma> {
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.word == this.word &&
+          other.wordFolded == this.wordFolded &&
           other.language == this.language &&
           other.partOfSpeech == this.partOfSpeech &&
           other.gender == this.gender &&
@@ -515,6 +559,7 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
   final Value<int> updatedAt;
   final Value<int?> deletedAt;
   final Value<String> word;
+  final Value<String> wordFolded;
   final Value<String> language;
   final Value<String> partOfSpeech;
   final Value<String?> gender;
@@ -528,6 +573,7 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.word = const Value.absent(),
+    this.wordFolded = const Value.absent(),
     this.language = const Value.absent(),
     this.partOfSpeech = const Value.absent(),
     this.gender = const Value.absent(),
@@ -542,6 +588,7 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     required int updatedAt,
     this.deletedAt = const Value.absent(),
     required String word,
+    this.wordFolded = const Value.absent(),
     required String language,
     required String partOfSpeech,
     this.gender = const Value.absent(),
@@ -562,6 +609,7 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
     Expression<String>? word,
+    Expression<String>? wordFolded,
     Expression<String>? language,
     Expression<String>? partOfSpeech,
     Expression<String>? gender,
@@ -576,6 +624,7 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (word != null) 'text': word,
+      if (wordFolded != null) 'word_folded': wordFolded,
       if (language != null) 'language': language,
       if (partOfSpeech != null) 'part_of_speech': partOfSpeech,
       if (gender != null) 'gender': gender,
@@ -592,6 +641,7 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     Value<int>? updatedAt,
     Value<int?>? deletedAt,
     Value<String>? word,
+    Value<String>? wordFolded,
     Value<String>? language,
     Value<String>? partOfSpeech,
     Value<String?>? gender,
@@ -606,6 +656,7 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
       word: word ?? this.word,
+      wordFolded: wordFolded ?? this.wordFolded,
       language: language ?? this.language,
       partOfSpeech: partOfSpeech ?? this.partOfSpeech,
       gender: gender ?? this.gender,
@@ -633,6 +684,9 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     }
     if (word.present) {
       map['text'] = Variable<String>(word.value);
+    }
+    if (wordFolded.present) {
+      map['word_folded'] = Variable<String>(wordFolded.value);
     }
     if (language.present) {
       map['language'] = Variable<String>(language.value);
@@ -668,6 +722,7 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('word: $word, ')
+          ..write('wordFolded: $wordFolded, ')
           ..write('language: $language, ')
           ..write('partOfSpeech: $partOfSpeech, ')
           ..write('gender: $gender, ')
@@ -750,6 +805,29 @@ class $SensesTable extends Senses with TableInfo<$SensesTable, Sense> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _glossFoldedMeta = const VerificationMeta(
+    'glossFolded',
+  );
+  @override
+  late final GeneratedColumn<String> glossFolded = GeneratedColumn<String>(
+    'gloss_folded',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _originalGlossMeta = const VerificationMeta(
+    'originalGloss',
+  );
+  @override
+  late final GeneratedColumn<String> originalGloss = GeneratedColumn<String>(
+    'original_gloss',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _definitionMeta = const VerificationMeta(
     'definition',
   );
@@ -801,6 +879,8 @@ class $SensesTable extends Senses with TableInfo<$SensesTable, Sense> {
     deletedAt,
     lemmaId,
     gloss,
+    glossFolded,
+    originalGloss,
     definition,
     register,
     orderIndex,
@@ -861,6 +941,24 @@ class $SensesTable extends Senses with TableInfo<$SensesTable, Sense> {
     } else if (isInserting) {
       context.missing(_glossMeta);
     }
+    if (data.containsKey('gloss_folded')) {
+      context.handle(
+        _glossFoldedMeta,
+        glossFolded.isAcceptableOrUnknown(
+          data['gloss_folded']!,
+          _glossFoldedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('original_gloss')) {
+      context.handle(
+        _originalGlossMeta,
+        originalGloss.isAcceptableOrUnknown(
+          data['original_gloss']!,
+          _originalGlossMeta,
+        ),
+      );
+    }
     if (data.containsKey('definition')) {
       context.handle(
         _definitionMeta,
@@ -912,6 +1010,14 @@ class $SensesTable extends Senses with TableInfo<$SensesTable, Sense> {
         DriftSqlType.string,
         data['${effectivePrefix}gloss'],
       )!,
+      glossFolded: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gloss_folded'],
+      )!,
+      originalGloss: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}original_gloss'],
+      ),
       definition: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}definition'],
@@ -949,6 +1055,21 @@ class Sense extends DataClass implements Insertable<Sense> {
   final int? deletedAt;
   final String lemmaId;
   final String gloss;
+
+  /// [gloss] through `foldRu` — lowercased, `ё` folded to `е`.
+  ///
+  /// Same reason as [Lemmas.wordFolded]: `lower('Счёт')` is `Счёт` in SQLite, so
+  /// a Russian-side search without this column matches nothing a user types in
+  /// lower case.
+  final String glossFolded;
+
+  /// What the bundle shipped, kept when the user edits [gloss].
+  ///
+  /// Null means the gloss is untouched. Editing a translation is normal — the
+  /// user's own wording is the one that recalls the word — but the dictionary
+  /// reading is what the attribution and any future re-import need, and once
+  /// overwritten it cannot be recovered from anywhere.
+  final String? originalGloss;
   final String? definition;
   final String? register;
   final int orderIndex;
@@ -960,6 +1081,8 @@ class Sense extends DataClass implements Insertable<Sense> {
     this.deletedAt,
     required this.lemmaId,
     required this.gloss,
+    required this.glossFolded,
+    this.originalGloss,
     this.definition,
     this.register,
     required this.orderIndex,
@@ -976,6 +1099,10 @@ class Sense extends DataClass implements Insertable<Sense> {
     }
     map['lemma_id'] = Variable<String>(lemmaId);
     map['gloss'] = Variable<String>(gloss);
+    map['gloss_folded'] = Variable<String>(glossFolded);
+    if (!nullToAbsent || originalGloss != null) {
+      map['original_gloss'] = Variable<String>(originalGloss);
+    }
     if (!nullToAbsent || definition != null) {
       map['definition'] = Variable<String>(definition);
     }
@@ -1001,6 +1128,10 @@ class Sense extends DataClass implements Insertable<Sense> {
           : Value(deletedAt),
       lemmaId: Value(lemmaId),
       gloss: Value(gloss),
+      glossFolded: Value(glossFolded),
+      originalGloss: originalGloss == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalGloss),
       definition: definition == null && nullToAbsent
           ? const Value.absent()
           : Value(definition),
@@ -1024,6 +1155,8 @@ class Sense extends DataClass implements Insertable<Sense> {
       deletedAt: serializer.fromJson<int?>(json['deletedAt']),
       lemmaId: serializer.fromJson<String>(json['lemmaId']),
       gloss: serializer.fromJson<String>(json['gloss']),
+      glossFolded: serializer.fromJson<String>(json['glossFolded']),
+      originalGloss: serializer.fromJson<String?>(json['originalGloss']),
       definition: serializer.fromJson<String?>(json['definition']),
       register: serializer.fromJson<String?>(json['register']),
       orderIndex: serializer.fromJson<int>(json['orderIndex']),
@@ -1042,6 +1175,8 @@ class Sense extends DataClass implements Insertable<Sense> {
       'deletedAt': serializer.toJson<int?>(deletedAt),
       'lemmaId': serializer.toJson<String>(lemmaId),
       'gloss': serializer.toJson<String>(gloss),
+      'glossFolded': serializer.toJson<String>(glossFolded),
+      'originalGloss': serializer.toJson<String?>(originalGloss),
       'definition': serializer.toJson<String?>(definition),
       'register': serializer.toJson<String?>(register),
       'orderIndex': serializer.toJson<int>(orderIndex),
@@ -1058,6 +1193,8 @@ class Sense extends DataClass implements Insertable<Sense> {
     Value<int?> deletedAt = const Value.absent(),
     String? lemmaId,
     String? gloss,
+    String? glossFolded,
+    Value<String?> originalGloss = const Value.absent(),
     Value<String?> definition = const Value.absent(),
     Value<String?> register = const Value.absent(),
     int? orderIndex,
@@ -1069,6 +1206,10 @@ class Sense extends DataClass implements Insertable<Sense> {
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     lemmaId: lemmaId ?? this.lemmaId,
     gloss: gloss ?? this.gloss,
+    glossFolded: glossFolded ?? this.glossFolded,
+    originalGloss: originalGloss.present
+        ? originalGloss.value
+        : this.originalGloss,
     definition: definition.present ? definition.value : this.definition,
     register: register.present ? register.value : this.register,
     orderIndex: orderIndex ?? this.orderIndex,
@@ -1082,6 +1223,12 @@ class Sense extends DataClass implements Insertable<Sense> {
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       lemmaId: data.lemmaId.present ? data.lemmaId.value : this.lemmaId,
       gloss: data.gloss.present ? data.gloss.value : this.gloss,
+      glossFolded: data.glossFolded.present
+          ? data.glossFolded.value
+          : this.glossFolded,
+      originalGloss: data.originalGloss.present
+          ? data.originalGloss.value
+          : this.originalGloss,
       definition: data.definition.present
           ? data.definition.value
           : this.definition,
@@ -1104,6 +1251,8 @@ class Sense extends DataClass implements Insertable<Sense> {
           ..write('deletedAt: $deletedAt, ')
           ..write('lemmaId: $lemmaId, ')
           ..write('gloss: $gloss, ')
+          ..write('glossFolded: $glossFolded, ')
+          ..write('originalGloss: $originalGloss, ')
           ..write('definition: $definition, ')
           ..write('register: $register, ')
           ..write('orderIndex: $orderIndex, ')
@@ -1120,6 +1269,8 @@ class Sense extends DataClass implements Insertable<Sense> {
     deletedAt,
     lemmaId,
     gloss,
+    glossFolded,
+    originalGloss,
     definition,
     register,
     orderIndex,
@@ -1135,6 +1286,8 @@ class Sense extends DataClass implements Insertable<Sense> {
           other.deletedAt == this.deletedAt &&
           other.lemmaId == this.lemmaId &&
           other.gloss == this.gloss &&
+          other.glossFolded == this.glossFolded &&
+          other.originalGloss == this.originalGloss &&
           other.definition == this.definition &&
           other.register == this.register &&
           other.orderIndex == this.orderIndex &&
@@ -1148,6 +1301,8 @@ class SensesCompanion extends UpdateCompanion<Sense> {
   final Value<int?> deletedAt;
   final Value<String> lemmaId;
   final Value<String> gloss;
+  final Value<String> glossFolded;
+  final Value<String?> originalGloss;
   final Value<String?> definition;
   final Value<String?> register;
   final Value<int> orderIndex;
@@ -1160,6 +1315,8 @@ class SensesCompanion extends UpdateCompanion<Sense> {
     this.deletedAt = const Value.absent(),
     this.lemmaId = const Value.absent(),
     this.gloss = const Value.absent(),
+    this.glossFolded = const Value.absent(),
+    this.originalGloss = const Value.absent(),
     this.definition = const Value.absent(),
     this.register = const Value.absent(),
     this.orderIndex = const Value.absent(),
@@ -1173,6 +1330,8 @@ class SensesCompanion extends UpdateCompanion<Sense> {
     this.deletedAt = const Value.absent(),
     required String lemmaId,
     required String gloss,
+    this.glossFolded = const Value.absent(),
+    this.originalGloss = const Value.absent(),
     this.definition = const Value.absent(),
     this.register = const Value.absent(),
     this.orderIndex = const Value.absent(),
@@ -1191,6 +1350,8 @@ class SensesCompanion extends UpdateCompanion<Sense> {
     Expression<int>? deletedAt,
     Expression<String>? lemmaId,
     Expression<String>? gloss,
+    Expression<String>? glossFolded,
+    Expression<String>? originalGloss,
     Expression<String>? definition,
     Expression<String>? register,
     Expression<int>? orderIndex,
@@ -1204,6 +1365,8 @@ class SensesCompanion extends UpdateCompanion<Sense> {
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (lemmaId != null) 'lemma_id': lemmaId,
       if (gloss != null) 'gloss': gloss,
+      if (glossFolded != null) 'gloss_folded': glossFolded,
+      if (originalGloss != null) 'original_gloss': originalGloss,
       if (definition != null) 'definition': definition,
       if (register != null) 'register': register,
       if (orderIndex != null) 'order_index': orderIndex,
@@ -1219,6 +1382,8 @@ class SensesCompanion extends UpdateCompanion<Sense> {
     Value<int?>? deletedAt,
     Value<String>? lemmaId,
     Value<String>? gloss,
+    Value<String>? glossFolded,
+    Value<String?>? originalGloss,
     Value<String?>? definition,
     Value<String?>? register,
     Value<int>? orderIndex,
@@ -1232,6 +1397,8 @@ class SensesCompanion extends UpdateCompanion<Sense> {
       deletedAt: deletedAt ?? this.deletedAt,
       lemmaId: lemmaId ?? this.lemmaId,
       gloss: gloss ?? this.gloss,
+      glossFolded: glossFolded ?? this.glossFolded,
+      originalGloss: originalGloss ?? this.originalGloss,
       definition: definition ?? this.definition,
       register: register ?? this.register,
       orderIndex: orderIndex ?? this.orderIndex,
@@ -1260,6 +1427,12 @@ class SensesCompanion extends UpdateCompanion<Sense> {
     }
     if (gloss.present) {
       map['gloss'] = Variable<String>(gloss.value);
+    }
+    if (glossFolded.present) {
+      map['gloss_folded'] = Variable<String>(glossFolded.value);
+    }
+    if (originalGloss.present) {
+      map['original_gloss'] = Variable<String>(originalGloss.value);
     }
     if (definition.present) {
       map['definition'] = Variable<String>(definition.value);
@@ -1290,6 +1463,8 @@ class SensesCompanion extends UpdateCompanion<Sense> {
           ..write('deletedAt: $deletedAt, ')
           ..write('lemmaId: $lemmaId, ')
           ..write('gloss: $gloss, ')
+          ..write('glossFolded: $glossFolded, ')
+          ..write('originalGloss: $originalGloss, ')
           ..write('definition: $definition, ')
           ..write('register: $register, ')
           ..write('orderIndex: $orderIndex, ')
@@ -1384,6 +1559,51 @@ class $ExampleSentencesTable extends ExampleSentences
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _blankStartMeta = const VerificationMeta(
+    'blankStart',
+  );
+  @override
+  late final GeneratedColumn<int> blankStart = GeneratedColumn<int>(
+    'blank_start',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _blankEndMeta = const VerificationMeta(
+    'blankEnd',
+  );
+  @override
+  late final GeneratedColumn<int> blankEnd = GeneratedColumn<int>(
+    'blank_end',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _attributionMeta = const VerificationMeta(
+    'attribution',
+  );
+  @override
+  late final GeneratedColumn<String> attribution = GeneratedColumn<String>(
+    'attribution',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _orderIndexMeta = const VerificationMeta(
+    'orderIndex',
+  );
+  @override
+  late final GeneratedColumn<int> orderIndex = GeneratedColumn<int>(
+    'order_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DataSource, String> dataSource =
       GeneratedColumn<String>(
@@ -1402,6 +1622,10 @@ class $ExampleSentencesTable extends ExampleSentences
     senseId,
     sentence,
     translation,
+    blankStart,
+    blankEnd,
+    attribution,
+    orderIndex,
     dataSource,
   ];
   @override
@@ -1468,6 +1692,33 @@ class $ExampleSentencesTable extends ExampleSentences
         ),
       );
     }
+    if (data.containsKey('blank_start')) {
+      context.handle(
+        _blankStartMeta,
+        blankStart.isAcceptableOrUnknown(data['blank_start']!, _blankStartMeta),
+      );
+    }
+    if (data.containsKey('blank_end')) {
+      context.handle(
+        _blankEndMeta,
+        blankEnd.isAcceptableOrUnknown(data['blank_end']!, _blankEndMeta),
+      );
+    }
+    if (data.containsKey('attribution')) {
+      context.handle(
+        _attributionMeta,
+        attribution.isAcceptableOrUnknown(
+          data['attribution']!,
+          _attributionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('order_index')) {
+      context.handle(
+        _orderIndexMeta,
+        orderIndex.isAcceptableOrUnknown(data['order_index']!, _orderIndexMeta),
+      );
+    }
     return context;
   }
 
@@ -1505,6 +1756,22 @@ class $ExampleSentencesTable extends ExampleSentences
         DriftSqlType.string,
         data['${effectivePrefix}translation'],
       ),
+      blankStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}blank_start'],
+      ),
+      blankEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}blank_end'],
+      ),
+      attribution: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}attribution'],
+      ),
+      orderIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}order_index'],
+      )!,
       dataSource: $ExampleSentencesTable.$converterdataSource.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -1531,6 +1798,21 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
   final String senseId;
   final String sentence;
   final String? translation;
+
+  /// Character offset of the target word inside [sentence], inclusive.
+  ///
+  /// Null when the pipeline could not locate the form — such a sentence still
+  /// reads fine on the word card, it just cannot become a cloze.
+  final int? blankStart;
+
+  /// Character offset one past the target word, exclusive.
+  final int? blankEnd;
+
+  /// The citation the CC BY-SA licence obliges us to carry, verbatim.
+  final String? attribution;
+
+  /// Which example a cloze picks when a sense has several.
+  final int orderIndex;
   final DataSource dataSource;
   const ExampleSentence({
     required this.id,
@@ -1540,6 +1822,10 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
     required this.senseId,
     required this.sentence,
     this.translation,
+    this.blankStart,
+    this.blankEnd,
+    this.attribution,
+    required this.orderIndex,
     required this.dataSource,
   });
   @override
@@ -1556,6 +1842,16 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
     if (!nullToAbsent || translation != null) {
       map['translation'] = Variable<String>(translation);
     }
+    if (!nullToAbsent || blankStart != null) {
+      map['blank_start'] = Variable<int>(blankStart);
+    }
+    if (!nullToAbsent || blankEnd != null) {
+      map['blank_end'] = Variable<int>(blankEnd);
+    }
+    if (!nullToAbsent || attribution != null) {
+      map['attribution'] = Variable<String>(attribution);
+    }
+    map['order_index'] = Variable<int>(orderIndex);
     {
       map['data_source'] = Variable<String>(
         $ExampleSentencesTable.$converterdataSource.toSql(dataSource),
@@ -1577,6 +1873,16 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
       translation: translation == null && nullToAbsent
           ? const Value.absent()
           : Value(translation),
+      blankStart: blankStart == null && nullToAbsent
+          ? const Value.absent()
+          : Value(blankStart),
+      blankEnd: blankEnd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(blankEnd),
+      attribution: attribution == null && nullToAbsent
+          ? const Value.absent()
+          : Value(attribution),
+      orderIndex: Value(orderIndex),
       dataSource: Value(dataSource),
     );
   }
@@ -1594,6 +1900,10 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
       senseId: serializer.fromJson<String>(json['senseId']),
       sentence: serializer.fromJson<String>(json['sentence']),
       translation: serializer.fromJson<String?>(json['translation']),
+      blankStart: serializer.fromJson<int?>(json['blankStart']),
+      blankEnd: serializer.fromJson<int?>(json['blankEnd']),
+      attribution: serializer.fromJson<String?>(json['attribution']),
+      orderIndex: serializer.fromJson<int>(json['orderIndex']),
       dataSource: $ExampleSentencesTable.$converterdataSource.fromJson(
         serializer.fromJson<String>(json['dataSource']),
       ),
@@ -1610,6 +1920,10 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
       'senseId': serializer.toJson<String>(senseId),
       'sentence': serializer.toJson<String>(sentence),
       'translation': serializer.toJson<String?>(translation),
+      'blankStart': serializer.toJson<int?>(blankStart),
+      'blankEnd': serializer.toJson<int?>(blankEnd),
+      'attribution': serializer.toJson<String?>(attribution),
+      'orderIndex': serializer.toJson<int>(orderIndex),
       'dataSource': serializer.toJson<String>(
         $ExampleSentencesTable.$converterdataSource.toJson(dataSource),
       ),
@@ -1624,6 +1938,10 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
     String? senseId,
     String? sentence,
     Value<String?> translation = const Value.absent(),
+    Value<int?> blankStart = const Value.absent(),
+    Value<int?> blankEnd = const Value.absent(),
+    Value<String?> attribution = const Value.absent(),
+    int? orderIndex,
     DataSource? dataSource,
   }) => ExampleSentence(
     id: id ?? this.id,
@@ -1633,6 +1951,10 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
     senseId: senseId ?? this.senseId,
     sentence: sentence ?? this.sentence,
     translation: translation.present ? translation.value : this.translation,
+    blankStart: blankStart.present ? blankStart.value : this.blankStart,
+    blankEnd: blankEnd.present ? blankEnd.value : this.blankEnd,
+    attribution: attribution.present ? attribution.value : this.attribution,
+    orderIndex: orderIndex ?? this.orderIndex,
     dataSource: dataSource ?? this.dataSource,
   );
   ExampleSentence copyWithCompanion(ExampleSentencesCompanion data) {
@@ -1646,6 +1968,16 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
       translation: data.translation.present
           ? data.translation.value
           : this.translation,
+      blankStart: data.blankStart.present
+          ? data.blankStart.value
+          : this.blankStart,
+      blankEnd: data.blankEnd.present ? data.blankEnd.value : this.blankEnd,
+      attribution: data.attribution.present
+          ? data.attribution.value
+          : this.attribution,
+      orderIndex: data.orderIndex.present
+          ? data.orderIndex.value
+          : this.orderIndex,
       dataSource: data.dataSource.present
           ? data.dataSource.value
           : this.dataSource,
@@ -1662,6 +1994,10 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
           ..write('senseId: $senseId, ')
           ..write('sentence: $sentence, ')
           ..write('translation: $translation, ')
+          ..write('blankStart: $blankStart, ')
+          ..write('blankEnd: $blankEnd, ')
+          ..write('attribution: $attribution, ')
+          ..write('orderIndex: $orderIndex, ')
           ..write('dataSource: $dataSource')
           ..write(')'))
         .toString();
@@ -1676,6 +2012,10 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
     senseId,
     sentence,
     translation,
+    blankStart,
+    blankEnd,
+    attribution,
+    orderIndex,
     dataSource,
   );
   @override
@@ -1689,6 +2029,10 @@ class ExampleSentence extends DataClass implements Insertable<ExampleSentence> {
           other.senseId == this.senseId &&
           other.sentence == this.sentence &&
           other.translation == this.translation &&
+          other.blankStart == this.blankStart &&
+          other.blankEnd == this.blankEnd &&
+          other.attribution == this.attribution &&
+          other.orderIndex == this.orderIndex &&
           other.dataSource == this.dataSource);
 }
 
@@ -1700,6 +2044,10 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
   final Value<String> senseId;
   final Value<String> sentence;
   final Value<String?> translation;
+  final Value<int?> blankStart;
+  final Value<int?> blankEnd;
+  final Value<String?> attribution;
+  final Value<int> orderIndex;
   final Value<DataSource> dataSource;
   final Value<int> rowid;
   const ExampleSentencesCompanion({
@@ -1710,6 +2058,10 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
     this.senseId = const Value.absent(),
     this.sentence = const Value.absent(),
     this.translation = const Value.absent(),
+    this.blankStart = const Value.absent(),
+    this.blankEnd = const Value.absent(),
+    this.attribution = const Value.absent(),
+    this.orderIndex = const Value.absent(),
     this.dataSource = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1721,6 +2073,10 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
     required String senseId,
     required String sentence,
     this.translation = const Value.absent(),
+    this.blankStart = const Value.absent(),
+    this.blankEnd = const Value.absent(),
+    this.attribution = const Value.absent(),
+    this.orderIndex = const Value.absent(),
     required DataSource dataSource,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1737,6 +2093,10 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
     Expression<String>? senseId,
     Expression<String>? sentence,
     Expression<String>? translation,
+    Expression<int>? blankStart,
+    Expression<int>? blankEnd,
+    Expression<String>? attribution,
+    Expression<int>? orderIndex,
     Expression<String>? dataSource,
     Expression<int>? rowid,
   }) {
@@ -1748,6 +2108,10 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
       if (senseId != null) 'sense_id': senseId,
       if (sentence != null) 'text': sentence,
       if (translation != null) 'translation': translation,
+      if (blankStart != null) 'blank_start': blankStart,
+      if (blankEnd != null) 'blank_end': blankEnd,
+      if (attribution != null) 'attribution': attribution,
+      if (orderIndex != null) 'order_index': orderIndex,
       if (dataSource != null) 'data_source': dataSource,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1761,6 +2125,10 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
     Value<String>? senseId,
     Value<String>? sentence,
     Value<String?>? translation,
+    Value<int?>? blankStart,
+    Value<int?>? blankEnd,
+    Value<String?>? attribution,
+    Value<int>? orderIndex,
     Value<DataSource>? dataSource,
     Value<int>? rowid,
   }) {
@@ -1772,6 +2140,10 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
       senseId: senseId ?? this.senseId,
       sentence: sentence ?? this.sentence,
       translation: translation ?? this.translation,
+      blankStart: blankStart ?? this.blankStart,
+      blankEnd: blankEnd ?? this.blankEnd,
+      attribution: attribution ?? this.attribution,
+      orderIndex: orderIndex ?? this.orderIndex,
       dataSource: dataSource ?? this.dataSource,
       rowid: rowid ?? this.rowid,
     );
@@ -1801,6 +2173,18 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
     if (translation.present) {
       map['translation'] = Variable<String>(translation.value);
     }
+    if (blankStart.present) {
+      map['blank_start'] = Variable<int>(blankStart.value);
+    }
+    if (blankEnd.present) {
+      map['blank_end'] = Variable<int>(blankEnd.value);
+    }
+    if (attribution.present) {
+      map['attribution'] = Variable<String>(attribution.value);
+    }
+    if (orderIndex.present) {
+      map['order_index'] = Variable<int>(orderIndex.value);
+    }
     if (dataSource.present) {
       map['data_source'] = Variable<String>(
         $ExampleSentencesTable.$converterdataSource.toSql(dataSource.value),
@@ -1822,6 +2206,10 @@ class ExampleSentencesCompanion extends UpdateCompanion<ExampleSentence> {
           ..write('senseId: $senseId, ')
           ..write('sentence: $sentence, ')
           ..write('translation: $translation, ')
+          ..write('blankStart: $blankStart, ')
+          ..write('blankEnd: $blankEnd, ')
+          ..write('attribution: $attribution, ')
+          ..write('orderIndex: $orderIndex, ')
           ..write('dataSource: $dataSource, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3256,6 +3644,17 @@ class $LearningUnitsTable extends LearningUnits
         requiredDuringInsert: false,
         defaultValue: const Constant('fresh'),
       ).withConverter<FsrsState>($LearningUnitsTable.$converterfsrsState);
+  static const VerificationMeta _fsrsStepMeta = const VerificationMeta(
+    'fsrsStep',
+  );
+  @override
+  late final GeneratedColumn<int> fsrsStep = GeneratedColumn<int>(
+    'fsrs_step',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _repsMeta = const VerificationMeta('reps');
   @override
   late final GeneratedColumn<int> reps = GeneratedColumn<int>(
@@ -3275,6 +3674,16 @@ class $LearningUnitsTable extends LearningUnits
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _leechFlaggedAtLapsesMeta =
+      const VerificationMeta('leechFlaggedAtLapses');
+  @override
+  late final GeneratedColumn<int> leechFlaggedAtLapses = GeneratedColumn<int>(
+    'leech_flagged_at_lapses',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _lastReviewedAtMeta = const VerificationMeta(
     'lastReviewedAt',
@@ -3310,8 +3719,10 @@ class $LearningUnitsTable extends LearningUnits
     fsrsStability,
     fsrsDifficulty,
     fsrsState,
+    fsrsStep,
     reps,
     lapses,
+    leechFlaggedAtLapses,
     lastReviewedAt,
     dueAt,
   ];
@@ -3393,6 +3804,12 @@ class $LearningUnitsTable extends LearningUnits
         ),
       );
     }
+    if (data.containsKey('fsrs_step')) {
+      context.handle(
+        _fsrsStepMeta,
+        fsrsStep.isAcceptableOrUnknown(data['fsrs_step']!, _fsrsStepMeta),
+      );
+    }
     if (data.containsKey('reps')) {
       context.handle(
         _repsMeta,
@@ -3403,6 +3820,15 @@ class $LearningUnitsTable extends LearningUnits
       context.handle(
         _lapsesMeta,
         lapses.isAcceptableOrUnknown(data['lapses']!, _lapsesMeta),
+      );
+    }
+    if (data.containsKey('leech_flagged_at_lapses')) {
+      context.handle(
+        _leechFlaggedAtLapsesMeta,
+        leechFlaggedAtLapses.isAcceptableOrUnknown(
+          data['leech_flagged_at_lapses']!,
+          _leechFlaggedAtLapsesMeta,
+        ),
       );
     }
     if (data.containsKey('last_reviewed_at')) {
@@ -3483,6 +3909,10 @@ class $LearningUnitsTable extends LearningUnits
           data['${effectivePrefix}fsrs_state'],
         )!,
       ),
+      fsrsStep: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fsrs_step'],
+      ),
       reps: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}reps'],
@@ -3491,6 +3921,10 @@ class $LearningUnitsTable extends LearningUnits
         DriftSqlType.int,
         data['${effectivePrefix}lapses'],
       )!,
+      leechFlaggedAtLapses: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}leech_flagged_at_lapses'],
+      ),
       lastReviewedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}last_reviewed_at'],
@@ -3528,12 +3962,51 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
   final double fsrsStability;
   final double fsrsDifficulty;
   final FsrsState fsrsState;
+
+  /// Index into the learning / relearning step ladder, null outside those states.
+  ///
+  /// Not derivable from anything else, which is why it is a column: step 0 and
+  /// step 1 schedule 1 minute and 10 minutes apart, and `Good` on the *last*
+  /// step is what graduates a unit to `review`. Reconstructing it from
+  /// `ReviewLogs` after a restart would mean replaying the whole history.
+  final int? fsrsStep;
+
+  /// Number of **scheduled** reviews — `COUNT(ReviewLogs WHERE new_stability IS
+  /// NOT NULL)` for this unit, Again included.
+  ///
+  /// Deliberately not the count of all logs: a same-session re-exposure after a
+  /// wrong answer writes a log with `newStability: null` and does not call FSRS,
+  /// so counting it would inflate `reps` for exactly the words the user is
+  /// failing. Nor is it "successful reviews", as `DATA_MODEL.md` first said —
+  /// FSRS counts every scheduling event.
   final int reps;
+
+  /// How many times a unit already in `review` state was graded Again.
+  ///
+  /// Only that transition counts. Failing a card that is still in `learning`
+  /// means it was never learned, not that it was forgotten, and counting it
+  /// would flag half the deck as leeches in the first week.
   final int lapses;
+
+  /// Non-null ⇒ flagged as a leech; the value is [lapses] at the moment of
+  /// flagging.
+  ///
+  /// Storing the count rather than a bare boolean is what makes the anti-nag
+  /// refractory possible: after a user dismisses the suggestion, the unit is
+  /// only raised again once it has lapsed four *more* times. A boolean could
+  /// only ever ask once, or ask every single time.
+  final int? leechFlaggedAtLapses;
   final int? lastReviewedAt;
 
   /// When this next surfaces in Daily Review. Null while in the Inbox — that is
   /// what keeps triage out of the SRS rotation.
+  ///
+  /// Two readings, by [fsrsState]. For `learning` / `relearning` it is an exact
+  /// instant and minutes matter. For `review` it is snapped to the day cutoff.
+  /// For `fresh` it is a **queue position, not a schedule**: the introduction
+  /// scheduler spreads promoted units over future days with it, and any code
+  /// that re-paces introductions may rewrite it freely — nothing has been
+  /// learned yet, so there is no schedule to corrupt.
   final int? dueAt;
   const LearningUnit({
     required this.id,
@@ -3548,8 +4021,10 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
     required this.fsrsStability,
     required this.fsrsDifficulty,
     required this.fsrsState,
+    this.fsrsStep,
     required this.reps,
     required this.lapses,
+    this.leechFlaggedAtLapses,
     this.lastReviewedAt,
     this.dueAt,
   });
@@ -3588,8 +4063,14 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
         $LearningUnitsTable.$converterfsrsState.toSql(fsrsState),
       );
     }
+    if (!nullToAbsent || fsrsStep != null) {
+      map['fsrs_step'] = Variable<int>(fsrsStep);
+    }
     map['reps'] = Variable<int>(reps);
     map['lapses'] = Variable<int>(lapses);
+    if (!nullToAbsent || leechFlaggedAtLapses != null) {
+      map['leech_flagged_at_lapses'] = Variable<int>(leechFlaggedAtLapses);
+    }
     if (!nullToAbsent || lastReviewedAt != null) {
       map['last_reviewed_at'] = Variable<int>(lastReviewedAt);
     }
@@ -3621,8 +4102,14 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
       fsrsStability: Value(fsrsStability),
       fsrsDifficulty: Value(fsrsDifficulty),
       fsrsState: Value(fsrsState),
+      fsrsStep: fsrsStep == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fsrsStep),
       reps: Value(reps),
       lapses: Value(lapses),
+      leechFlaggedAtLapses: leechFlaggedAtLapses == null && nullToAbsent
+          ? const Value.absent()
+          : Value(leechFlaggedAtLapses),
       lastReviewedAt: lastReviewedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastReviewedAt),
@@ -3658,8 +4145,12 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
       fsrsState: $LearningUnitsTable.$converterfsrsState.fromJson(
         serializer.fromJson<String>(json['fsrsState']),
       ),
+      fsrsStep: serializer.fromJson<int?>(json['fsrsStep']),
       reps: serializer.fromJson<int>(json['reps']),
       lapses: serializer.fromJson<int>(json['lapses']),
+      leechFlaggedAtLapses: serializer.fromJson<int?>(
+        json['leechFlaggedAtLapses'],
+      ),
       lastReviewedAt: serializer.fromJson<int?>(json['lastReviewedAt']),
       dueAt: serializer.fromJson<int?>(json['dueAt']),
     );
@@ -3686,8 +4177,10 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
       'fsrsState': serializer.toJson<String>(
         $LearningUnitsTable.$converterfsrsState.toJson(fsrsState),
       ),
+      'fsrsStep': serializer.toJson<int?>(fsrsStep),
       'reps': serializer.toJson<int>(reps),
       'lapses': serializer.toJson<int>(lapses),
+      'leechFlaggedAtLapses': serializer.toJson<int?>(leechFlaggedAtLapses),
       'lastReviewedAt': serializer.toJson<int?>(lastReviewedAt),
       'dueAt': serializer.toJson<int?>(dueAt),
     };
@@ -3706,8 +4199,10 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
     double? fsrsStability,
     double? fsrsDifficulty,
     FsrsState? fsrsState,
+    Value<int?> fsrsStep = const Value.absent(),
     int? reps,
     int? lapses,
+    Value<int?> leechFlaggedAtLapses = const Value.absent(),
     Value<int?> lastReviewedAt = const Value.absent(),
     Value<int?> dueAt = const Value.absent(),
   }) => LearningUnit(
@@ -3725,8 +4220,12 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
     fsrsStability: fsrsStability ?? this.fsrsStability,
     fsrsDifficulty: fsrsDifficulty ?? this.fsrsDifficulty,
     fsrsState: fsrsState ?? this.fsrsState,
+    fsrsStep: fsrsStep.present ? fsrsStep.value : this.fsrsStep,
     reps: reps ?? this.reps,
     lapses: lapses ?? this.lapses,
+    leechFlaggedAtLapses: leechFlaggedAtLapses.present
+        ? leechFlaggedAtLapses.value
+        : this.leechFlaggedAtLapses,
     lastReviewedAt: lastReviewedAt.present
         ? lastReviewedAt.value
         : this.lastReviewedAt,
@@ -3752,8 +4251,12 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
           ? data.fsrsDifficulty.value
           : this.fsrsDifficulty,
       fsrsState: data.fsrsState.present ? data.fsrsState.value : this.fsrsState,
+      fsrsStep: data.fsrsStep.present ? data.fsrsStep.value : this.fsrsStep,
       reps: data.reps.present ? data.reps.value : this.reps,
       lapses: data.lapses.present ? data.lapses.value : this.lapses,
+      leechFlaggedAtLapses: data.leechFlaggedAtLapses.present
+          ? data.leechFlaggedAtLapses.value
+          : this.leechFlaggedAtLapses,
       lastReviewedAt: data.lastReviewedAt.present
           ? data.lastReviewedAt.value
           : this.lastReviewedAt,
@@ -3776,8 +4279,10 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
           ..write('fsrsStability: $fsrsStability, ')
           ..write('fsrsDifficulty: $fsrsDifficulty, ')
           ..write('fsrsState: $fsrsState, ')
+          ..write('fsrsStep: $fsrsStep, ')
           ..write('reps: $reps, ')
           ..write('lapses: $lapses, ')
+          ..write('leechFlaggedAtLapses: $leechFlaggedAtLapses, ')
           ..write('lastReviewedAt: $lastReviewedAt, ')
           ..write('dueAt: $dueAt')
           ..write(')'))
@@ -3798,8 +4303,10 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
     fsrsStability,
     fsrsDifficulty,
     fsrsState,
+    fsrsStep,
     reps,
     lapses,
+    leechFlaggedAtLapses,
     lastReviewedAt,
     dueAt,
   );
@@ -3819,8 +4326,10 @@ class LearningUnit extends DataClass implements Insertable<LearningUnit> {
           other.fsrsStability == this.fsrsStability &&
           other.fsrsDifficulty == this.fsrsDifficulty &&
           other.fsrsState == this.fsrsState &&
+          other.fsrsStep == this.fsrsStep &&
           other.reps == this.reps &&
           other.lapses == this.lapses &&
+          other.leechFlaggedAtLapses == this.leechFlaggedAtLapses &&
           other.lastReviewedAt == this.lastReviewedAt &&
           other.dueAt == this.dueAt);
 }
@@ -3838,8 +4347,10 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
   final Value<double> fsrsStability;
   final Value<double> fsrsDifficulty;
   final Value<FsrsState> fsrsState;
+  final Value<int?> fsrsStep;
   final Value<int> reps;
   final Value<int> lapses;
+  final Value<int?> leechFlaggedAtLapses;
   final Value<int?> lastReviewedAt;
   final Value<int?> dueAt;
   final Value<int> rowid;
@@ -3856,8 +4367,10 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
     this.fsrsStability = const Value.absent(),
     this.fsrsDifficulty = const Value.absent(),
     this.fsrsState = const Value.absent(),
+    this.fsrsStep = const Value.absent(),
     this.reps = const Value.absent(),
     this.lapses = const Value.absent(),
+    this.leechFlaggedAtLapses = const Value.absent(),
     this.lastReviewedAt = const Value.absent(),
     this.dueAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3875,8 +4388,10 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
     this.fsrsStability = const Value.absent(),
     this.fsrsDifficulty = const Value.absent(),
     this.fsrsState = const Value.absent(),
+    this.fsrsStep = const Value.absent(),
     this.reps = const Value.absent(),
     this.lapses = const Value.absent(),
+    this.leechFlaggedAtLapses = const Value.absent(),
     this.lastReviewedAt = const Value.absent(),
     this.dueAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3898,8 +4413,10 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
     Expression<double>? fsrsStability,
     Expression<double>? fsrsDifficulty,
     Expression<String>? fsrsState,
+    Expression<int>? fsrsStep,
     Expression<int>? reps,
     Expression<int>? lapses,
+    Expression<int>? leechFlaggedAtLapses,
     Expression<int>? lastReviewedAt,
     Expression<int>? dueAt,
     Expression<int>? rowid,
@@ -3917,8 +4434,11 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
       if (fsrsStability != null) 'fsrs_stability': fsrsStability,
       if (fsrsDifficulty != null) 'fsrs_difficulty': fsrsDifficulty,
       if (fsrsState != null) 'fsrs_state': fsrsState,
+      if (fsrsStep != null) 'fsrs_step': fsrsStep,
       if (reps != null) 'reps': reps,
       if (lapses != null) 'lapses': lapses,
+      if (leechFlaggedAtLapses != null)
+        'leech_flagged_at_lapses': leechFlaggedAtLapses,
       if (lastReviewedAt != null) 'last_reviewed_at': lastReviewedAt,
       if (dueAt != null) 'due_at': dueAt,
       if (rowid != null) 'rowid': rowid,
@@ -3938,8 +4458,10 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
     Value<double>? fsrsStability,
     Value<double>? fsrsDifficulty,
     Value<FsrsState>? fsrsState,
+    Value<int?>? fsrsStep,
     Value<int>? reps,
     Value<int>? lapses,
+    Value<int?>? leechFlaggedAtLapses,
     Value<int?>? lastReviewedAt,
     Value<int?>? dueAt,
     Value<int>? rowid,
@@ -3957,8 +4479,10 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
       fsrsStability: fsrsStability ?? this.fsrsStability,
       fsrsDifficulty: fsrsDifficulty ?? this.fsrsDifficulty,
       fsrsState: fsrsState ?? this.fsrsState,
+      fsrsStep: fsrsStep ?? this.fsrsStep,
       reps: reps ?? this.reps,
       lapses: lapses ?? this.lapses,
+      leechFlaggedAtLapses: leechFlaggedAtLapses ?? this.leechFlaggedAtLapses,
       lastReviewedAt: lastReviewedAt ?? this.lastReviewedAt,
       dueAt: dueAt ?? this.dueAt,
       rowid: rowid ?? this.rowid,
@@ -4010,11 +4534,19 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
         $LearningUnitsTable.$converterfsrsState.toSql(fsrsState.value),
       );
     }
+    if (fsrsStep.present) {
+      map['fsrs_step'] = Variable<int>(fsrsStep.value);
+    }
     if (reps.present) {
       map['reps'] = Variable<int>(reps.value);
     }
     if (lapses.present) {
       map['lapses'] = Variable<int>(lapses.value);
+    }
+    if (leechFlaggedAtLapses.present) {
+      map['leech_flagged_at_lapses'] = Variable<int>(
+        leechFlaggedAtLapses.value,
+      );
     }
     if (lastReviewedAt.present) {
       map['last_reviewed_at'] = Variable<int>(lastReviewedAt.value);
@@ -4043,8 +4575,10 @@ class LearningUnitsCompanion extends UpdateCompanion<LearningUnit> {
           ..write('fsrsStability: $fsrsStability, ')
           ..write('fsrsDifficulty: $fsrsDifficulty, ')
           ..write('fsrsState: $fsrsState, ')
+          ..write('fsrsStep: $fsrsStep, ')
           ..write('reps: $reps, ')
           ..write('lapses: $lapses, ')
+          ..write('leechFlaggedAtLapses: $leechFlaggedAtLapses, ')
           ..write('lastReviewedAt: $lastReviewedAt, ')
           ..write('dueAt: $dueAt, ')
           ..write('rowid: $rowid')
@@ -6072,20 +6606,118 @@ class $AppSettingsTable extends AppSettings
       ).withConverter<ExerciseType?>(
         $AppSettingsTable.$converterreviewExerciseTypen,
       );
-  static const VerificationMeta _seedImportedMeta = const VerificationMeta(
-    'seedImported',
+  static const VerificationMeta _onboardingSeenMeta = const VerificationMeta(
+    'onboardingSeen',
   );
   @override
-  late final GeneratedColumn<bool> seedImported = GeneratedColumn<bool>(
-    'seed_imported',
+  late final GeneratedColumn<bool> onboardingSeen = GeneratedColumn<bool>(
+    'onboarding_seen',
     aliasedName,
     false,
     type: DriftSqlType.bool,
     requiredDuringInsert: false,
     defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("seed_imported" IN (0, 1))',
+      'CHECK ("onboarding_seen" IN (0, 1))',
     ),
     defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _seedImportedRankMeta = const VerificationMeta(
+    'seedImportedRank',
+  );
+  @override
+  late final GeneratedColumn<int> seedImportedRank = GeneratedColumn<int>(
+    'seed_imported_rank',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _dailyNewUnitLimitMeta = const VerificationMeta(
+    'dailyNewUnitLimit',
+  );
+  @override
+  late final GeneratedColumn<int> dailyNewUnitLimit = GeneratedColumn<int>(
+    'daily_new_unit_limit',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(10),
+  );
+  static const VerificationMeta _dailyReviewLimitMeta = const VerificationMeta(
+    'dailyReviewLimit',
+  );
+  @override
+  late final GeneratedColumn<int> dailyReviewLimit = GeneratedColumn<int>(
+    'daily_review_limit',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(40),
+  );
+  static const VerificationMeta _dayCutoffHourMeta = const VerificationMeta(
+    'dayCutoffHour',
+  );
+  @override
+  late final GeneratedColumn<int> dayCutoffHour = GeneratedColumn<int>(
+    'day_cutoff_hour',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(4),
+  );
+  static const VerificationMeta _leechThresholdMeta = const VerificationMeta(
+    'leechThreshold',
+  );
+  @override
+  late final GeneratedColumn<int> leechThreshold = GeneratedColumn<int>(
+    'leech_threshold',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(6),
+  );
+  static const VerificationMeta _desiredRetentionMeta = const VerificationMeta(
+    'desiredRetention',
+  );
+  @override
+  late final GeneratedColumn<double> desiredRetention = GeneratedColumn<double>(
+    'desired_retention',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.9),
+  );
+  static const VerificationMeta _autoConjugationOnPromoteMeta =
+      const VerificationMeta('autoConjugationOnPromote');
+  @override
+  late final GeneratedColumn<bool> autoConjugationOnPromote =
+      GeneratedColumn<bool>(
+        'auto_conjugation_on_promote',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("auto_conjugation_on_promote" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
+  static const VerificationMeta _lastExportAtMeta = const VerificationMeta(
+    'lastExportAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastExportAt = GeneratedColumn<int>(
+    'last_export_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -6094,7 +6726,15 @@ class $AppSettingsTable extends AppSettings
     updatedAt,
     deletedAt,
     reviewExerciseType,
-    seedImported,
+    onboardingSeen,
+    seedImportedRank,
+    dailyNewUnitLimit,
+    dailyReviewLimit,
+    dayCutoffHour,
+    leechThreshold,
+    desiredRetention,
+    autoConjugationOnPromote,
+    lastExportAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6135,12 +6775,84 @@ class $AppSettingsTable extends AppSettings
         deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
       );
     }
-    if (data.containsKey('seed_imported')) {
+    if (data.containsKey('onboarding_seen')) {
       context.handle(
-        _seedImportedMeta,
-        seedImported.isAcceptableOrUnknown(
-          data['seed_imported']!,
-          _seedImportedMeta,
+        _onboardingSeenMeta,
+        onboardingSeen.isAcceptableOrUnknown(
+          data['onboarding_seen']!,
+          _onboardingSeenMeta,
+        ),
+      );
+    }
+    if (data.containsKey('seed_imported_rank')) {
+      context.handle(
+        _seedImportedRankMeta,
+        seedImportedRank.isAcceptableOrUnknown(
+          data['seed_imported_rank']!,
+          _seedImportedRankMeta,
+        ),
+      );
+    }
+    if (data.containsKey('daily_new_unit_limit')) {
+      context.handle(
+        _dailyNewUnitLimitMeta,
+        dailyNewUnitLimit.isAcceptableOrUnknown(
+          data['daily_new_unit_limit']!,
+          _dailyNewUnitLimitMeta,
+        ),
+      );
+    }
+    if (data.containsKey('daily_review_limit')) {
+      context.handle(
+        _dailyReviewLimitMeta,
+        dailyReviewLimit.isAcceptableOrUnknown(
+          data['daily_review_limit']!,
+          _dailyReviewLimitMeta,
+        ),
+      );
+    }
+    if (data.containsKey('day_cutoff_hour')) {
+      context.handle(
+        _dayCutoffHourMeta,
+        dayCutoffHour.isAcceptableOrUnknown(
+          data['day_cutoff_hour']!,
+          _dayCutoffHourMeta,
+        ),
+      );
+    }
+    if (data.containsKey('leech_threshold')) {
+      context.handle(
+        _leechThresholdMeta,
+        leechThreshold.isAcceptableOrUnknown(
+          data['leech_threshold']!,
+          _leechThresholdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('desired_retention')) {
+      context.handle(
+        _desiredRetentionMeta,
+        desiredRetention.isAcceptableOrUnknown(
+          data['desired_retention']!,
+          _desiredRetentionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('auto_conjugation_on_promote')) {
+      context.handle(
+        _autoConjugationOnPromoteMeta,
+        autoConjugationOnPromote.isAcceptableOrUnknown(
+          data['auto_conjugation_on_promote']!,
+          _autoConjugationOnPromoteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_export_at')) {
+      context.handle(
+        _lastExportAtMeta,
+        lastExportAt.isAcceptableOrUnknown(
+          data['last_export_at']!,
+          _lastExportAtMeta,
         ),
       );
     }
@@ -6176,10 +6888,42 @@ class $AppSettingsTable extends AppSettings
               data['${effectivePrefix}review_exercise_type'],
             ),
           ),
-      seedImported: attachedDatabase.typeMapping.read(
+      onboardingSeen: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
-        data['${effectivePrefix}seed_imported'],
+        data['${effectivePrefix}onboarding_seen'],
       )!,
+      seedImportedRank: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seed_imported_rank'],
+      )!,
+      dailyNewUnitLimit: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_new_unit_limit'],
+      )!,
+      dailyReviewLimit: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}daily_review_limit'],
+      )!,
+      dayCutoffHour: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day_cutoff_hour'],
+      )!,
+      leechThreshold: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}leech_threshold'],
+      )!,
+      desiredRetention: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}desired_retention'],
+      )!,
+      autoConjugationOnPromote: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_conjugation_on_promote'],
+      )!,
+      lastExportAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_export_at'],
+      ),
     );
   }
 
@@ -6207,15 +6951,70 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   /// Which exercise type to drill. Null means **mix mode**, the default.
   final ExerciseType? reviewExerciseType;
 
-  /// Whether the one-time load of `seed_inbox.tsv` has already run.
-  final bool seedImported;
+  /// Whether the first-run screen has been shown.
+  ///
+  /// Renamed from `seedImported` in schema v2: it never meant "the seed is
+  /// imported" — a user who picked «пока ничего» also has it set. What is
+  /// actually imported is in [seedImportedRank].
+  final bool onboardingSeen;
+
+  /// Highest `frequency_rank` already imported from the bundle, 0 = nothing.
+  ///
+  /// Lets a later import top up rather than duplicate: someone who took the
+  /// 500-word slice and then wants all 2920 imports ranks 501–2920.
+  final int seedImportedRank;
+
+  /// How many units may be *introduced* per review day.
+  ///
+  /// One of two independent pacing knobs. This one is what stops bulk-promoting
+  /// 500 words from putting 500 cards on one morning.
+  final int dailyNewUnitLimit;
+
+  /// How many review-state units may appear in one session.
+  ///
+  /// The other knob. Without it, three weeks away produces «412 просрочено» —
+  /// the guilt mechanic the brief forbids. The overdue count is never shown.
+  final int dailyReviewLimit;
+
+  /// Local hour at which one review day becomes the next.
+  ///
+  /// 04:00 rather than midnight so a 01:30 session still belongs to the evening
+  /// it started in, which is how humans experience a late night.
+  final int dayCutoffHour;
+
+  /// Lapses before a unit is offered as a leech.
+  final int leechThreshold;
+
+  /// FSRS target retention. Stored, deliberately not exposed in Settings.
+  ///
+  /// It is a real tuning knob with a real effect on workload, and it is also the
+  /// one setting a user can quietly wreck their schedule with. Keeping the
+  /// column means changing it later is a UI decision, not a migration.
+  final double desiredRetention;
+
+  /// Whether promoting a verb also creates its six `presente` units.
+  final bool autoConjugationOnPromote;
+
+  /// When the user last exported a backup, ms epoch. Null = never.
+  ///
+  /// Shown next to the export button: with no server and no sync, the date of
+  /// the last copy is the single most honest number the app can display.
+  final int? lastExportAt;
   const AppSetting({
     required this.id,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
     this.reviewExerciseType,
-    required this.seedImported,
+    required this.onboardingSeen,
+    required this.seedImportedRank,
+    required this.dailyNewUnitLimit,
+    required this.dailyReviewLimit,
+    required this.dayCutoffHour,
+    required this.leechThreshold,
+    required this.desiredRetention,
+    required this.autoConjugationOnPromote,
+    this.lastExportAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6233,7 +7032,19 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
         ),
       );
     }
-    map['seed_imported'] = Variable<bool>(seedImported);
+    map['onboarding_seen'] = Variable<bool>(onboardingSeen);
+    map['seed_imported_rank'] = Variable<int>(seedImportedRank);
+    map['daily_new_unit_limit'] = Variable<int>(dailyNewUnitLimit);
+    map['daily_review_limit'] = Variable<int>(dailyReviewLimit);
+    map['day_cutoff_hour'] = Variable<int>(dayCutoffHour);
+    map['leech_threshold'] = Variable<int>(leechThreshold);
+    map['desired_retention'] = Variable<double>(desiredRetention);
+    map['auto_conjugation_on_promote'] = Variable<bool>(
+      autoConjugationOnPromote,
+    );
+    if (!nullToAbsent || lastExportAt != null) {
+      map['last_export_at'] = Variable<int>(lastExportAt);
+    }
     return map;
   }
 
@@ -6248,7 +7059,17 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       reviewExerciseType: reviewExerciseType == null && nullToAbsent
           ? const Value.absent()
           : Value(reviewExerciseType),
-      seedImported: Value(seedImported),
+      onboardingSeen: Value(onboardingSeen),
+      seedImportedRank: Value(seedImportedRank),
+      dailyNewUnitLimit: Value(dailyNewUnitLimit),
+      dailyReviewLimit: Value(dailyReviewLimit),
+      dayCutoffHour: Value(dayCutoffHour),
+      leechThreshold: Value(leechThreshold),
+      desiredRetention: Value(desiredRetention),
+      autoConjugationOnPromote: Value(autoConjugationOnPromote),
+      lastExportAt: lastExportAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastExportAt),
     );
   }
 
@@ -6264,7 +7085,17 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       deletedAt: serializer.fromJson<int?>(json['deletedAt']),
       reviewExerciseType: $AppSettingsTable.$converterreviewExerciseTypen
           .fromJson(serializer.fromJson<String?>(json['reviewExerciseType'])),
-      seedImported: serializer.fromJson<bool>(json['seedImported']),
+      onboardingSeen: serializer.fromJson<bool>(json['onboardingSeen']),
+      seedImportedRank: serializer.fromJson<int>(json['seedImportedRank']),
+      dailyNewUnitLimit: serializer.fromJson<int>(json['dailyNewUnitLimit']),
+      dailyReviewLimit: serializer.fromJson<int>(json['dailyReviewLimit']),
+      dayCutoffHour: serializer.fromJson<int>(json['dayCutoffHour']),
+      leechThreshold: serializer.fromJson<int>(json['leechThreshold']),
+      desiredRetention: serializer.fromJson<double>(json['desiredRetention']),
+      autoConjugationOnPromote: serializer.fromJson<bool>(
+        json['autoConjugationOnPromote'],
+      ),
+      lastExportAt: serializer.fromJson<int?>(json['lastExportAt']),
     );
   }
   @override
@@ -6280,7 +7111,17 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           reviewExerciseType,
         ),
       ),
-      'seedImported': serializer.toJson<bool>(seedImported),
+      'onboardingSeen': serializer.toJson<bool>(onboardingSeen),
+      'seedImportedRank': serializer.toJson<int>(seedImportedRank),
+      'dailyNewUnitLimit': serializer.toJson<int>(dailyNewUnitLimit),
+      'dailyReviewLimit': serializer.toJson<int>(dailyReviewLimit),
+      'dayCutoffHour': serializer.toJson<int>(dayCutoffHour),
+      'leechThreshold': serializer.toJson<int>(leechThreshold),
+      'desiredRetention': serializer.toJson<double>(desiredRetention),
+      'autoConjugationOnPromote': serializer.toJson<bool>(
+        autoConjugationOnPromote,
+      ),
+      'lastExportAt': serializer.toJson<int?>(lastExportAt),
     };
   }
 
@@ -6290,7 +7131,15 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     int? updatedAt,
     Value<int?> deletedAt = const Value.absent(),
     Value<ExerciseType?> reviewExerciseType = const Value.absent(),
-    bool? seedImported,
+    bool? onboardingSeen,
+    int? seedImportedRank,
+    int? dailyNewUnitLimit,
+    int? dailyReviewLimit,
+    int? dayCutoffHour,
+    int? leechThreshold,
+    double? desiredRetention,
+    bool? autoConjugationOnPromote,
+    Value<int?> lastExportAt = const Value.absent(),
   }) => AppSetting(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -6299,7 +7148,16 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     reviewExerciseType: reviewExerciseType.present
         ? reviewExerciseType.value
         : this.reviewExerciseType,
-    seedImported: seedImported ?? this.seedImported,
+    onboardingSeen: onboardingSeen ?? this.onboardingSeen,
+    seedImportedRank: seedImportedRank ?? this.seedImportedRank,
+    dailyNewUnitLimit: dailyNewUnitLimit ?? this.dailyNewUnitLimit,
+    dailyReviewLimit: dailyReviewLimit ?? this.dailyReviewLimit,
+    dayCutoffHour: dayCutoffHour ?? this.dayCutoffHour,
+    leechThreshold: leechThreshold ?? this.leechThreshold,
+    desiredRetention: desiredRetention ?? this.desiredRetention,
+    autoConjugationOnPromote:
+        autoConjugationOnPromote ?? this.autoConjugationOnPromote,
+    lastExportAt: lastExportAt.present ? lastExportAt.value : this.lastExportAt,
   );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
     return AppSetting(
@@ -6310,9 +7168,33 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       reviewExerciseType: data.reviewExerciseType.present
           ? data.reviewExerciseType.value
           : this.reviewExerciseType,
-      seedImported: data.seedImported.present
-          ? data.seedImported.value
-          : this.seedImported,
+      onboardingSeen: data.onboardingSeen.present
+          ? data.onboardingSeen.value
+          : this.onboardingSeen,
+      seedImportedRank: data.seedImportedRank.present
+          ? data.seedImportedRank.value
+          : this.seedImportedRank,
+      dailyNewUnitLimit: data.dailyNewUnitLimit.present
+          ? data.dailyNewUnitLimit.value
+          : this.dailyNewUnitLimit,
+      dailyReviewLimit: data.dailyReviewLimit.present
+          ? data.dailyReviewLimit.value
+          : this.dailyReviewLimit,
+      dayCutoffHour: data.dayCutoffHour.present
+          ? data.dayCutoffHour.value
+          : this.dayCutoffHour,
+      leechThreshold: data.leechThreshold.present
+          ? data.leechThreshold.value
+          : this.leechThreshold,
+      desiredRetention: data.desiredRetention.present
+          ? data.desiredRetention.value
+          : this.desiredRetention,
+      autoConjugationOnPromote: data.autoConjugationOnPromote.present
+          ? data.autoConjugationOnPromote.value
+          : this.autoConjugationOnPromote,
+      lastExportAt: data.lastExportAt.present
+          ? data.lastExportAt.value
+          : this.lastExportAt,
     );
   }
 
@@ -6324,7 +7206,15 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('reviewExerciseType: $reviewExerciseType, ')
-          ..write('seedImported: $seedImported')
+          ..write('onboardingSeen: $onboardingSeen, ')
+          ..write('seedImportedRank: $seedImportedRank, ')
+          ..write('dailyNewUnitLimit: $dailyNewUnitLimit, ')
+          ..write('dailyReviewLimit: $dailyReviewLimit, ')
+          ..write('dayCutoffHour: $dayCutoffHour, ')
+          ..write('leechThreshold: $leechThreshold, ')
+          ..write('desiredRetention: $desiredRetention, ')
+          ..write('autoConjugationOnPromote: $autoConjugationOnPromote, ')
+          ..write('lastExportAt: $lastExportAt')
           ..write(')'))
         .toString();
   }
@@ -6336,7 +7226,15 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     updatedAt,
     deletedAt,
     reviewExerciseType,
-    seedImported,
+    onboardingSeen,
+    seedImportedRank,
+    dailyNewUnitLimit,
+    dailyReviewLimit,
+    dayCutoffHour,
+    leechThreshold,
+    desiredRetention,
+    autoConjugationOnPromote,
+    lastExportAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -6347,7 +7245,15 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.reviewExerciseType == this.reviewExerciseType &&
-          other.seedImported == this.seedImported);
+          other.onboardingSeen == this.onboardingSeen &&
+          other.seedImportedRank == this.seedImportedRank &&
+          other.dailyNewUnitLimit == this.dailyNewUnitLimit &&
+          other.dailyReviewLimit == this.dailyReviewLimit &&
+          other.dayCutoffHour == this.dayCutoffHour &&
+          other.leechThreshold == this.leechThreshold &&
+          other.desiredRetention == this.desiredRetention &&
+          other.autoConjugationOnPromote == this.autoConjugationOnPromote &&
+          other.lastExportAt == this.lastExportAt);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
@@ -6356,7 +7262,15 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<int> updatedAt;
   final Value<int?> deletedAt;
   final Value<ExerciseType?> reviewExerciseType;
-  final Value<bool> seedImported;
+  final Value<bool> onboardingSeen;
+  final Value<int> seedImportedRank;
+  final Value<int> dailyNewUnitLimit;
+  final Value<int> dailyReviewLimit;
+  final Value<int> dayCutoffHour;
+  final Value<int> leechThreshold;
+  final Value<double> desiredRetention;
+  final Value<bool> autoConjugationOnPromote;
+  final Value<int?> lastExportAt;
   final Value<int> rowid;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
@@ -6364,7 +7278,15 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.reviewExerciseType = const Value.absent(),
-    this.seedImported = const Value.absent(),
+    this.onboardingSeen = const Value.absent(),
+    this.seedImportedRank = const Value.absent(),
+    this.dailyNewUnitLimit = const Value.absent(),
+    this.dailyReviewLimit = const Value.absent(),
+    this.dayCutoffHour = const Value.absent(),
+    this.leechThreshold = const Value.absent(),
+    this.desiredRetention = const Value.absent(),
+    this.autoConjugationOnPromote = const Value.absent(),
+    this.lastExportAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AppSettingsCompanion.insert({
@@ -6373,7 +7295,15 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     required int updatedAt,
     this.deletedAt = const Value.absent(),
     this.reviewExerciseType = const Value.absent(),
-    this.seedImported = const Value.absent(),
+    this.onboardingSeen = const Value.absent(),
+    this.seedImportedRank = const Value.absent(),
+    this.dailyNewUnitLimit = const Value.absent(),
+    this.dailyReviewLimit = const Value.absent(),
+    this.dayCutoffHour = const Value.absent(),
+    this.leechThreshold = const Value.absent(),
+    this.desiredRetention = const Value.absent(),
+    this.autoConjugationOnPromote = const Value.absent(),
+    this.lastExportAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -6384,7 +7314,15 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
     Expression<String>? reviewExerciseType,
-    Expression<bool>? seedImported,
+    Expression<bool>? onboardingSeen,
+    Expression<int>? seedImportedRank,
+    Expression<int>? dailyNewUnitLimit,
+    Expression<int>? dailyReviewLimit,
+    Expression<int>? dayCutoffHour,
+    Expression<int>? leechThreshold,
+    Expression<double>? desiredRetention,
+    Expression<bool>? autoConjugationOnPromote,
+    Expression<int>? lastExportAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -6394,7 +7332,16 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (reviewExerciseType != null)
         'review_exercise_type': reviewExerciseType,
-      if (seedImported != null) 'seed_imported': seedImported,
+      if (onboardingSeen != null) 'onboarding_seen': onboardingSeen,
+      if (seedImportedRank != null) 'seed_imported_rank': seedImportedRank,
+      if (dailyNewUnitLimit != null) 'daily_new_unit_limit': dailyNewUnitLimit,
+      if (dailyReviewLimit != null) 'daily_review_limit': dailyReviewLimit,
+      if (dayCutoffHour != null) 'day_cutoff_hour': dayCutoffHour,
+      if (leechThreshold != null) 'leech_threshold': leechThreshold,
+      if (desiredRetention != null) 'desired_retention': desiredRetention,
+      if (autoConjugationOnPromote != null)
+        'auto_conjugation_on_promote': autoConjugationOnPromote,
+      if (lastExportAt != null) 'last_export_at': lastExportAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -6405,7 +7352,15 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Value<int>? updatedAt,
     Value<int?>? deletedAt,
     Value<ExerciseType?>? reviewExerciseType,
-    Value<bool>? seedImported,
+    Value<bool>? onboardingSeen,
+    Value<int>? seedImportedRank,
+    Value<int>? dailyNewUnitLimit,
+    Value<int>? dailyReviewLimit,
+    Value<int>? dayCutoffHour,
+    Value<int>? leechThreshold,
+    Value<double>? desiredRetention,
+    Value<bool>? autoConjugationOnPromote,
+    Value<int?>? lastExportAt,
     Value<int>? rowid,
   }) {
     return AppSettingsCompanion(
@@ -6414,7 +7369,16 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
       reviewExerciseType: reviewExerciseType ?? this.reviewExerciseType,
-      seedImported: seedImported ?? this.seedImported,
+      onboardingSeen: onboardingSeen ?? this.onboardingSeen,
+      seedImportedRank: seedImportedRank ?? this.seedImportedRank,
+      dailyNewUnitLimit: dailyNewUnitLimit ?? this.dailyNewUnitLimit,
+      dailyReviewLimit: dailyReviewLimit ?? this.dailyReviewLimit,
+      dayCutoffHour: dayCutoffHour ?? this.dayCutoffHour,
+      leechThreshold: leechThreshold ?? this.leechThreshold,
+      desiredRetention: desiredRetention ?? this.desiredRetention,
+      autoConjugationOnPromote:
+          autoConjugationOnPromote ?? this.autoConjugationOnPromote,
+      lastExportAt: lastExportAt ?? this.lastExportAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -6441,8 +7405,34 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
         ),
       );
     }
-    if (seedImported.present) {
-      map['seed_imported'] = Variable<bool>(seedImported.value);
+    if (onboardingSeen.present) {
+      map['onboarding_seen'] = Variable<bool>(onboardingSeen.value);
+    }
+    if (seedImportedRank.present) {
+      map['seed_imported_rank'] = Variable<int>(seedImportedRank.value);
+    }
+    if (dailyNewUnitLimit.present) {
+      map['daily_new_unit_limit'] = Variable<int>(dailyNewUnitLimit.value);
+    }
+    if (dailyReviewLimit.present) {
+      map['daily_review_limit'] = Variable<int>(dailyReviewLimit.value);
+    }
+    if (dayCutoffHour.present) {
+      map['day_cutoff_hour'] = Variable<int>(dayCutoffHour.value);
+    }
+    if (leechThreshold.present) {
+      map['leech_threshold'] = Variable<int>(leechThreshold.value);
+    }
+    if (desiredRetention.present) {
+      map['desired_retention'] = Variable<double>(desiredRetention.value);
+    }
+    if (autoConjugationOnPromote.present) {
+      map['auto_conjugation_on_promote'] = Variable<bool>(
+        autoConjugationOnPromote.value,
+      );
+    }
+    if (lastExportAt.present) {
+      map['last_export_at'] = Variable<int>(lastExportAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -6458,7 +7448,238 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('reviewExerciseType: $reviewExerciseType, ')
-          ..write('seedImported: $seedImported, ')
+          ..write('onboardingSeen: $onboardingSeen, ')
+          ..write('seedImportedRank: $seedImportedRank, ')
+          ..write('dailyNewUnitLimit: $dailyNewUnitLimit, ')
+          ..write('dailyReviewLimit: $dailyReviewLimit, ')
+          ..write('dayCutoffHour: $dayCutoffHour, ')
+          ..write('leechThreshold: $leechThreshold, ')
+          ..write('desiredRetention: $desiredRetention, ')
+          ..write('autoConjugationOnPromote: $autoConjugationOnPromote, ')
+          ..write('lastExportAt: $lastExportAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DismissedLemmasTable extends DismissedLemmas
+    with TableInfo<$DismissedLemmasTable, DismissedLemma> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DismissedLemmasTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _lemmaKeyMeta = const VerificationMeta(
+    'lemmaKey',
+  );
+  @override
+  late final GeneratedColumn<String> lemmaKey = GeneratedColumn<String>(
+    'lemma_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dismissedAtMeta = const VerificationMeta(
+    'dismissedAt',
+  );
+  @override
+  late final GeneratedColumn<int> dismissedAt = GeneratedColumn<int>(
+    'dismissed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [lemmaKey, dismissedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dismissed_lemmas';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DismissedLemma> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('lemma_key')) {
+      context.handle(
+        _lemmaKeyMeta,
+        lemmaKey.isAcceptableOrUnknown(data['lemma_key']!, _lemmaKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lemmaKeyMeta);
+    }
+    if (data.containsKey('dismissed_at')) {
+      context.handle(
+        _dismissedAtMeta,
+        dismissedAt.isAcceptableOrUnknown(
+          data['dismissed_at']!,
+          _dismissedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_dismissedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {lemmaKey};
+  @override
+  DismissedLemma map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DismissedLemma(
+      lemmaKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}lemma_key'],
+      )!,
+      dismissedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}dismissed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DismissedLemmasTable createAlias(String alias) {
+    return $DismissedLemmasTable(attachedDatabase, alias);
+  }
+}
+
+class DismissedLemma extends DataClass implements Insertable<DismissedLemma> {
+  final String lemmaKey;
+  final int dismissedAt;
+  const DismissedLemma({required this.lemmaKey, required this.dismissedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['lemma_key'] = Variable<String>(lemmaKey);
+    map['dismissed_at'] = Variable<int>(dismissedAt);
+    return map;
+  }
+
+  DismissedLemmasCompanion toCompanion(bool nullToAbsent) {
+    return DismissedLemmasCompanion(
+      lemmaKey: Value(lemmaKey),
+      dismissedAt: Value(dismissedAt),
+    );
+  }
+
+  factory DismissedLemma.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DismissedLemma(
+      lemmaKey: serializer.fromJson<String>(json['lemmaKey']),
+      dismissedAt: serializer.fromJson<int>(json['dismissedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'lemmaKey': serializer.toJson<String>(lemmaKey),
+      'dismissedAt': serializer.toJson<int>(dismissedAt),
+    };
+  }
+
+  DismissedLemma copyWith({String? lemmaKey, int? dismissedAt}) =>
+      DismissedLemma(
+        lemmaKey: lemmaKey ?? this.lemmaKey,
+        dismissedAt: dismissedAt ?? this.dismissedAt,
+      );
+  DismissedLemma copyWithCompanion(DismissedLemmasCompanion data) {
+    return DismissedLemma(
+      lemmaKey: data.lemmaKey.present ? data.lemmaKey.value : this.lemmaKey,
+      dismissedAt: data.dismissedAt.present
+          ? data.dismissedAt.value
+          : this.dismissedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DismissedLemma(')
+          ..write('lemmaKey: $lemmaKey, ')
+          ..write('dismissedAt: $dismissedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(lemmaKey, dismissedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DismissedLemma &&
+          other.lemmaKey == this.lemmaKey &&
+          other.dismissedAt == this.dismissedAt);
+}
+
+class DismissedLemmasCompanion extends UpdateCompanion<DismissedLemma> {
+  final Value<String> lemmaKey;
+  final Value<int> dismissedAt;
+  final Value<int> rowid;
+  const DismissedLemmasCompanion({
+    this.lemmaKey = const Value.absent(),
+    this.dismissedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DismissedLemmasCompanion.insert({
+    required String lemmaKey,
+    required int dismissedAt,
+    this.rowid = const Value.absent(),
+  }) : lemmaKey = Value(lemmaKey),
+       dismissedAt = Value(dismissedAt);
+  static Insertable<DismissedLemma> custom({
+    Expression<String>? lemmaKey,
+    Expression<int>? dismissedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (lemmaKey != null) 'lemma_key': lemmaKey,
+      if (dismissedAt != null) 'dismissed_at': dismissedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DismissedLemmasCompanion copyWith({
+    Value<String>? lemmaKey,
+    Value<int>? dismissedAt,
+    Value<int>? rowid,
+  }) {
+    return DismissedLemmasCompanion(
+      lemmaKey: lemmaKey ?? this.lemmaKey,
+      dismissedAt: dismissedAt ?? this.dismissedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (lemmaKey.present) {
+      map['lemma_key'] = Variable<String>(lemmaKey.value);
+    }
+    if (dismissedAt.present) {
+      map['dismissed_at'] = Variable<int>(dismissedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DismissedLemmasCompanion(')
+          ..write('lemmaKey: $lemmaKey, ')
+          ..write('dismissedAt: $dismissedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6481,6 +7702,41 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SourcesTable sources = $SourcesTable(this);
   late final $ReviewLogsTable reviewLogs = $ReviewLogsTable(this);
   late final $AppSettingsTable appSettings = $AppSettingsTable(this);
+  late final $DismissedLemmasTable dismissedLemmas = $DismissedLemmasTable(
+    this,
+  );
+  late final Index idxLemmasFolded = Index(
+    'idx_lemmas_folded',
+    'CREATE INDEX idx_lemmas_folded ON lemmas (word_folded)',
+  );
+  late final Index idxSensesFolded = Index(
+    'idx_senses_folded',
+    'CREATE INDEX idx_senses_folded ON senses (gloss_folded)',
+  );
+  late final Index idxUnitsSense = Index(
+    'idx_units_sense',
+    'CREATE UNIQUE INDEX idx_units_sense ON learning_units (sense_id) WHERE sense_id IS NOT NULL',
+  );
+  late final Index idxUnitsPhrase = Index(
+    'idx_units_phrase',
+    'CREATE UNIQUE INDEX idx_units_phrase ON learning_units (phrase_id) WHERE phrase_id IS NOT NULL',
+  );
+  late final Index idxUnitsConjugationForm = Index(
+    'idx_units_conjugation_form',
+    'CREATE UNIQUE INDEX idx_units_conjugation_form ON learning_units (conjugation_form_id) WHERE conjugation_form_id IS NOT NULL',
+  );
+  late final Index idxUnitsStatusDue = Index(
+    'idx_units_status_due',
+    'CREATE INDEX idx_units_status_due ON learning_units (status, due_at) WHERE deleted_at IS NULL',
+  );
+  late final Index idxUnitsFresh = Index(
+    'idx_units_fresh',
+    'CREATE INDEX idx_units_fresh ON learning_units (status, fsrs_state, due_at) WHERE deleted_at IS NULL',
+  );
+  late final Index idxSourcesUnit = Index(
+    'idx_sources_unit',
+    'CREATE INDEX idx_sources_unit ON sources (learning_unit_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6495,6 +7751,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sources,
     reviewLogs,
     appSettings,
+    dismissedLemmas,
+    idxLemmasFolded,
+    idxSensesFolded,
+    idxUnitsSense,
+    idxUnitsPhrase,
+    idxUnitsConjugationForm,
+    idxUnitsStatusDue,
+    idxUnitsFresh,
+    idxSourcesUnit,
   ];
 }
 
@@ -6504,6 +7769,7 @@ typedef $$LemmasTableCreateCompanionBuilder = LemmasCompanion Function({
   required int updatedAt,
   Value<int?> deletedAt,
   required String word,
+  Value<String> wordFolded,
   required String language,
   required String partOfSpeech,
   Value<String?> gender,
@@ -6518,6 +7784,7 @@ typedef $$LemmasTableUpdateCompanionBuilder = LemmasCompanion Function({
   Value<int> updatedAt,
   Value<int?> deletedAt,
   Value<String> word,
+  Value<String> wordFolded,
   Value<String> language,
   Value<String> partOfSpeech,
   Value<String?> gender,
@@ -6621,6 +7888,11 @@ class $$LemmasTableFilterComposer
 
   ColumnFilters<String> get word => $composableBuilder(
     column: $table.word,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get wordFolded => $composableBuilder(
+    column: $table.wordFolded,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6765,6 +8037,11 @@ class $$LemmasTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get wordFolded => $composableBuilder(
+    column: $table.wordFolded,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get language => $composableBuilder(
     column: $table.language,
     builder: (column) => ColumnOrderings(column),
@@ -6819,6 +8096,11 @@ class $$LemmasTableAnnotationComposer
 
   GeneratedColumn<String> get word =>
       $composableBuilder(column: $table.word, builder: (column) => column);
+
+  GeneratedColumn<String> get wordFolded => $composableBuilder(
+    column: $table.wordFolded,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get language =>
       $composableBuilder(column: $table.language, builder: (column) => column);
@@ -6958,6 +8240,7 @@ class $$LemmasTableTableManager
                 Value<int> updatedAt = const Value.absent(),
                 Value<int?> deletedAt = const Value.absent(),
                 Value<String> word = const Value.absent(),
+                Value<String> wordFolded = const Value.absent(),
                 Value<String> language = const Value.absent(),
                 Value<String> partOfSpeech = const Value.absent(),
                 Value<String?> gender = const Value.absent(),
@@ -6971,6 +8254,7 @@ class $$LemmasTableTableManager
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
                 word: word,
+                wordFolded: wordFolded,
                 language: language,
                 partOfSpeech: partOfSpeech,
                 gender: gender,
@@ -6986,6 +8270,7 @@ class $$LemmasTableTableManager
                 required int updatedAt,
                 Value<int?> deletedAt = const Value.absent(),
                 required String word,
+                Value<String> wordFolded = const Value.absent(),
                 required String language,
                 required String partOfSpeech,
                 Value<String?> gender = const Value.absent(),
@@ -6999,6 +8284,7 @@ class $$LemmasTableTableManager
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
                 word: word,
+                wordFolded: wordFolded,
                 language: language,
                 partOfSpeech: partOfSpeech,
                 gender: gender,
@@ -7113,6 +8399,8 @@ typedef $$SensesTableCreateCompanionBuilder = SensesCompanion Function({
   Value<int?> deletedAt,
   required String lemmaId,
   required String gloss,
+  Value<String> glossFolded,
+  Value<String?> originalGloss,
   Value<String?> definition,
   Value<String?> register,
   Value<int> orderIndex,
@@ -7126,6 +8414,8 @@ typedef $$SensesTableUpdateCompanionBuilder = SensesCompanion Function({
   Value<int?> deletedAt,
   Value<String> lemmaId,
   Value<String> gloss,
+  Value<String> glossFolded,
+  Value<String?> originalGloss,
   Value<String?> definition,
   Value<String?> register,
   Value<int> orderIndex,
@@ -7224,6 +8514,16 @@ class $$SensesTableFilterComposer
 
   ColumnFilters<String> get gloss => $composableBuilder(
     column: $table.gloss,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get glossFolded => $composableBuilder(
+    column: $table.glossFolded,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originalGloss => $composableBuilder(
+    column: $table.originalGloss,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7356,6 +8656,16 @@ class $$SensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get glossFolded => $composableBuilder(
+    column: $table.glossFolded,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originalGloss => $composableBuilder(
+    column: $table.originalGloss,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get definition => $composableBuilder(
     column: $table.definition,
     builder: (column) => ColumnOrderings(column),
@@ -7423,6 +8733,16 @@ class $$SensesTableAnnotationComposer
 
   GeneratedColumn<String> get gloss =>
       $composableBuilder(column: $table.gloss, builder: (column) => column);
+
+  GeneratedColumn<String> get glossFolded => $composableBuilder(
+    column: $table.glossFolded,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get originalGloss => $composableBuilder(
+    column: $table.originalGloss,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get definition => $composableBuilder(
     column: $table.definition,
@@ -7555,6 +8875,8 @@ class $$SensesTableTableManager
                 Value<int?> deletedAt = const Value.absent(),
                 Value<String> lemmaId = const Value.absent(),
                 Value<String> gloss = const Value.absent(),
+                Value<String> glossFolded = const Value.absent(),
+                Value<String?> originalGloss = const Value.absent(),
                 Value<String?> definition = const Value.absent(),
                 Value<String?> register = const Value.absent(),
                 Value<int> orderIndex = const Value.absent(),
@@ -7567,6 +8889,8 @@ class $$SensesTableTableManager
                 deletedAt: deletedAt,
                 lemmaId: lemmaId,
                 gloss: gloss,
+                glossFolded: glossFolded,
+                originalGloss: originalGloss,
                 definition: definition,
                 register: register,
                 orderIndex: orderIndex,
@@ -7581,6 +8905,8 @@ class $$SensesTableTableManager
                 Value<int?> deletedAt = const Value.absent(),
                 required String lemmaId,
                 required String gloss,
+                Value<String> glossFolded = const Value.absent(),
+                Value<String?> originalGloss = const Value.absent(),
                 Value<String?> definition = const Value.absent(),
                 Value<String?> register = const Value.absent(),
                 Value<int> orderIndex = const Value.absent(),
@@ -7593,6 +8919,8 @@ class $$SensesTableTableManager
                 deletedAt: deletedAt,
                 lemmaId: lemmaId,
                 gloss: gloss,
+                glossFolded: glossFolded,
+                originalGloss: originalGloss,
                 definition: definition,
                 register: register,
                 orderIndex: orderIndex,
@@ -7726,6 +9054,10 @@ typedef $$ExampleSentencesTableCreateCompanionBuilder =
       required String senseId,
       required String sentence,
       Value<String?> translation,
+      Value<int?> blankStart,
+      Value<int?> blankEnd,
+      Value<String?> attribution,
+      Value<int> orderIndex,
       required DataSource dataSource,
       Value<int> rowid,
     });
@@ -7738,6 +9070,10 @@ typedef $$ExampleSentencesTableUpdateCompanionBuilder =
       Value<String> senseId,
       Value<String> sentence,
       Value<String?> translation,
+      Value<int?> blankStart,
+      Value<int?> blankEnd,
+      Value<String?> attribution,
+      Value<int> orderIndex,
       Value<DataSource> dataSource,
       Value<int> rowid,
     });
@@ -7805,6 +9141,26 @@ class $$ExampleSentencesTableFilterComposer
 
   ColumnFilters<String> get translation => $composableBuilder(
     column: $table.translation,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get blankStart => $composableBuilder(
+    column: $table.blankStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get blankEnd => $composableBuilder(
+    column: $table.blankEnd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get attribution => $composableBuilder(
+    column: $table.attribution,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7877,6 +9233,26 @@ class $$ExampleSentencesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get blankStart => $composableBuilder(
+    column: $table.blankStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get blankEnd => $composableBuilder(
+    column: $table.blankEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get attribution => $composableBuilder(
+    column: $table.attribution,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get dataSource => $composableBuilder(
     column: $table.dataSource,
     builder: (column) => ColumnOrderings(column),
@@ -7932,6 +9308,24 @@ class $$ExampleSentencesTableAnnotationComposer
 
   GeneratedColumn<String> get translation => $composableBuilder(
     column: $table.translation,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get blankStart => $composableBuilder(
+    column: $table.blankStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get blankEnd =>
+      $composableBuilder(column: $table.blankEnd, builder: (column) => column);
+
+  GeneratedColumn<String> get attribution => $composableBuilder(
+    column: $table.attribution,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
     builder: (column) => column,
   );
 
@@ -8002,6 +9396,10 @@ class $$ExampleSentencesTableTableManager
                 Value<String> senseId = const Value.absent(),
                 Value<String> sentence = const Value.absent(),
                 Value<String?> translation = const Value.absent(),
+                Value<int?> blankStart = const Value.absent(),
+                Value<int?> blankEnd = const Value.absent(),
+                Value<String?> attribution = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
                 Value<DataSource> dataSource = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ExampleSentencesCompanion(
@@ -8012,6 +9410,10 @@ class $$ExampleSentencesTableTableManager
                 senseId: senseId,
                 sentence: sentence,
                 translation: translation,
+                blankStart: blankStart,
+                blankEnd: blankEnd,
+                attribution: attribution,
+                orderIndex: orderIndex,
                 dataSource: dataSource,
                 rowid: rowid,
               ),
@@ -8024,6 +9426,10 @@ class $$ExampleSentencesTableTableManager
                 required String senseId,
                 required String sentence,
                 Value<String?> translation = const Value.absent(),
+                Value<int?> blankStart = const Value.absent(),
+                Value<int?> blankEnd = const Value.absent(),
+                Value<String?> attribution = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
                 required DataSource dataSource,
                 Value<int> rowid = const Value.absent(),
               }) => ExampleSentencesCompanion.insert(
@@ -8034,6 +9440,10 @@ class $$ExampleSentencesTableTableManager
                 senseId: senseId,
                 sentence: sentence,
                 translation: translation,
+                blankStart: blankStart,
+                blankEnd: blankEnd,
+                attribution: attribution,
+                orderIndex: orderIndex,
                 dataSource: dataSource,
                 rowid: rowid,
               ),
@@ -9154,8 +10564,10 @@ typedef $$LearningUnitsTableCreateCompanionBuilder =
       Value<double> fsrsStability,
       Value<double> fsrsDifficulty,
       Value<FsrsState> fsrsState,
+      Value<int?> fsrsStep,
       Value<int> reps,
       Value<int> lapses,
+      Value<int?> leechFlaggedAtLapses,
       Value<int?> lastReviewedAt,
       Value<int?> dueAt,
       Value<int> rowid,
@@ -9174,8 +10586,10 @@ typedef $$LearningUnitsTableUpdateCompanionBuilder =
       Value<double> fsrsStability,
       Value<double> fsrsDifficulty,
       Value<FsrsState> fsrsState,
+      Value<int?> fsrsStep,
       Value<int> reps,
       Value<int> lapses,
+      Value<int?> leechFlaggedAtLapses,
       Value<int?> lastReviewedAt,
       Value<int?> dueAt,
       Value<int> rowid,
@@ -9337,6 +10751,11 @@ class $$LearningUnitsTableFilterComposer
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
 
+  ColumnFilters<int> get fsrsStep => $composableBuilder(
+    column: $table.fsrsStep,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get reps => $composableBuilder(
     column: $table.reps,
     builder: (column) => ColumnFilters(column),
@@ -9344,6 +10763,11 @@ class $$LearningUnitsTableFilterComposer
 
   ColumnFilters<int> get lapses => $composableBuilder(
     column: $table.lapses,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get leechFlaggedAtLapses => $composableBuilder(
+    column: $table.leechFlaggedAtLapses,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9531,6 +10955,11 @@ class $$LearningUnitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get fsrsStep => $composableBuilder(
+    column: $table.fsrsStep,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get reps => $composableBuilder(
     column: $table.reps,
     builder: (column) => ColumnOrderings(column),
@@ -9538,6 +10967,11 @@ class $$LearningUnitsTableOrderingComposer
 
   ColumnOrderings<int> get lapses => $composableBuilder(
     column: $table.lapses,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get leechFlaggedAtLapses => $composableBuilder(
+    column: $table.leechFlaggedAtLapses,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -9661,11 +11095,19 @@ class $$LearningUnitsTableAnnotationComposer
   GeneratedColumnWithTypeConverter<FsrsState, String> get fsrsState =>
       $composableBuilder(column: $table.fsrsState, builder: (column) => column);
 
+  GeneratedColumn<int> get fsrsStep =>
+      $composableBuilder(column: $table.fsrsStep, builder: (column) => column);
+
   GeneratedColumn<int> get reps =>
       $composableBuilder(column: $table.reps, builder: (column) => column);
 
   GeneratedColumn<int> get lapses =>
       $composableBuilder(column: $table.lapses, builder: (column) => column);
+
+  GeneratedColumn<int> get leechFlaggedAtLapses => $composableBuilder(
+    column: $table.leechFlaggedAtLapses,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get lastReviewedAt => $composableBuilder(
     column: $table.lastReviewedAt,
@@ -9841,8 +11283,10 @@ class $$LearningUnitsTableTableManager
                 Value<double> fsrsStability = const Value.absent(),
                 Value<double> fsrsDifficulty = const Value.absent(),
                 Value<FsrsState> fsrsState = const Value.absent(),
+                Value<int?> fsrsStep = const Value.absent(),
                 Value<int> reps = const Value.absent(),
                 Value<int> lapses = const Value.absent(),
+                Value<int?> leechFlaggedAtLapses = const Value.absent(),
                 Value<int?> lastReviewedAt = const Value.absent(),
                 Value<int?> dueAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -9859,8 +11303,10 @@ class $$LearningUnitsTableTableManager
                 fsrsStability: fsrsStability,
                 fsrsDifficulty: fsrsDifficulty,
                 fsrsState: fsrsState,
+                fsrsStep: fsrsStep,
                 reps: reps,
                 lapses: lapses,
+                leechFlaggedAtLapses: leechFlaggedAtLapses,
                 lastReviewedAt: lastReviewedAt,
                 dueAt: dueAt,
                 rowid: rowid,
@@ -9879,8 +11325,10 @@ class $$LearningUnitsTableTableManager
                 Value<double> fsrsStability = const Value.absent(),
                 Value<double> fsrsDifficulty = const Value.absent(),
                 Value<FsrsState> fsrsState = const Value.absent(),
+                Value<int?> fsrsStep = const Value.absent(),
                 Value<int> reps = const Value.absent(),
                 Value<int> lapses = const Value.absent(),
+                Value<int?> leechFlaggedAtLapses = const Value.absent(),
                 Value<int?> lastReviewedAt = const Value.absent(),
                 Value<int?> dueAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -9897,8 +11345,10 @@ class $$LearningUnitsTableTableManager
                 fsrsStability: fsrsStability,
                 fsrsDifficulty: fsrsDifficulty,
                 fsrsState: fsrsState,
+                fsrsStep: fsrsStep,
                 reps: reps,
                 lapses: lapses,
+                leechFlaggedAtLapses: leechFlaggedAtLapses,
                 lastReviewedAt: lastReviewedAt,
                 dueAt: dueAt,
                 rowid: rowid,
@@ -11151,7 +12601,15 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       required int updatedAt,
       Value<int?> deletedAt,
       Value<ExerciseType?> reviewExerciseType,
-      Value<bool> seedImported,
+      Value<bool> onboardingSeen,
+      Value<int> seedImportedRank,
+      Value<int> dailyNewUnitLimit,
+      Value<int> dailyReviewLimit,
+      Value<int> dayCutoffHour,
+      Value<int> leechThreshold,
+      Value<double> desiredRetention,
+      Value<bool> autoConjugationOnPromote,
+      Value<int?> lastExportAt,
       Value<int> rowid,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
@@ -11161,7 +12619,15 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<int> updatedAt,
       Value<int?> deletedAt,
       Value<ExerciseType?> reviewExerciseType,
-      Value<bool> seedImported,
+      Value<bool> onboardingSeen,
+      Value<int> seedImportedRank,
+      Value<int> dailyNewUnitLimit,
+      Value<int> dailyReviewLimit,
+      Value<int> dayCutoffHour,
+      Value<int> leechThreshold,
+      Value<double> desiredRetention,
+      Value<bool> autoConjugationOnPromote,
+      Value<int?> lastExportAt,
       Value<int> rowid,
     });
 
@@ -11200,8 +12666,48 @@ class $$AppSettingsTableFilterComposer
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
-  ColumnFilters<bool> get seedImported => $composableBuilder(
-    column: $table.seedImported,
+  ColumnFilters<bool> get onboardingSeen => $composableBuilder(
+    column: $table.onboardingSeen,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seedImportedRank => $composableBuilder(
+    column: $table.seedImportedRank,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dailyNewUnitLimit => $composableBuilder(
+    column: $table.dailyNewUnitLimit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dailyReviewLimit => $composableBuilder(
+    column: $table.dailyReviewLimit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dayCutoffHour => $composableBuilder(
+    column: $table.dayCutoffHour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get leechThreshold => $composableBuilder(
+    column: $table.leechThreshold,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get desiredRetention => $composableBuilder(
+    column: $table.desiredRetention,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoConjugationOnPromote => $composableBuilder(
+    column: $table.autoConjugationOnPromote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastExportAt => $composableBuilder(
+    column: $table.lastExportAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -11240,8 +12746,48 @@ class $$AppSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<bool> get seedImported => $composableBuilder(
-    column: $table.seedImported,
+  ColumnOrderings<bool> get onboardingSeen => $composableBuilder(
+    column: $table.onboardingSeen,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get seedImportedRank => $composableBuilder(
+    column: $table.seedImportedRank,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dailyNewUnitLimit => $composableBuilder(
+    column: $table.dailyNewUnitLimit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dailyReviewLimit => $composableBuilder(
+    column: $table.dailyReviewLimit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dayCutoffHour => $composableBuilder(
+    column: $table.dayCutoffHour,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get leechThreshold => $composableBuilder(
+    column: $table.leechThreshold,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get desiredRetention => $composableBuilder(
+    column: $table.desiredRetention,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get autoConjugationOnPromote => $composableBuilder(
+    column: $table.autoConjugationOnPromote,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastExportAt => $composableBuilder(
+    column: $table.lastExportAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -11273,8 +12819,48 @@ class $$AppSettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
-  GeneratedColumn<bool> get seedImported => $composableBuilder(
-    column: $table.seedImported,
+  GeneratedColumn<bool> get onboardingSeen => $composableBuilder(
+    column: $table.onboardingSeen,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get seedImportedRank => $composableBuilder(
+    column: $table.seedImportedRank,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dailyNewUnitLimit => $composableBuilder(
+    column: $table.dailyNewUnitLimit,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dailyReviewLimit => $composableBuilder(
+    column: $table.dailyReviewLimit,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get dayCutoffHour => $composableBuilder(
+    column: $table.dayCutoffHour,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get leechThreshold => $composableBuilder(
+    column: $table.leechThreshold,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get desiredRetention => $composableBuilder(
+    column: $table.desiredRetention,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get autoConjugationOnPromote => $composableBuilder(
+    column: $table.autoConjugationOnPromote,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastExportAt => $composableBuilder(
+    column: $table.lastExportAt,
     builder: (column) => column,
   );
 }
@@ -11315,7 +12901,15 @@ class $$AppSettingsTableTableManager
                 Value<int> updatedAt = const Value.absent(),
                 Value<int?> deletedAt = const Value.absent(),
                 Value<ExerciseType?> reviewExerciseType = const Value.absent(),
-                Value<bool> seedImported = const Value.absent(),
+                Value<bool> onboardingSeen = const Value.absent(),
+                Value<int> seedImportedRank = const Value.absent(),
+                Value<int> dailyNewUnitLimit = const Value.absent(),
+                Value<int> dailyReviewLimit = const Value.absent(),
+                Value<int> dayCutoffHour = const Value.absent(),
+                Value<int> leechThreshold = const Value.absent(),
+                Value<double> desiredRetention = const Value.absent(),
+                Value<bool> autoConjugationOnPromote = const Value.absent(),
+                Value<int?> lastExportAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
@@ -11323,7 +12917,15 @@ class $$AppSettingsTableTableManager
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
                 reviewExerciseType: reviewExerciseType,
-                seedImported: seedImported,
+                onboardingSeen: onboardingSeen,
+                seedImportedRank: seedImportedRank,
+                dailyNewUnitLimit: dailyNewUnitLimit,
+                dailyReviewLimit: dailyReviewLimit,
+                dayCutoffHour: dayCutoffHour,
+                leechThreshold: leechThreshold,
+                desiredRetention: desiredRetention,
+                autoConjugationOnPromote: autoConjugationOnPromote,
+                lastExportAt: lastExportAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -11333,7 +12935,15 @@ class $$AppSettingsTableTableManager
                 required int updatedAt,
                 Value<int?> deletedAt = const Value.absent(),
                 Value<ExerciseType?> reviewExerciseType = const Value.absent(),
-                Value<bool> seedImported = const Value.absent(),
+                Value<bool> onboardingSeen = const Value.absent(),
+                Value<int> seedImportedRank = const Value.absent(),
+                Value<int> dailyNewUnitLimit = const Value.absent(),
+                Value<int> dailyReviewLimit = const Value.absent(),
+                Value<int> dayCutoffHour = const Value.absent(),
+                Value<int> leechThreshold = const Value.absent(),
+                Value<double> desiredRetention = const Value.absent(),
+                Value<bool> autoConjugationOnPromote = const Value.absent(),
+                Value<int?> lastExportAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
@@ -11341,7 +12951,15 @@ class $$AppSettingsTableTableManager
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
                 reviewExerciseType: reviewExerciseType,
-                seedImported: seedImported,
+                onboardingSeen: onboardingSeen,
+                seedImportedRank: seedImportedRank,
+                dailyNewUnitLimit: dailyNewUnitLimit,
+                dailyReviewLimit: dailyReviewLimit,
+                dayCutoffHour: dayCutoffHour,
+                leechThreshold: leechThreshold,
+                desiredRetention: desiredRetention,
+                autoConjugationOnPromote: autoConjugationOnPromote,
+                lastExportAt: lastExportAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -11369,6 +12987,157 @@ typedef $$AppSettingsTableProcessedTableManager =
       AppSetting,
       PrefetchHooks Function()
     >;
+typedef $$DismissedLemmasTableCreateCompanionBuilder =
+    DismissedLemmasCompanion Function({
+      required String lemmaKey,
+      required int dismissedAt,
+      Value<int> rowid,
+    });
+typedef $$DismissedLemmasTableUpdateCompanionBuilder =
+    DismissedLemmasCompanion Function({
+      Value<String> lemmaKey,
+      Value<int> dismissedAt,
+      Value<int> rowid,
+    });
+
+class $$DismissedLemmasTableFilterComposer
+    extends Composer<_$AppDatabase, $DismissedLemmasTable> {
+  $$DismissedLemmasTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get lemmaKey => $composableBuilder(
+    column: $table.lemmaKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DismissedLemmasTableOrderingComposer
+    extends Composer<_$AppDatabase, $DismissedLemmasTable> {
+  $$DismissedLemmasTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get lemmaKey => $composableBuilder(
+    column: $table.lemmaKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DismissedLemmasTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DismissedLemmasTable> {
+  $$DismissedLemmasTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get lemmaKey =>
+      $composableBuilder(column: $table.lemmaKey, builder: (column) => column);
+
+  GeneratedColumn<int> get dismissedAt => $composableBuilder(
+    column: $table.dismissedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$DismissedLemmasTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DismissedLemmasTable,
+          DismissedLemma,
+          $$DismissedLemmasTableFilterComposer,
+          $$DismissedLemmasTableOrderingComposer,
+          $$DismissedLemmasTableAnnotationComposer,
+          $$DismissedLemmasTableCreateCompanionBuilder,
+          $$DismissedLemmasTableUpdateCompanionBuilder,
+          (
+            DismissedLemma,
+            BaseReferences<
+              _$AppDatabase,
+              $DismissedLemmasTable,
+              DismissedLemma
+            >,
+          ),
+          DismissedLemma,
+          PrefetchHooks Function()
+        > {
+  $$DismissedLemmasTableTableManager(
+    _$AppDatabase db,
+    $DismissedLemmasTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DismissedLemmasTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DismissedLemmasTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DismissedLemmasTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> lemmaKey = const Value.absent(),
+                Value<int> dismissedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DismissedLemmasCompanion(
+                lemmaKey: lemmaKey,
+                dismissedAt: dismissedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String lemmaKey,
+                required int dismissedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DismissedLemmasCompanion.insert(
+                lemmaKey: lemmaKey,
+                dismissedAt: dismissedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DismissedLemmasTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DismissedLemmasTable,
+      DismissedLemma,
+      $$DismissedLemmasTableFilterComposer,
+      $$DismissedLemmasTableOrderingComposer,
+      $$DismissedLemmasTableAnnotationComposer,
+      $$DismissedLemmasTableCreateCompanionBuilder,
+      $$DismissedLemmasTableUpdateCompanionBuilder,
+      (
+        DismissedLemma,
+        BaseReferences<_$AppDatabase, $DismissedLemmasTable, DismissedLemma>,
+      ),
+      DismissedLemma,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11391,4 +13160,6 @@ class $AppDatabaseManager {
       $$ReviewLogsTableTableManager(_db, _db.reviewLogs);
   $$AppSettingsTableTableManager get appSettings =>
       $$AppSettingsTableTableManager(_db, _db.appSettings);
+  $$DismissedLemmasTableTableManager get dismissedLemmas =>
+      $$DismissedLemmasTableTableManager(_db, _db.dismissedLemmas);
 }

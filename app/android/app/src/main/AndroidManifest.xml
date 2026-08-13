@@ -1,8 +1,28 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Palabra makes no network calls. On Android that claim is enforced by the
+         operating system rather than by discipline: with no INTERNET permission
+         the process physically cannot open a socket.
+
+         The removal marker is here because this app merges the manifests of
+         share_plus, file_selector and flutter_tts, and any of them — or a future
+         transitive dependency — could quietly reintroduce the permission, which
+         would turn a hard guarantee into a promise nobody re-checks. The debug
+         and profile flavours declare INTERNET in their own manifests for hot
+         reload; those outrank this one in the merger.
+
+         `tools/verify_release.sh` re-checks the MERGED release manifest after a
+         real build, which is the only place the final answer exists. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
     <application
-        android:label="palabra"
+        android:label="Palabra"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -11,7 +31,8 @@
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize"
+            android:screenOrientation="portrait">
             <!-- Specifies an Android theme to apply to this Activity as soon as
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues

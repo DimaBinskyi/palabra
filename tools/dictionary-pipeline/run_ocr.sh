@@ -6,8 +6,8 @@
 # sequentially so temp images never pile up.
 set -u
 
-SRC="/Users/admin/Downloads/Palabra_PDFS"
-OUT="/Users/admin/Downloads/Palabra_build/ocr"
+SRC="${PALABRA_PDFS:-$HOME/Downloads/Palabra_PDFS}"
+OUT="${PALABRA_BUILD:-$HOME/Downloads/Palabra_build}/ocr"
 mkdir -p "$OUT"
 
 ocr_book() {

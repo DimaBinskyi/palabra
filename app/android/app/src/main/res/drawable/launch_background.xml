@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!--
+  Pre-API-21 window background. A flat cream fill and nothing else: the brief
+  forbids splash screens, and the only way to honour that while the platform
+  insists on drawing something is to make what it draws identical to the app's
+  own background. No logo, no image, no animation — the launch window should be
+  indistinguishable from the first frame.
+-->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
-
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+    <item android:drawable="@color/palabra_cream" />
 </layer-list>

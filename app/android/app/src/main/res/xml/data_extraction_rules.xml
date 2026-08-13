@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Backup and device-transfer rules for Android 12+ (`android:dataExtractionRules`).
+  From API 31 this file REPLACES `backup_rules.xml`; both ship because the app
+  supports older releases too, and they must be kept saying the same thing.
+
+  Path map (path_provider on Android):
+    getApplicationDocumentsDirectory() -> app_flutter/   (domain "root")
+    getApplicationSupportDirectory()   -> files/         (domain "file")
+-->
+<data-extraction-rules>
+    <!--
+      `disableIfNoEncryptionCapabilities` is the one non-obvious choice here. It
+      means: if the device cannot end-to-end encrypt the backup with the user's
+      own screen lock, do not make one. An app whose entire promise is that a
+      personal vocabulary archive never leaves the phone unencrypted should not
+      make an exception for the cloud path; the `.palabra` export still gives
+      that user a backup they control.
+    -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <!-- The whole directory, not just palabra.sqlite: SQLite in WAL mode
+             keeps recent transactions in the `-wal` sidecar, and restoring the
+             main file alone can silently lose the last session. -->
+        <include domain="root" path="app_flutter" />
+
+        <!-- Crash breadcrumbs, never transmitted and worthless on another device. -->
+        <exclude domain="root" path="app_flutter/diagnostics" />
+
+        <!-- `files/dictionary.sqlite` and its stamp — the 1.2MB copy regenerated
+             from the APK on the next launch — are excluded by omission. An
+             <include> turns the whole rule set into an allowlist, and Android
+             Lint rejects an <exclude> pointing outside it (FullBackupContent,
+             which fails the release build). Anyone adding a `file` domain
+             include later must add those two excludes at the same time. -->
+    </cloud-backup>
+
+    <!-- Phone-to-phone transfer is local, over cable or Wi-Fi Direct, so the
+         encryption caveat above does not apply — but the same allowlist does. -->
+    <device-transfer>
+        <include domain="root" path="app_flutter" />
+        <exclude domain="root" path="app_flutter/diagnostics" />
+    </device-transfer>
+</data-extraction-rules>
