@@ -1,7 +1,7 @@
 # Dictionary pipeline (dev-time)
 
-Builds the bundled es→ru dictionary (`assets/dictionary/dictionary.sqlite`) and the
-starting-Inbox seed (`assets/dictionary/seed_inbox.tsv`) from scanned Spanish
+Builds the bundled es→ru dictionary (`app/assets/dictionary/dictionary.sqlite`) and the
+starting-Inbox seed (`app/assets/dictionary/seed_inbox.tsv`) from scanned Spanish
 textbooks. Runs **at development time only** — nothing here ships in the app or runs
 at runtime. See the design spec:
 `docs/superpowers/specs/2026-07-10-free-bundled-architecture-design.md`.

@@ -57,12 +57,23 @@ The full dictionary entry. Copied from the **bundled `dictionary.sqlite`** on ca
 | id | uuid | |
 | text | text | e.g. `hacer` |
 | language | text | e.g. `es` |
-| part_of_speech | enum | verb, noun, adj, adv, phrase, ... |
-| gender | enum? | for nouns: masc / fem / common; null otherwise |
+| part_of_speech | text | `verb`, `noun`, ... — **free text, possibly multi-valued** (`adj\|noun`) |
+| gender | text? | for nouns: masc / fem / common; null otherwise |
 | ipa | text? | optional pronunciation |
+| frequency_rank | int? | corpus frequency, 1 = most frequent |
+| data_source | enum | `open-data` \| `ai-filled` \| `user` |
 | created_at / updated_at / deleted_at | | |
 
-Unique-ish on `(language, text, part_of_speech)` to dedupe and feed the shared word cache later.
+Unique on `(language, text, part_of_speech)` to dedupe — re-capturing a word must find this
+row rather than fork it.
+
+> **Two deviations, settled during implementation (2026-08-13):**
+> 1. `part_of_speech` is **not** an enum. The bundle inherits Wiktionary's tagging, which is
+>    open-ended and multi-valued (`adj|noun`, 83 lemmas). A closed enum would mean discarding
+>    real data.
+> 2. `frequency_rank` lives **here**, not on Sense as originally written below. The pipeline
+>    computes frequency per lemma from the A1/A2 textbooks; no per-sense frequency data exists
+>    to fill a Sense-level column with.
 
 ### Sense — one meaning of a lemma
 | Field | Type | Notes |
@@ -71,7 +82,7 @@ Unique-ish on `(language, text, part_of_speech)` to dedupe and feed the shared w
 | lemma_id | uuid → Lemma | |
 | gloss | text | short translation in the user's translation language, e.g. "to do/make" |
 | definition | text? | longer explanation |
-| frequency_rank | int? | corpus frequency of *this sense* (drives "learn the common one first") |
+| ~~frequency_rank~~ | — | moved to Lemma — see the note there |
 | register | enum? | neutral / formal / colloquial / vulgar / regional |
 | order_index | int | display order within the lemma |
 | data_source | enum | `open-data` \| `ai-filled` \| `user` — provenance (see below) |
@@ -200,7 +211,7 @@ There are **two** SQLite databases, and only one of them is ever written to.
 
 | DB | Access | Holds |
 |----|--------|-------|
-| `assets/dictionary/dictionary.sqlite` | **read-only**, shipped in the app bundle | reference subset: `lemma`, `sense`, `conjugation` (+ `example`, `phrase` when added), `meta` |
+| `app/assets/dictionary/dictionary.sqlite` | **read-only**, shipped in the app bundle | reference subset: `lemma`, `sense`, `conjugation` (+ `example`, `phrase` when added), `meta` |
 | user DB (Drift) | read-write | everything above **plus** `LearningUnit`, `Source`, `ReviewLog`, `Settings` |
 
 The bundle is a **lookup source, not the live store**. When a word is actually captured, the
@@ -246,7 +257,7 @@ Lemma + all its Senses (+ frequency) into the user DB → the sense the user mea
 to `active`. Other senses sit in the lemma card, unused. On a dictionary miss the user types the
 translation themselves; nothing calls the network.
 
-> **First launch** additionally loads `assets/dictionary/seed_inbox.tsv` (2920 textbook words) as
+> **First launch** additionally loads `app/assets/dictionary/seed_inbox.tsv` (2920 textbook words) as
 > Inbox candidates — `status = inbox`, never straight into SRS, so the deck is not flooded.
 
 > **PDF / text import is in MVP** (see DECISIONS.md): upload a PDF → extract text → lemmatize →
@@ -273,7 +284,20 @@ last-write-wins or CRDT-style merge. Nothing else sync-related is implemented.
 
 ---
 
-## Proposed Drift sketch (illustrative — not yet compiled; needs the Flutter SDK + scaffold)
+## Drift implementation
+
+**Built 2026-08-13.** This model is now real code, not a sketch:
+[`app/lib/src/data/db/tables.dart`](../app/lib/src/data/db/tables.dart) (schema) and
+[`app/lib/src/data/capture_repository.dart`](../app/lib/src/data/capture_repository.dart)
+(copy-on-capture). The code is the source of truth for column names; this document explains
+the *why*.
+
+One naming quirk worth knowing: the Dart getter for the `text` column is called `word`
+(`Lemmas`), `sentence` (`ExampleSentences`) and `phrase` (`Phrases`), because a getter named
+`text` shadows drift's own `text()` column builder. `.named('text')` keeps the SQL column name
+as designed.
+
+### Sketch of the polymorphic core (kept for readability)
 
 ```dart
 // learning_units table — the polymorphic core

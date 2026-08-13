@@ -1,8 +1,8 @@
 # Palabra
 
-> **Status:** Concept v0.3 (May 2026, Valencia) + **bundled dictionary built** (July 2026).
-> No app code yet — the repository holds product & strategy documentation, the dev-time
-> dictionary pipeline, and the generated `dictionary.sqlite` bundle.
+> **Status:** Concept v0.3 (May 2026, Valencia) · bundled dictionary built (July 2026) ·
+> **Flutter app scaffolded** (August 2026) — data model, offline enrichment and capture screen
+> are working; SRS and triage are not built yet.
 
 **Palabra** is a mobile app for learning foreign-language vocabulary, built for
 **adults who already live inside the target-language environment** (expats, immigrants,
@@ -28,8 +28,9 @@ brings them back through spaced repetition (SRS).
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Living decision log — how things changed since the brief. |
 | [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | Data model design (MVP step #1). |
 | [`docs/superpowers/specs/`](docs/superpowers/specs/) | Design specs (free/bundled architecture, review subsystem). |
+| [`app/`](app/) | The Flutter app. |
+| [`app/assets/dictionary/`](app/assets/dictionary/) | The shipped artifacts: `dictionary.sqlite` + `seed_inbox.tsv`. |
 | [`tools/dictionary-pipeline/`](tools/dictionary-pipeline/) | Dev-time pipeline that builds the bundle. Never ships. |
-| [`assets/dictionary/`](assets/dictionary/) | The shipped artifacts: `dictionary.sqlite` + `seed_inbox.tsv`. |
 
 ---
 
@@ -40,7 +41,10 @@ brings them back through spaced repetition (SRS).
 - Platform committed: **Flutter**. Architecture committed: **free, fully bundled, no servers**.
 - **Dictionary bundle built** (2026-07-10): 2920 lemmas / 5272 es→ru senses / 2850 presente
   conjugation forms, plus a 2920-word starter Inbox seed. Data side done.
-- **No app code yet** — the Flutter scaffold is the next step.
+- **App scaffolded** (2026-08-13): Drift schema for the full data model, `LocalDictionaryProvider`
+  doing offline lookup against the bundle, copy-on-capture into the user DB, and a working
+  capture screen. 19 tests, run against the real shipped bundle.
+- **Next:** Inbox triage → Dictionary promotion, then the FSRS engine and the review subsystem.
 
 ## Decisions & open questions
 
@@ -60,15 +64,18 @@ Still open: Groups server layer (needs sync first); auth & monetization (deferre
 
 ## MVP build order
 
-1. **Data model**: Lemma → Sense → LearningUnit → Source (the foundation everything rests on).
-2. **Capture screen** with instant add (benchmark: faster than Apple Notes), local storage.
+1. ✅ **Data model**: Lemma → Sense → LearningUnit → Source (the foundation everything rests on).
+   Drift schema in [`app/lib/src/data/db/tables.dart`](app/lib/src/data/db/tables.dart).
+2. ✅ **Capture screen** with instant add (benchmark: faster than Apple Notes), local storage.
+   Type → offline lookup → tap the meaning you met. Dictionary misses are captured by hand.
 3. **Offline enrichment** (replaces the original "LLM proxy service"):
-   - **3a. Dictionary pack** — build the bundled read-only `dictionary.sqlite` at dev time.
-     ✅ **Done** (2026-07-10) — see [`tools/dictionary-pipeline/`](tools/dictionary-pipeline/).
-   - **3b. `LocalDictionaryProvider`** — in-app offline lookup against the bundle, behind an
-     `EnrichmentProvider` interface.
-4. **SRS engine** — FSRS.
-5. **Inbox → triage → Dictionary** flow.
+   - ✅ **3a. Dictionary pack** — build the bundled read-only `dictionary.sqlite` at dev time
+     (2026-07-10) — see [`tools/dictionary-pipeline/`](tools/dictionary-pipeline/).
+   - ✅ **3b. `LocalDictionaryProvider`** — in-app offline lookup against the bundle, behind an
+     `EnrichmentProvider` interface. Resolves inflected forms (`hablo` → `hablar`) and tolerates
+     missing accents (`cafe` → `café`).
+4. **SRS engine** — FSRS. ← *next*
+5. **Inbox → triage → Dictionary** flow. ← *next*
 6. **PDF import** — text extraction → lemmatize → filter-known → candidate review → Inbox
    (text-based PDFs first; scanned/OCR as a fast-follow). Dev-time OCR of the seed textbooks
    is already done.

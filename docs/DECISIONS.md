@@ -6,6 +6,27 @@ things change from it. Newest first.
 
 ---
 
+## 2026-08-13 — App scaffolded; repo layout and toolchain
+
+**Built:** the Flutter app now exists and runs. Drift schema for the whole data model,
+`LocalDictionaryProvider` (offline lookup in the bundle), copy-on-capture into the user DB,
+and the capture screen. 19 tests, run against the **real shipped bundle** rather than fixtures,
+so they fail if the dictionary regresses. Flutter 3.47.0, drift 2.34.
+
+**Repo layout:** the app lives in **`app/`**, a sibling of `docs/` and `tools/` — not at the
+repo root. Consequence: the dictionary artifacts moved to `app/assets/dictionary/`, because
+Flutter cannot bundle assets from outside the package directory. The pipeline is unaffected
+(it writes to a scratch dir and the artifacts are copied in).
+
+**Toolchain:** Flutter installed **native arm64** via `/opt/homebrew`, not the x86_64 build the
+Rosetta shell picks up by default from `/usr/local`. Also updated CocoaPods 1.9.3 → 1.17.0,
+which the native plugins need. To use them: `export PATH="/opt/homebrew/bin:$PATH"`.
+
+**Open, deliberately not decided yet:** conjugation units are created at *capture* time with
+`status = inbox` (six extra Inbox rows per verb). Whether they should instead appear on
+*promotion*, and whether promoting a verb should cascade to its forms, is a question for the
+triage step (build order #5) — the answer depends on how triage actually feels to use.
+
 ## 2026-07-10 — Free-first, fully-bundled architecture (no servers)
 
 **Decision:** Palabra runs at **zero recurring cost with no servers** — everything the
@@ -26,7 +47,7 @@ concept: the **live LLM enrichment proxy is dropped**. Full design:
 - **OCR (scope change):** the seed PDFs are scans, so **dev-time** OCR (Tesseract `spa`)
   is in scope; runtime/in-app OCR stays out.
 
-**Built 2026-07-10:** `assets/dictionary/dictionary.sqlite` — 2920 lemmas (2716
+**Built 2026-07-10:** `app/assets/dictionary/dictionary.sqlite` — 2920 lemmas (2716
 open-data + 204 ai-filled), 5272 senses, es→ru, ~908KB; `seed_inbox.tsv` (2920 Inbox
 candidates); plus 2850 presente conjugation forms across 475 verbs (algorithmic,
 `conjugation` table). Pipeline: [`tools/dictionary-pipeline/`](../tools/dictionary-pipeline/).
