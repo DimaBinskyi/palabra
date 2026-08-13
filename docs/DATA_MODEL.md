@@ -1,10 +1,14 @@
 # Data model
 
-> Status: **design** (2026-06-26). This is MVP step #1 — the foundation everything rests on.
+> Status: **design** (2026-06-26, revised 2026-08-13). This is MVP step #1 — the foundation
+> everything rests on.
 > Target: Flutter + **Drift** (SQLite) local-first store. No sync at MVP, but the schema is
 > built so a sync layer can be added later without a rewrite.
 > See [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) §3 for the product rationale and
 > [`DECISIONS.md`](DECISIONS.md) for the platform/FSRS/sync decisions this implements.
+> The 2026-08-13 revision folds in the free/bundled architecture
+> ([spec](superpowers/specs/2026-07-10-free-bundled-architecture-design.md) §9): reference data
+> now comes from a **bundled dictionary**, not a runtime LLM.
 
 ---
 
@@ -45,7 +49,8 @@ Only units enter FSRS; lemmas/senses that the user never picks just sit in the r
 ## Entities
 
 ### Lemma — dictionary entry (reference data)
-The full dictionary entry, generated once (via LLM) and reused.
+The full dictionary entry. Copied from the **bundled `dictionary.sqlite`** on capture (see
+"Bundled ↔ user database" below); hand-entered by the user only when the bundle has no match.
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -69,7 +74,13 @@ Unique-ish on `(language, text, part_of_speech)` to dedupe and feed the shared w
 | frequency_rank | int? | corpus frequency of *this sense* (drives "learn the common one first") |
 | register | enum? | neutral / formal / colloquial / vulgar / regional |
 | order_index | int | display order within the lemma |
+| data_source | enum | `open-data` \| `ai-filled` \| `user` — provenance (see below) |
 | created_at / updated_at / deleted_at | | |
+
+**`data_source`** tracks where a gloss came from, which matters for both licensing and trust:
+`open-data` = Wiktionary-derived (CC BY-SA, must be attributed in-app), `ai-filled` = written by
+a dev-time LLM gap-fill pass, `user` = the user typed it themselves. It travels with the row when
+a sense is copied out of the bundle into the user DB.
 
 `ExampleSentence` (id, sense_id, text, translation, source_kind) is a child of Sense — kept
 separate so a sense can have several examples.
@@ -85,10 +96,13 @@ A learnable expression that isn't a single lemma's sense, e.g. `echar de menos`.
 | translation | text | "to miss (someone)" |
 | head_lemma_id | uuid? → Lemma | optional link to a head word |
 | note | text? | |
+| data_source | enum | `open-data` \| `ai-filled` \| `user` — same meaning as on Sense |
 | created_at / updated_at / deleted_at | | |
 
 ### ConjugationForm — a single inflected verb form
-Generated (LLM) from a verb lemma; the user promotes specific forms into learnable units.
+Generated **algorithmically** (Spanish conjugation rules + a curated irregular/stem-change table)
+at dev time and shipped in the bundle — deterministic, no LLM. Forms are auto-promoted into
+learnable units when the verb is added (decision 2026-06-26).
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -159,7 +173,60 @@ Append-only history; needed for FSRS and later per-user parameter optimization.
 | prev_stability / new_stability | real | |
 | prev_difficulty / new_difficulty | real | |
 | elapsed_days / scheduled_days | real | |
-| duration_ms | int? | how long the answer took |
+| duration_ms | int? | how long the answer took — feeds the fast/slow grade split |
+| exercise_type | enum | which exercise was shown: `mc_recognition` \| `mc_production` \| `typed_production` \| `cloze` \| `listening` \| `conjugation_drill` |
+| is_correct | bool | raw outcome, before it is mapped to a grade |
+
+`grade` is **derived**, not self-rated (decision 2026-07-10): correct+fast → Good, correct but
+slow / hinted / 2nd attempt → Hard, incorrect → Again. Storing `exercise_type` and `is_correct`
+alongside the derived grade keeps the raw signal, so the derivation thresholds can be retuned
+later against real history without having thrown the evidence away.
+
+### Settings — user preferences (single-row table, user DB only)
+| Field | Type | Notes |
+|-------|------|-------|
+| id | uuid | single row |
+| review_mode | enum | `mix` (default) \| a specific `exercise_type` |
+| updated_at | int | ms epoch |
+
+> Target retention (the FSRS tuning knob) and daily limits belong here too, once they exist.
+> Not MVP.
+
+---
+
+## Bundled ↔ user database (copy-on-capture)
+
+There are **two** SQLite databases, and only one of them is ever written to.
+
+| DB | Access | Holds |
+|----|--------|-------|
+| `assets/dictionary/dictionary.sqlite` | **read-only**, shipped in the app bundle | reference subset: `lemma`, `sense`, `conjugation` (+ `example`, `phrase` when added), `meta` |
+| user DB (Drift) | read-write | everything above **plus** `LearningUnit`, `Source`, `ReviewLog`, `Settings` |
+
+The bundle is a **lookup source, not the live store**. When a word is actually captured, the
+matching `Lemma` / `Sense` / `ExampleSentence` / `ConjugationForm` rows are **copied** into the
+user DB (fresh UUIDs, `data_source` preserved), and the `LearningUnit` points at the *copy*.
+
+Why copy rather than reference across DBs:
+
+- All FKs stay inside one database — the `Lemma → Sense → LearningUnit → Source` model is unchanged.
+- User data is self-contained, so a future sync layer has one coherent thing to sync.
+- A newer dictionary bundle can be shipped without migrating or breaking user rows.
+
+Cost of the copy: a word the user edits will drift from the bundle version, and re-capturing the
+same lemma must find the existing local copy rather than duplicating it — dedupe on
+`(language, text, part_of_speech)`, as the Lemma section notes.
+
+Lookups go through one interface so a future paid provider can slot in without touching callers:
+
+```dart
+abstract class EnrichmentProvider {
+  Future<LemmaEnrichment?> lookup(String word, {required String lang, required String glossLang});
+}
+```
+
+`LocalDictionaryProvider` (reads the bundle) is the only implementation being built. A miss is
+not an error — the user just types their own translation (`data_source = 'user'`).
 
 ---
 
@@ -173,9 +240,14 @@ Append-only history; needed for FSRS and later per-user parameter optimization.
 2. **`active`** — promoted to the Dictionary; FSRS schedules it; appears in Daily Review when due.
 3. **`suspended`** — user paused it; kept but not scheduled.
 
-MVP capture flow (typing): type a word → LLM enriches a Lemma + all Senses (+ frequency) → the
-sense the user meant becomes a `LearningUnit(kind: sense, status: inbox)` with one `Source`
-(kind: manual) → triage promotes it to `active`. Other senses sit in the lemma card, unused.
+MVP capture flow (typing): type a word → **offline lookup in the bundled dictionary** copies a
+Lemma + all its Senses (+ frequency) into the user DB → the sense the user meant becomes a
+`LearningUnit(kind: sense, status: inbox)` with one `Source` (kind: manual) → triage promotes it
+to `active`. Other senses sit in the lemma card, unused. On a dictionary miss the user types the
+translation themselves; nothing calls the network.
+
+> **First launch** additionally loads `assets/dictionary/seed_inbox.tsv` (2920 textbook words) as
+> Inbox candidates — `status = inbox`, never straight into SRS, so the deck is not flooded.
 
 > **PDF / text import is in MVP** (see DECISIONS.md): upload a PDF → extract text → lemmatize →
 > filter-known → review candidates → add to Inbox. This adds a small set of "import candidate"
@@ -245,7 +317,10 @@ class LearningUnits extends Table {
 
 1. **One unit ↔ one sense, always?** Could a user want a unit that bundles a sense with a
    specific example sentence as the prompt? (Lean: keep 1:1; the prompt picks an example at review.)
-2. **Frequency source** — which corpus drives `frequency_rank` for Spanish? (Affects LLM prompt.)
+2. ~~**Frequency source** — which corpus drives `frequency_rank` for Spanish?~~ **RESOLVED**
+   (2026-07-10): corpus frequency from the owner's *Nuevo español en marcha* A1/A2 textbooks,
+   computed at dev time by the dictionary pipeline. A broader corpus (e.g. OpenSubtitles) can
+   re-rank a later bundle version.
 3. ~~Conjugation explosion — auto-create units or user-pick?~~ **RESOLVED: auto-create**
    (2026-06-26). MVP bounds generation to `presente` (6 forms/verb); add a cap/toggle before
    enabling more tenses so the deck doesn't flood.
