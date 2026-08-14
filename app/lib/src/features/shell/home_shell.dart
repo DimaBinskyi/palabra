@@ -97,6 +97,9 @@ class _HomeShellState extends State<HomeShell> {
       if (mounted) setState(() => _dueCount = value);
     }, onError: _recordBadgeFailure);
 
+    // The true total is kept here and bounded where it is DRAWN
+    // (`_NavBadge.maxCount`), so the number the shell holds stays the number the
+    // Инбокс really contains and only the pill is capped.
     _inboxBadge = services.triage.watchCounts().listen((counts) {
       if (mounted) setState(() => _inboxCount = counts.total);
     }, onError: _recordBadgeFailure);
@@ -259,15 +262,30 @@ class _HomeShellState extends State<HomeShell> {
 /// Note what these numbers ARE. The Сегодня badge is the size of the session
 /// that would be served — already bounded by both pacing limits — and never the
 /// overdue count, which has no API in this app and never will.
+///
+/// The Инбокс badge has no such natural bound: importing «Все 2920» on day one
+/// puts 2799 rows behind it. Anything past [maxCount] therefore reads «99+»
+/// rather than a four-digit number that only grows, because the badge answers
+/// «есть ли что разобрать», and no bigger number changes what the user does
+/// next. A permanent «2799» is a backlog counter, and a backlog counter is the
+/// same guilt mechanic as the overdue count this app refuses to compute.
 class _NavBadge extends StatelessWidget {
   const _NavBadge({required this.count, required this.child});
+
+  /// Two digits, so the pill stays a pill at 3x text and the number stays
+  /// something a person can read at a glance rather than parse.
+  static const maxCount = 99;
 
   final int count;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      Badge.count(count: count, isLabelVisible: count > 0, child: child);
+  Widget build(BuildContext context) => Badge.count(
+    count: count,
+    maxCount: maxCount,
+    isLabelVisible: count > 0,
+    child: child,
+  );
 }
 
 /// The shell, reachable from anything inside it.

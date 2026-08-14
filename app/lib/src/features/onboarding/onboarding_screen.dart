@@ -19,7 +19,19 @@ import '../../ui/palabra_scaffold.dart';
 /// `frequency_rank` is derived from the owner's *Nuevo español en marcha*
 /// textbooks; `pizza` sits around rank 1500, so the broader claim is falsifiable
 /// by scrolling the bundle browser for five seconds, and an editorial product's
-/// credibility does not survive being caught in the first five minutes.
+/// credibility does not survive being caught in the first five minutes. The
+/// qualifier therefore travels on the BUTTON, not only in the body text above
+/// it: a label is what a user quotes back, and «500 самых частых» read alone is
+/// a claim about Spanish that this bundle cannot support.
+///
+/// **The three answers are peers, and the layout has to say so.** A `FilledButton`
+/// on the textbook slice with «Пока ничего» demoted to a left-aligned `TextButton`
+/// made somebody else's wordlist the product and an empty start a dismissal —
+/// the exact inversion of what this app is for. Learning your own captured words
+/// IS the premise, so it leads the column; the seed keeps equal weight below it,
+/// because it is genuinely useful and hiding it would be its own dishonesty.
+/// Same widget, same width, same spacing: a real question with three real
+/// answers, which is what the screen claims to be.
 ///
 /// The reassurance line is not decoration either: it is the answer to the fear
 /// the three buttons create. Imported words land in the Инбокс with a null
@@ -90,9 +102,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  /// «Пока ничего» — fully recoverable from Settings and from the bundle
-  /// browser, which is what makes it a real third option rather than a trap.
-  Future<void> _skip() async {
+  /// «Начну со своих слов» — the empty start, and the product's normal case.
+  ///
+  /// It costs nothing and closes nothing: the whole bundle stays reachable from
+  /// Settings and from the bundle browser, so choosing it is a preference about
+  /// where to begin rather than a door that shuts.
+  Future<void> _startWithOwnWords() async {
     if (_busy) return;
     setState(() => _busy = true);
     await AppScope.of(context).settings.setOnboardingSeen(value: true);
@@ -118,7 +133,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
 
           const SizedBox(height: PalabraSpacing.xl),
-          FilledButton(
+          // Three peers, in the order the product actually believes in. Your own
+          // words first — that is the whole difference between this and a course
+          // — then the two textbook slices, at identical weight rather than
+          // hidden. Nothing here is a `FilledButton`: a primary action would
+          // re-answer the question the screen is asking.
+          OutlinedButton(
+            onPressed: _busy ? null : _startWithOwnWords,
+            child: Text(l10n.onboardingSeedNone),
+          ),
+          const SizedBox(height: PalabraSpacing.sm),
+          OutlinedButton(
             onPressed: _busy
                 ? null
                 : () => _import(OnboardingScreen.firstSliceRank),
@@ -128,14 +153,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           OutlinedButton(
             onPressed: _busy ? null : () => _import(bundleWords),
             child: Text(l10n.onboardingSeedAll(bundleWords)),
-          ),
-          const SizedBox(height: PalabraSpacing.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: _busy ? null : _skip,
-              child: Text(l10n.onboardingSeedNone),
-            ),
           ),
 
           if (_busy) ...[

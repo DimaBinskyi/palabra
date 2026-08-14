@@ -9,12 +9,13 @@ import 'package:drift/drift.dart' hide Column, Table;
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
-import '../../data/db/app_database.dart' show AppSetting;
-import '../../data/db/tables.dart' show ExerciseType;
+import '../../data/db/app_database.dart' show AppDatabase, AppSetting;
+import '../../data/db/tables.dart' show ExerciseType, SourceKind;
 import '../../data/queries.dart' show alive, inDictionary;
 import '../../data/review_repository.dart';
 import '../../data/triage_repository.dart' show InboxCounts;
 import '../../diagnostics/error_log.dart';
+import '../../domain/time/clock.dart' show Clock;
 import '../../l10n/generated/app_localizations.dart';
 import '../../navigation/palabra_routes.dart';
 import '../../theme/palabra_spacing.dart';
@@ -158,7 +159,11 @@ class _ReviewHomeScreenState extends State<ReviewHomeScreen> {
     try {
       final aside = _Aside(
         nextDue: await _nextDueDate(services),
-        yearAgo: await _yearAgoWord(services),
+        yearAgo: await yearAgoWord(
+          db: services.db,
+          review: services.review,
+          clock: services.clock,
+        ),
       );
       if (mounted) setState(() => _aside = aside);
     } catch (error, stack) {
@@ -186,45 +191,6 @@ class _ReviewHomeScreenState extends State<ReviewHomeScreen> {
 
     final at = (await query.getSingle()).read(earliest);
     return at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
-  }
-
-  /// «Год назад вы поймали слово *madrugada*».
-  ///
-  /// A window rather than an exact day, because a day with no capture in it
-  /// would show nothing at all — and this line is the only reason to open the
-  /// app on a morning when nothing is due.
-  Future<({String word, String? lemmaId})?> _yearAgoWord(
-    PalabraServices services,
-  ) async {
-    final now = DateTime.fromMillisecondsSinceEpoch(services.clock.nowMs());
-    final anniversary = DateTime(now.year - 1, now.month, now.day);
-    final from = anniversary.subtract(const Duration(days: 3));
-    final to = anniversary.add(const Duration(days: 4));
-
-    final sources = services.db.sources;
-    final row =
-        await (services.db.select(sources)
-              ..where(
-                (s) =>
-                    alive(s) &
-                    s.capturedAt.isBetweenValues(
-                      from.millisecondsSinceEpoch,
-                      to.millisecondsSinceEpoch,
-                    ),
-              )
-              ..orderBy([(s) => OrderingTerm.desc(s.capturedAt)])
-              ..limit(1))
-            .getSingleOrNull();
-    if (row == null) return null;
-
-    // Reuses the batched hydration rather than re-deriving the headword with a
-    // second set of joins that would have to agree with it.
-    final candidate = (await services.review.loadCandidates([
-      row.learningUnitId,
-    ])).firstOrNull;
-    final word = candidate?.targetSurface;
-    if (word == null || word.isEmpty) return null;
-    return (word: word, lemmaId: candidate?.lemmaId);
   }
 
   // --- actions ---------------------------------------------------------------
@@ -367,6 +333,101 @@ class _ReviewHomeScreenState extends State<ReviewHomeScreen> {
       padding: EdgeInsets.zero,
     );
   }
+}
+
+/// Source kinds that mean the USER met the word, as «поймали» claims.
+///
+/// A bulk import is not a memory. The seed importer stamps every row it creates
+/// `lesson` with ONE `capturedAt` — all 496 of them — so an unfiltered
+/// anniversary window says «год назад вы поймали слово» about a word the user
+/// never caught, picks it over the ones they did, and would say it about the
+/// same import for a week every year. `pdfImport` is excluded on the same
+/// ground: the feature is cut, but the enum value survives for rows an early
+/// build may already have written.
+const _caughtByHand = [
+  SourceKind.manual,
+  SourceKind.photo,
+  SourceKind.conversation,
+  SourceKind.chat,
+  SourceKind.topic,
+];
+
+/// Sources considered before the line gives up.
+///
+/// More than one because the newest capture in the window need not be
+/// renderable: [ReviewRepository.loadCandidates] hydrates only units that are
+/// in «Словарь», so a word still sitting in the Inbox — or one the user has
+/// suspended or deleted — resolves to nothing. Taking the newest row and
+/// stopping there turns any of those into a blank line on a morning when there
+/// IS something true to say.
+const _yearAgoDepth = 12;
+
+/// The word «Год назад вы поймали слово *madrugada*» names, or null.
+///
+/// A window rather than an exact day, because a day with no capture in it would
+/// show nothing at all — and this line is the only reason to open the app on a
+/// morning when nothing is due.
+///
+/// Two rules make it truthful, and it renders only when both hold: the source
+/// is one the user created themselves ([_caughtByHand]), and it hydrates to a
+/// word that is actually in «Словарь». Otherwise this returns null and the line
+/// is absent, which is the correct outcome — the alternative is a sentence
+/// about somebody else's import, or an empty one.
+///
+/// Top-level and narrow in its arguments so the rule can be tested as the rule
+/// rather than through a pumped widget tree.
+@visibleForTesting
+Future<({String word, String? lemmaId})?> yearAgoWord({
+  required AppDatabase db,
+  required ReviewRepository review,
+  required Clock clock,
+}) async {
+  final now = DateTime.fromMillisecondsSinceEpoch(clock.nowMs());
+  final anniversary = DateTime(now.year - 1, now.month, now.day);
+  final from = anniversary.subtract(const Duration(days: 3));
+  final to = anniversary.add(const Duration(days: 4));
+
+  final sources = db.sources;
+  final rows =
+      await (db.select(sources)
+            ..where(
+              (s) =>
+                  alive(s) &
+                  s.kind.isInValues(_caughtByHand) &
+                  s.capturedAt.isBetweenValues(
+                    from.millisecondsSinceEpoch,
+                    to.millisecondsSinceEpoch,
+                  ),
+            )
+            ..orderBy([
+              (s) => OrderingTerm.desc(s.capturedAt),
+              // A total order: several captures can share a timestamp to the
+              // millisecond, and a line that names a different one on every
+              // rebuild is a line the user cannot trust.
+              (s) => OrderingTerm.asc(s.id),
+            ])
+            ..limit(_yearAgoDepth))
+          .get();
+  if (rows.isEmpty) return null;
+
+  // One hydration for all of them, newest first, deduplicated — the same word
+  // met three times that week is one candidate, not three.
+  final unitIds = <String>[];
+  for (final row in rows) {
+    if (!unitIds.contains(row.learningUnitId)) unitIds.add(row.learningUnitId);
+  }
+
+  // Reuses the batched hydration rather than re-deriving the headword with a
+  // second set of joins that would have to agree with it. It returns candidates
+  // in the order asked and simply omits what it cannot resolve, so the first
+  // survivor is the newest word there is anything true to say about.
+  for (final candidate in await review.loadCandidates(unitIds)) {
+    final word = candidate.targetSurface;
+    if (word != null && word.isNotEmpty) {
+      return (word: word, lemmaId: candidate.lemmaId);
+    }
+  }
+  return null;
 }
 
 /// «Год назад вы поймали слово *madrugada*».

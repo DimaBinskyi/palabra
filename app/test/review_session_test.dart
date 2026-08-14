@@ -1,6 +1,6 @@
 import 'dart:math' show Random;
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palabra/src/data/db/app_database.dart';
@@ -19,15 +19,18 @@ import 'package:palabra/src/domain/srs/grade_derivation.dart';
 import 'package:palabra/src/domain/srs/palabra_scheduler.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 import 'package:palabra/src/features/review/answer_timer.dart';
+import 'package:palabra/src/features/review/review_home_screen.dart'
+    show yearAgoWord;
 import 'package:palabra/src/features/review/review_session_controller.dart';
 
 /// The session loop, held to the three promises that make it safe to abandon.
 ///
-/// Every answer commits immediately, FSRS runs at most ONCE per unit per
-/// session, and a unit the engine cannot ask about is never graded. The requeue
-/// rules are the interesting part: they are the one place where the session
-/// decides to write less than it could, and getting them wrong corrupts the
-/// only review history that will ever exist for this user.
+/// Every answer commits immediately, a FORCED retry never schedules, and a unit
+/// the engine cannot ask about is never graded. The rules about when a card
+/// comes back are the interesting part: they are the one place where the
+/// session decides to write less — or more — than the queue handed it, and
+/// getting them wrong either corrupts the only review history this user will
+/// ever have or ends the session with cards it has just made due.
 ///
 /// Everything here is deterministic: a [FixedClock] drives both the scheduler
 /// and the answer timer, fuzzing is off, the option shuffles are seeded, and
@@ -445,32 +448,142 @@ void main() {
         controller.next();
         expect(controller.current!.unitId, failed);
 
-        final totalBefore = controller.progress.total;
         final retry = await answer(controller, correct: false);
         expect(retry!.result.write, ReviewWrite.logged);
         expect(retry.result.grade, ReviewGrade.again);
-        expect(
-          controller.progress.total,
-          totalBefore,
-          reason: 'a second failure requeued a third time',
-        );
-
-        final logs = await (db.select(
-          db.reviewLogs,
-        )..where((l) => l.learningUnitId.equals(failed))).get();
-        expect(logs, hasLength(2));
-        expect(logs.where((l) => l.newStability != null), hasLength(1));
-        expect(logs.where((l) => l.newStability == null), hasLength(1));
 
         // `reps` counts only scheduled reviews, so the forced retest neither
-        // bumps it nor lets FSRS see the same unit twice in one session.
-        final unit = await deck.read(failed);
-        expect(unit.reps, _Deck.initialReps + 1);
+        // bumps it nor lets FSRS rate the same recall twice.
+        expect((await deck.read(failed)).reps, _Deck.initialReps + 1);
+        expect(
+          await (db.select(
+            db.reviewLogs,
+          )..where((l) => l.learningUnitId.equals(failed))).get(),
+          hasLength(2),
+        );
 
+        // A second failure earns no second FORCED retry — but the unit is now
+        // in `relearning` on a ten-minute step, so its OWN schedule brings it
+        // back exactly once more, and that exposure schedules. Anything else
+        // would end the session with the card still due.
         final served = await playOut(controller);
-        expect(served, isNot(contains(failed)));
+        expect(served.where((id) => id == failed), hasLength(1));
+
+        final logs =
+            await (db.select(db.reviewLogs)
+                  ..where((l) => l.learningUnitId.equals(failed))
+                  ..orderBy([(l) => OrderingTerm.asc(l.reviewedAt)]))
+                .get();
+        expect(logs, hasLength(3));
+        expect(logs.where((l) => l.newStability == null), hasLength(1));
+        expect(
+          logs.last.newStability,
+          isNotNull,
+          reason: 'the step return is a review, not a retry: it must schedule',
+        );
+        expect((await deck.read(failed)).reps, _Deck.initialReps + 2);
+        expect(await repo.queue.build(), isEmpty);
       },
     );
+  });
+
+  group('the learning ladder', () {
+    /// Six fresh words, which is what a first session actually holds.
+    Future<List<String>> sixFresh() async {
+      final ids = <String>[];
+      for (var i = 0; i < 6; i++) {
+        ids.add(
+          await deck.senseUnit(
+            id: 'f$i',
+            word: _fillerWords[i],
+            gloss: _fillerGlosses[i],
+            fresh: true,
+          ),
+        );
+      }
+      return ids;
+    }
+
+    test('a session finishes the steps it started, and «Сегодня» agrees', () async {
+      // THE DEFECT: the queue is a snapshot, but the schedule the session
+      // writes is not. Learning steps are 1 and 10 minutes and the queue looks
+      // 20 minutes ahead, so a unit answered Good at step 0 is due again — by
+      // the queue's own predicate — before the user has put the phone down.
+      // Without the step return the session ends, shows a summary, and
+      // «Сегодня» offers the same six cards one tap later.
+      final ids = await sixFresh();
+      final controller = await session();
+
+      final served = await playOut(controller);
+
+      expect(served.toSet(), ids.toSet());
+      for (final id in ids) {
+        expect(
+          served.where((unitId) => unitId == id),
+          hasLength(2),
+          reason: '$id never came back for its ten-minute step',
+        );
+      }
+
+      // The summary is not contradicted: nothing this session asked about is
+      // still sitting on the tab it came from.
+      expect(await repo.queue.build(), isEmpty);
+      for (final id in ids) {
+        final unit = await deck.read(id);
+        expect(
+          unit.fsrsState,
+          FsrsState.review,
+          reason: '$id did not graduate',
+        );
+        // A step return is a genuine second review, so it schedules — and
+        // `reps` counts it, which is the only thing that moves the unit out of
+        // the queue's twenty-minute window.
+        expect(unit.reps, 2, reason: id);
+      }
+      expect(controller.summary.reviewed, ids.length * 2);
+      expect(controller.summary.remainingDue, 0);
+    });
+
+    test('a card that graduates by day is never brought back', () async {
+      // The other side of the rule, and the reason it is not "re-ask
+      // everything": a `review` unit is due by DAY, so its next exposure
+      // belongs to another morning even though it was answered seconds ago.
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await deck.senseUnit(id: 'u2', word: 'perro', gloss: 'собака');
+      final controller = await session();
+
+      final served = await playOut(controller);
+
+      expect(served, hasLength(2));
+      expect(await repo.queue.build(), isEmpty);
+    });
+
+    test('a unit that keeps failing is capped, not looped', () async {
+      // A failed card regenerates a one-minute step every single time, so the
+      // return has to be capped or the session cannot end. Past the cap the
+      // unit stays due and tomorrow deals with it — which is honest for a word
+      // the user has just failed four times running.
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом', fresh: true);
+      final controller = await session();
+
+      final served = await playOut(controller, correct: (_) => false);
+
+      // One first exposure, one forced retry, two step returns — spelled out
+      // rather than derived from the constants, so that changing a cap has to
+      // be a decision somebody takes here too.
+      expect(served, ['u1', 'u1', 'u1', 'u1']);
+      expect(ReviewSessionController.maxStepReturns, 2);
+
+      final logs = await db.select(db.reviewLogs).get();
+      expect(logs, hasLength(4));
+      // The forced retry is evidence; both step returns schedule.
+      expect(logs.where((l) => l.newStability == null), hasLength(1));
+      expect(logs.where((l) => l.newStability != null), hasLength(3));
+      expect((await deck.read('u1')).reps, 3);
+
+      // Still due, and left that way deliberately rather than chased.
+      expect(await repo.queue.build(), hasLength(1));
+    });
   });
 
   group('sibling spacing', () {
@@ -529,6 +642,80 @@ void main() {
     });
   });
 
+  group('«год назад»', () {
+    /// A day inside the anniversary window: the line looks three days back and
+    /// four forward around this date one year ago.
+    final lastYear = DateTime(2025, 8, 14);
+
+    Future<({String word, String? lemmaId})?> line() =>
+        yearAgoWord(db: db, review: repo, clock: clock);
+
+    test('a bulk import never claims the user caught the word', () async {
+      // The seed importer stamps every row it creates `lesson` with ONE
+      // `capturedAt`, so an unfiltered window picks an imported word — and the
+      // same one for every word in the import. «Вы поймали» is a claim about
+      // the user, and it has to be true.
+      await deck.senseUnit(id: 'u1', word: 'madrugada', gloss: 'рассвет');
+      await deck.source(unitId: 'u1', capturedAt: lastYear);
+
+      await deck.senseUnit(id: 'u2', word: 'casa', gloss: 'дом');
+      await deck.source(
+        unitId: 'u2',
+        // NEWER than the real capture, which is what makes the unfiltered
+        // query prefer it.
+        capturedAt: lastYear.add(const Duration(days: 1)),
+        kind: SourceKind.lesson,
+      );
+
+      expect((await line())?.word, 'madrugada');
+    });
+
+    test('an import on its own says nothing at all', () async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await deck.source(
+        unitId: 'u1',
+        capturedAt: lastYear,
+        kind: SourceKind.lesson,
+      );
+
+      expect(await line(), isNull);
+    });
+
+    test('a word that cannot be rendered does not blank the line', () async {
+      // `loadCandidates` hydrates only what is in «Словарь», so the newest
+      // capture in the window can be un-promoted, suspended or deleted and
+      // resolve to nothing. Stopping at it would lose a line there IS something
+      // true to say on.
+      await deck.senseUnit(id: 'u1', word: 'madrugada', gloss: 'рассвет');
+      await deck.source(unitId: 'u1', capturedAt: lastYear);
+
+      await deck.senseUnit(
+        id: 'u2',
+        word: 'casa',
+        gloss: 'дом',
+        status: UnitStatus.inbox,
+      );
+      await deck.source(
+        unitId: 'u2',
+        capturedAt: lastYear.add(const Duration(days: 1)),
+      );
+
+      final found = await line();
+      expect(found?.word, 'madrugada');
+      expect(found?.lemmaId, isNotNull, reason: 'the line has to be tappable');
+    });
+
+    test('nothing in the window says nothing', () async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await deck.source(
+        unitId: 'u1',
+        capturedAt: lastYear.subtract(const Duration(days: 30)),
+      );
+
+      expect(await line(), isNull);
+    });
+  });
+
   group('the summary', () {
     test('counts reconcile exactly with the review log rows written', () async {
       const words = {
@@ -583,11 +770,14 @@ void main() {
         scheduled.where((l) => l.grade == ReviewGrade.again).length,
       );
 
-      // The distinction actually bites: some answers were re-exposures, which
-      // are evidence rather than schedules and are deliberately absent from
-      // every count above.
+      // The distinction actually bites: some answers were FORCED retries,
+      // which are evidence rather than schedules and are deliberately absent
+      // from every count above.
       expect(logs.length, greaterThan(scheduled.length));
-      expect(summary.reviewed, words.length);
+      // And some were step returns, which are genuine second reviews of a unit
+      // whose relearning step landed inside the session — so `reviewed` counts
+      // rows, not units, and there are more of them than there are words.
+      expect(summary.reviewed, greaterThan(words.length));
 
       // `reps` is the same predicate, per unit.
       for (final id in words.keys) {
@@ -757,12 +947,20 @@ class _Deck {
     return id;
   }
 
+  /// [fresh] builds a unit that has never been reviewed — the state every
+  /// promoted word starts in, and the only one whose next step is measured in
+  /// minutes rather than days.
+  ///
+  /// [status] follows the seed importer: an Inbox row carries NO schedule,
+  /// which is what makes it invisible to the queue and to `loadCandidates`.
   Future<String> senseUnit({
     required String id,
     required String word,
     required String gloss,
     String? lemmaId,
     String pos = 'noun',
+    bool fresh = false,
+    UnitStatus status = UnitStatus.active,
   }) async {
     final lemma = lemmaId ?? await this.lemma(word: word, pos: pos);
     final senseId = 'sense-${_seq++}';
@@ -784,9 +982,30 @@ class _Deck {
       kind: UnitKind.sense,
       senseId: Value(senseId),
       lemmaId: lemma,
+      fresh: fresh,
+      status: status,
     );
     return id;
   }
+
+  /// Where and when the word was met. [kind] is the whole point of the fixture:
+  /// a bulk import stamps `lesson`, a user stamps `manual`.
+  Future<void> source({
+    required String unitId,
+    required DateTime capturedAt,
+    SourceKind kind = SourceKind.manual,
+  }) => db
+      .into(db.sources)
+      .insert(
+        SourcesCompanion.insert(
+          id: 'source-${_seq++}',
+          learningUnitId: unitId,
+          kind: kind,
+          capturedAt: capturedAt.millisecondsSinceEpoch,
+          createdAt: 0,
+          updatedAt: 0,
+        ),
+      );
 
   /// A verb with its six presente forms, exactly as promotion creates them.
   Future<_Verb> verb({
@@ -847,6 +1066,8 @@ class _Deck {
     required String lemmaId,
     Value<String?> senseId = const Value.absent(),
     Value<String?> conjugationFormId = const Value.absent(),
+    bool fresh = false,
+    UnitStatus status = UnitStatus.active,
   }) async {
     await db
         .into(db.learningUnits)
@@ -856,14 +1077,21 @@ class _Deck {
             kind: kind,
             senseId: senseId,
             conjugationFormId: conjugationFormId,
-            status: UnitStatus.active,
-            fsrsState: const Value(FsrsState.review),
-            fsrsStability: const Value(12),
-            fsrsDifficulty: const Value(5),
+            status: status,
+            // `fresh <=> never reviewed <=> reps == 0` — `FsrsMemory` asserts
+            // all three together, because a row with two of them has had its
+            // state written by something other than the single write path.
+            fsrsState: Value(fresh ? FsrsState.fresh : FsrsState.review),
+            fsrsStability: Value(fresh ? 0 : 12),
+            fsrsDifficulty: Value(fresh ? 0 : 5),
             fsrsStep: const Value(null),
-            reps: const Value(1),
-            lastReviewedAt: Value(_reviewed.millisecondsSinceEpoch),
-            dueAt: Value(_due.millisecondsSinceEpoch),
+            reps: Value(fresh ? 0 : initialReps),
+            lastReviewedAt: fresh
+                ? const Value(null)
+                : Value(_reviewed.millisecondsSinceEpoch),
+            dueAt: status == UnitStatus.inbox
+                ? const Value(null)
+                : Value(_due.millisecondsSinceEpoch),
             createdAt: 0,
             updatedAt: 0,
           ),

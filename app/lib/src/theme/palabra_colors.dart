@@ -23,12 +23,30 @@ abstract final class PalabraColors {
   /// Espresso, never black.
   static const espresso = Color(0xFF3A2E2A);
 
-  /// De-emphasised text: labels, meta lines, IPA.
+  /// De-emphasised, at 18pt and up — and everything that is not text at all:
+  /// icons, disabled controls, hints, dividers between meta blocks.
   ///
-  /// Measured 3.91:1 on [cream] — enough for large text and UI components, short
-  /// of the 4.5:1 WCAG AA asks of 12pt captions. It carries no information that
-  /// is not also carried by position or by the string next to it.
+  /// Measured 3.914:1 on [cream] and 3.767:1 on [surfaceRaised]. That clears
+  /// WCAG AA for LARGE text and for UI components (3.0:1) and misses the 4.5:1
+  /// AA asks of body-sized text, which is why anything under 18pt takes
+  /// [mutedStrong] instead. Flutter's own `textContrastGuideline` measures both
+  /// numbers in `a11y_test.dart`, so this doc cannot drift from the pixels.
   static const muted = Color(0xFF8A7A73);
+
+  /// The same de-emphasis, dark enough to be read at caption sizes.
+  ///
+  /// Measured 5.244:1 on [cream], 5.046:1 on [surfaceRaised] and 4.612:1 on
+  /// [sandTint] — every surface a small label can land on clears 4.5:1.
+  ///
+  /// This is NOT a new hue, which the class rule forbids: [muted] is hue 18.3°
+  /// at saturation 0.091 and this is hue 15.8° at saturation 0.089 — the same
+  /// warm grey, one luminance step down (L 0.496 → 0.418). Side by side the
+  /// difference reads as "further away", not as a second colour.
+  ///
+  /// Used ONLY by `PalabraTypography.label` (12pt), `.ipa` (14pt) and
+  /// `textTheme.bodySmall` (13pt). A style that is 18pt or larger keeps [muted]:
+  /// darkening those would flatten the hierarchy the palette exists to draw.
+  static const mutedStrong = Color(0xFF746661);
 
   /// A 1px rule between rows and around cards. Cards in this product are flat:
   /// a shadow implies a floating object, and nothing here floats.

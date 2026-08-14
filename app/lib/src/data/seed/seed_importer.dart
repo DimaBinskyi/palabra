@@ -97,6 +97,13 @@ class SeedImporter {
       // abort the whole import rather than quietly duplicate.
       final knownKeys = await _existingLemmaKeys(db);
 
+      // «Я это уже знаю» is an answer about the WORD, not about the browser it
+      // was given in. The bundle browser filters on captured ∪ dismissed
+      // (`VocabularyRepository.excludedLemmaKeys`); without the same set here, a
+      // later top-up import would hand every dismissed word straight back into
+      // the Inbox — as a decision the user has already taken, and taken against.
+      final dismissedKeys = await _dismissedLemmaKeys(db);
+
       final slice = dictionary.seedSlice(
         fromRankExclusive: fromRankExclusive,
         toRankInclusive: toRankInclusive,
@@ -110,6 +117,7 @@ class SeedImporter {
       final units = <LearningUnitsCompanion>[];
       final sources = <SourcesCompanion>[];
       var alreadyPresent = 0;
+      var dismissed = 0;
 
       final total = slice.lemmas.length;
       considered = total;
@@ -123,17 +131,25 @@ class SeedImporter {
         final language = lemma['language'] as String;
         final partOfSpeech = lemma['part_of_speech'] as String? ?? 'unknown';
 
+        final key = lemmaKeyOf(
+          language: language,
+          text: word,
+          partOfSpeech: partOfSpeech,
+        );
+
+        // Counted apart from `alreadyPresent`: these words are NOT in the user's
+        // database, so «уже было» would be a lie, and lumping them together
+        // would make the two states indistinguishable in the result — the
+        // difference between "you have this" and "you said no to this".
+        if (dismissedKeys.contains(key)) {
+          dismissed++;
+          continue;
+        }
+
         // `add` returns false when the key was already there, which covers both
         // "the user caught this word last week" and "this range was imported
         // before" in one lookup.
-        final isNew = knownKeys.add(
-          lemmaKeyOf(
-            language: language,
-            text: word,
-            partOfSpeech: partOfSpeech,
-          ),
-        );
-        if (!isNew) {
+        if (!knownKeys.add(key)) {
           alreadyPresent++;
           continue;
         }
@@ -317,6 +333,7 @@ class SeedImporter {
         conjugationFormsCopied: forms.length,
         unitsCreated: units.length,
         alreadyPresent: alreadyPresent,
+        dismissed: dismissed,
         highWaterRank: highWaterRank,
         importedAtMs: importedAt,
       );
@@ -324,6 +341,22 @@ class SeedImporter {
 
     onProgress?.call(considered, considered);
     return result;
+  }
+
+  /// The keys behind «Слова, которые я знаю».
+  ///
+  /// Read straight from [DismissedLemmas] rather than through
+  /// `VocabularyRepository.dismissedLemmaKeys()` on purpose: this class is the
+  /// half of the import that runs inside drift's isolate, where it holds nothing
+  /// but the `AppDatabase` it was handed, and pulling a repository in would drag
+  /// a `Clock` and the whole vocabulary query surface across the port with it.
+  /// The two must agree: `restraint_and_data_consistency_test.dart` asserts this
+  /// set is exactly the dismissed half of
+  /// `VocabularyRepository.excludedLemmaKeys()`.
+  Future<Set<String>> _dismissedLemmaKeys(AppDatabase db) async {
+    final table = db.dismissedLemmas;
+    final query = db.selectOnly(table)..addColumns([table.lemmaKey]);
+    return {for (final row in await query.get()) row.read(table.lemmaKey)!};
   }
 
   /// `language|text|part_of_speech` for every lemma already in [db].
@@ -390,6 +423,7 @@ class SeedImportResult {
     required this.conjugationFormsCopied,
     required this.unitsCreated,
     required this.alreadyPresent,
+    required this.dismissed,
     required this.highWaterRank,
     required this.importedAtMs,
   });
@@ -412,6 +446,13 @@ class SeedImportResult {
   /// Lemmas in the range the user already had, and which were left untouched.
   final int alreadyPresent;
 
+  /// Lemmas in the range the user had put away with «я это уже знаю».
+  ///
+  /// Skipped, and skipped for a different reason than [alreadyPresent]: they are
+  /// not in the database at all. Kept separate so the number can never be read
+  /// as "you already had these".
+  final int dismissed;
+
   /// `AppSettings.seedImportedRank` after the import.
   final int highWaterRank;
 
@@ -423,5 +464,5 @@ class SeedImportResult {
       'SeedImportResult(lemmas: $lemmasImported, units: $unitsCreated, '
       'senses: $sensesCopied, examples: $examplesCopied, '
       'forms: $conjugationFormsCopied, alreadyPresent: $alreadyPresent, '
-      'rank: $highWaterRank)';
+      'dismissed: $dismissed, rank: $highWaterRank)';
 }

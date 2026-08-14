@@ -196,7 +196,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get captureEmptyBody => 'Начните с любого — запишите его выше.';
 
   @override
-  String get captureStarterTitle => 'Начните с частых слов';
+  String get captureStarterTitle => 'Начните с частых слов из учебников A1–A2';
 
   @override
   String captureBundleLink(int count) {
@@ -221,6 +221,13 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get captureAiFilledMark => 'перевод из модели';
+
+  @override
+  String get captureGlossOptional =>
+      'перевод можно не писать — уточните его потом, в инбоксе';
+
+  @override
+  String get captureNeedsGloss => 'нужен перевод';
 
   @override
   String get inboxTitle => 'Инбокс';
@@ -262,7 +269,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get inboxSortNewest => 'новые';
 
   @override
-  String get inboxSortFrequency => 'по частоте';
+  String get inboxSortFrequency => 'по частоте в учебнике';
 
   @override
   String get inboxSortOldest => 'старые';
@@ -408,7 +415,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get dictionarySortRecent => 'недавние';
 
   @override
-  String get dictionarySortFrequency => 'по частоте';
+  String get dictionarySortFrequency => 'по частоте в учебнике';
 
   @override
   String get dictionarySortDifficulty => 'по трудности';
@@ -587,6 +594,16 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String wordCardScheduleDueNow(String stability, String lapses) {
     return 'ждёт возвращения · держится ~$stability · $lapses';
+  }
+
+  @override
+  String wordCardScheduleLineNoLapses(String days, String stability) {
+    return 'следующее повторение через $days · держится ~$stability';
+  }
+
+  @override
+  String wordCardScheduleDueNowNoLapses(String stability) {
+    return 'ждёт возвращения · держится ~$stability';
   }
 
   @override
@@ -814,7 +831,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsHonesty =>
-      'Все ваши слова хранятся только на этом устройстве. Ни один байт не уходит в сеть. Резервная копия — на вас.';
+      'Все ваши слова хранятся на этом устройстве, и само приложение в сеть не ходит. Отсюда они уходят только двумя путями, и оба выбираете вы: системная резервная копия (Google One или iCloud) и файл, который вы экспортируете сами. Позаботиться о копии — на вас.';
 
   @override
   String get settingsExport => 'Экспорт данных';
@@ -1077,11 +1094,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String onboardingBody(int count) {
-    return 'В приложении уже есть $count слов из учебников Nuevo español en marcha A1–A2.';
+    return 'В приложении уже есть $count слов из учебников Nuevo español en marcha A1–A2. Начать можно с них или сразу со своих слов — это равные пути.';
   }
 
   @override
-  String get onboardingSeed500 => '500 самых частых';
+  String get onboardingSeed500 => '500 самых частых из учебников A1–A2';
 
   @override
   String onboardingSeedAll(int count) {
@@ -1089,7 +1106,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get onboardingSeedNone => 'Пока ничего';
+  String get onboardingSeedNone => 'Начну со своих слов';
 
   @override
   String get onboardingReassurance =>
@@ -1109,7 +1126,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboardingLoopOffline =>
-      'Всё офлайн — ни один байт не уходит в сеть.';
+      'Офлайн — само приложение в сеть не ходит. Слова уходят с устройства только вашей резервной копией или вашим экспортом.';
 
   @override
   String onboardingImporting(int imported, int total) {

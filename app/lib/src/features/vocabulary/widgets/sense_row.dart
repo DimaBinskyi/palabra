@@ -161,6 +161,14 @@ class SenseRow extends StatelessWidget {
   /// number means. Nothing here renders stability, difficulty or a retrievability
   /// percentage raw: a figure the user cannot interpret is either noise or a
   /// score, and this product has neither.
+  ///
+  /// **The lapse clause appears only when there are lapses.** It used to be
+  /// unconditional, so a word answered correctly three sessions running read
+  /// «… · 0 срывов» — a failure counter volunteered about a word that has never
+  /// failed, which is the shaming mechanic the brief forbids, and it turned the
+  /// most common state in the product into a scoreboard with a zero on it. When
+  /// the number is non-zero it stays, because there it is not a score but the
+  /// explanation for why an old word is still on a short interval.
   String? _scheduleLine(AppLocalizations l10n) {
     final unit = sense.unit;
     if (unit == null || unit.status != UnitStatus.active) return null;
@@ -171,17 +179,24 @@ class SenseRow extends StatelessWidget {
     if (unit.fsrsState == FsrsState.fresh) return l10n.wordCardScheduleFresh;
 
     final stability = l10n.daysCount(unit.fsrsStability.round());
-    final lapses = l10n.lapsesCount(unit.lapses);
+    final lapses = unit.lapses > 0 ? l10n.lapsesCount(unit.lapses) : null;
     final dueAt = unit.dueAt;
-    if (dueAt == null) {
-      return l10n.wordCardScheduleDueNow(stability, lapses);
-    }
 
     // Day granularity, measured from the START of today's review day, so a card
     // scheduled for tomorrow reads «через 1 день» at 09:00 and at 23:00 alike.
-    final days = ((dueAt - dayStartMs) / Duration.millisecondsPerDay).ceil();
-    return days <= 0
-        ? l10n.wordCardScheduleDueNow(stability, lapses)
+    // A unit with no `dueAt` is one waiting to come back, which is the same
+    // sentence as one that is due today — hence 0 rather than a third branch.
+    final days = dueAt == null
+        ? 0
+        : ((dueAt - dayStartMs) / Duration.millisecondsPerDay).ceil();
+
+    if (days <= 0) {
+      return lapses == null
+          ? l10n.wordCardScheduleDueNowNoLapses(stability)
+          : l10n.wordCardScheduleDueNow(stability, lapses);
+    }
+    return lapses == null
+        ? l10n.wordCardScheduleLineNoLapses(l10n.daysCount(days), stability)
         : l10n.wordCardScheduleLine(l10n.daysCount(days), stability, lapses);
   }
 
@@ -309,12 +324,12 @@ class _ExampleLine extends StatelessWidget {
           if (example.attribution case final attribution?)
             Padding(
               padding: const EdgeInsets.only(top: PalabraSpacing.xs),
-              child: Text(
-                attribution,
-                style: PalabraTypography.label.copyWith(
-                  color: PalabraColors.muted,
-                ),
-              ),
+              // Plain `label`, with no colour override. The override restated
+              // `label`'s own colour, which made it a no-op — and then an active
+              // harm the moment `label` moved to `mutedStrong` for contrast: it
+              // would have pinned the one line here that carries a licence
+              // obligation back under the 4.5:1 floor.
+              child: Text(attribution, style: PalabraTypography.label),
             ),
         ],
       ),

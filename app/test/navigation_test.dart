@@ -303,9 +303,16 @@ void main() {
       await pumpFrames(tester);
 
       // MEASURED against the shipped bundle: ranks 1–500 yield 496 importable
-      // lemmas, because four of them have no usable gloss at all.
+      // lemmas, because four of them have no usable gloss at all. The badge
+      // shows «99+» rather than 496: a four-digit backlog counter is the same
+      // guilt mechanic as the overdue count this app refuses to compute, and
+      // no larger number changes what the user does next.
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(navBadge('496'), findsOneWidget);
+      expect(navBadge('99+'), findsOneWidget);
+      expect(navBadge('496'), findsNothing);
+      // The count itself is still whole behind the cap — only its rendering is
+      // bounded.
+      expect(await services.triage.inboxIds(), hasLength(496));
       expect((await services.settings.read()).onboardingSeen, isTrue);
       await shutdown(tester);
     });
@@ -319,7 +326,9 @@ void main() {
       await pumpFrames(tester);
 
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(navBadge('496'), findsNothing);
+      // Nothing imported means no badge at all, capped or otherwise.
+      expect(navBadge('99+'), findsNothing);
+      expect(await services.triage.inboxIds(), isEmpty);
       final settings = await services.settings.read();
       expect(settings.onboardingSeen, isTrue);
       expect(settings.seedImportedRank, 0);

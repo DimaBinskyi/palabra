@@ -120,8 +120,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
     final shell = HomeShellScope.maybeOf(context);
     // Outside the shell — a widget test, or any future pushed route — there is
     // nothing to be behind, so the screen is always the selected one.
-    final selected =
-        shell == null || shell.selectedTab == HomeShell.captureTab;
+    final selected = shell == null || shell.selectedTab == HomeShell.captureTab;
     final prefill = shell?.pendingCaptureText;
 
     if (prefill == null) {
@@ -282,9 +281,21 @@ class _CaptureScreenState extends State<CaptureScreen> {
     _reset();
   }
 
+  /// Files a word the bundle has never heard of.
+  ///
+  /// **The translation is optional, and that is the point of the screen.** A
+  /// user who hears «chapuza» on a building site is capturing it BECAUSE they
+  /// do not know the Russian; this used to `return` on an empty gloss while
+  /// «Сохранить в инбокс» stayed enabled, so the one capture the app exists for
+  /// silently did nothing. An untranslated unit is filed, shown as
+  /// [AppLocalizations.captureNeedsGloss] in the Инбокс, and — because
+  /// `GlossText.isEmpty` makes it `UnitDefect.noUsableGloss` — skipped by
+  /// `ExerciseEligibility` rather than graded, until triage fills the meaning
+  /// in.
   Future<void> _captureManual(String word) async {
-    final gloss = _glossController.text.trim();
-    if (_busy || word.isEmpty || gloss.isEmpty) return;
+    // `word` comes from the query the lookup was run on, so it is empty only if
+    // this were called with no query on screen — which no build path does.
+    if (_busy || word.isEmpty) return;
     setState(() => _busy = true);
 
     final services = AppScope.of(context);
@@ -292,12 +303,56 @@ class _CaptureScreenState extends State<CaptureScreen> {
     try {
       final result = await services.capture.captureManual(
         word: word,
-        gloss: gloss,
+        gloss: _glossController.text.trim(),
         language: services.dictionary.lang,
       );
       await _attachSource(services, result);
       if (!mounted) return;
       _announce(l10n, word, result);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    _reset();
+  }
+
+  /// Captures a word the bundle HAS, whose every sense ships unusable.
+  ///
+  /// Correction B4's path, and it must not be [_captureManual]: that files a
+  /// second lemma under `partOfSpeech: 'unknown'` with `dataSource: user`,
+  /// throwing away the gender, IPA, frequency rank and part of speech the
+  /// bundle really holds and forking a word the user can then meet twice. So
+  /// the bundle enrichment is captured as itself and the translation — if the
+  /// user wrote one — is applied on top through `EditingRepository`, which is
+  /// exactly what `BundleBrowseBody._add` does.
+  Future<void> _captureBundled(LemmaEnrichment enrichment) async {
+    if (_busy) return;
+    final gloss = _glossController.text.trim();
+    setState(() => _busy = true);
+
+    final services = AppScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    try {
+      final result = await services.capture.captureSense(
+        enrichment: enrichment,
+        // Every lemma in the shipped bundle has at least one sense row; the
+        // fallback is for the shape of the type, not for a case the data
+        // produces.
+        sense:
+            enrichment.senses.firstOrNull ??
+            const SenseEnrichment(
+              gloss: '',
+              orderIndex: 0,
+              dataSource: DataSource.user,
+            ),
+      );
+      // Only when there is something to write: `editGloss` rejects an empty
+      // string, and capturing without a translation is legal here.
+      if (gloss.isNotEmpty) {
+        await services.editing.editGloss(senseId: result.senseId, gloss: gloss);
+      }
+      await _attachSource(services, result);
+      if (!mounted) return;
+      _announce(l10n, enrichment.text, result);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -311,10 +366,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// forking its review history. The context phrase is also the best cloze
   /// source the app has: `ClozeBuilder` prefers a sentence the user actually met
   /// over anything in the bundle.
-  Future<void> _attachSource(
-    PalabraServices services,
-    CaptureResult result,
-  ) {
+  Future<void> _attachSource(PalabraServices services, CaptureResult result) {
     final where = _contextController.text.trim();
     return services.capture.addSource(
       learningUnitId: result.learningUnitId,
@@ -488,8 +540,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
     // One line into the bundle browser, and nothing else. A grid of starter
     // chips was cut here (correction B5): four separate surfaces for "get more
     // words in" is three too many, and the browser is the permanent one.
-    final words =
-        int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
+    final words = int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
     final hasBundle = words > 0;
 
     return PalabraEmptyState(
@@ -548,7 +599,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
           // because the WORD is in the bundle and only its translation is not.
           // Rendering an empty list here is the one thing that must not happen.
           PalabraSectionLabel(l10n.captureNoGloss),
-          _buildManualFields(l10n, result.text),
+          _buildManualFields(l10n, onSave: () => _captureBundled(result)),
         ] else ...[
           PalabraSectionLabel(l10n.captureChooseSense),
           for (final sense in senses)
@@ -580,13 +631,25 @@ class _CaptureScreenState extends State<CaptureScreen> {
         SpanishText(query, size: SpanishTextSize.display),
         const SizedBox(height: PalabraSpacing.xs),
         PalabraSectionLabel(l10n.captureNotInDictionary),
-        _buildManualFields(l10n, query),
+        _buildManualFields(l10n, onSave: () => _captureManual(query)),
       ],
     );
   }
 
   /// The write-your-own path: a translation, an optional «где / от кого», save.
-  Widget _buildManualFields(AppLocalizations l10n, String word) {
+  ///
+  /// [onSave] rather than a word, because the two callers file the word in
+  /// genuinely different ways — a bundle miss becomes a new user lemma, a
+  /// bundle hit with no usable gloss keeps the bundle's own lemma — and the
+  /// fields in between are the same fields.
+  ///
+  /// **Both are savable with the translation blank.** The line under the field
+  /// says so: an empty field with no explanation reads as a required one, and
+  /// the user who most needs this screen is the one who cannot fill it in yet.
+  Widget _buildManualFields(
+    AppLocalizations l10n, {
+    required VoidCallback onSave,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -594,17 +657,22 @@ class _CaptureScreenState extends State<CaptureScreen> {
           controller: _glossController,
           style: PalabraTypography.gloss,
           textInputAction: TextInputAction.done,
-          decoration: InputDecoration(hintText: l10n.captureManualGlossHint),
-          onSubmitted: (_) => unawaited(_captureManual(word)),
+          decoration: InputDecoration(
+            hintText: l10n.captureManualGlossHint,
+            constraints: _fieldConstraints,
+          ),
+          onSubmitted: (_) => onSave(),
         ),
         const Divider(),
+        const SizedBox(height: PalabraSpacing.xs),
+        Text(l10n.captureGlossOptional, style: PalabraTypography.label),
         const SizedBox(height: PalabraSpacing.lg),
         _buildContextField(l10n),
         const SizedBox(height: PalabraSpacing.lg),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
-            onPressed: _busy ? null : () => unawaited(_captureManual(word)),
+            onPressed: _busy ? null : onSave,
             child: Text(l10n.captureSaveToInbox),
           ),
         ),
@@ -628,12 +696,28 @@ class _CaptureScreenState extends State<CaptureScreen> {
           style: PalabraTypography.gloss,
           textInputAction: TextInputAction.done,
           maxLines: 1,
-          decoration: InputDecoration(hintText: l10n.captureContextHint),
+          decoration: InputDecoration(
+            hintText: l10n.captureContextHint,
+            constraints: _fieldConstraints,
+          ),
         ),
         const Divider(),
       ],
     );
   }
+
+  /// The 44pt floor, applied to every field on this screen that is not the
+  /// headword one.
+  ///
+  /// The app-wide `inputDecorationTheme` is `isDense` with 8pt of vertical
+  /// padding, which renders a one-line field 39 logical pixels tall at text
+  /// scale 1.0 — under `PalabraSpacing.minTapTarget`, and a real miss for a
+  /// thumb even though it clears 44 at 2x and 3x. A minimum on the decorator
+  /// rather than a fixed height: at large text scales the field must still be
+  /// free to grow.
+  static const _fieldConstraints = BoxConstraints(
+    minHeight: PalabraSpacing.minTapTarget,
+  );
 
   /// Part of speech · rank · provenance, in that order of usefulness.
   String _metaLine(AppLocalizations l10n, LemmaEnrichment result) {
@@ -755,11 +839,7 @@ class _SenseTile extends StatelessWidget {
                 child: Text(sense.gloss, style: PalabraTypography.gloss),
               ),
               const SizedBox(width: PalabraSpacing.md),
-              const Icon(
-                Icons.add,
-                size: 18,
-                color: PalabraColors.terracotta,
-              ),
+              const Icon(Icons.add, size: 18, color: PalabraColors.terracotta),
             ],
           ),
         ),
@@ -782,6 +862,13 @@ class _RecentRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // A word can now be captured with no translation at all — that is the whole
+    // point of the manual path — and such a unit is skipped by every graded
+    // exercise (`UnitDefect.noUsableGloss`). So it says what it is waiting for
+    // rather than rendering a blank line the user has no reason to look at.
+    final needsGloss = GlossText.isEmpty(entry.gloss);
+
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -795,8 +882,14 @@ class _RecentRow extends StatelessWidget {
             SpanishText(entry.headword),
             const SizedBox(height: PalabraSpacing.xs),
             Text(
-              GlossText.display(entry.gloss),
-              style: PalabraTypography.gloss,
+              needsGloss
+                  ? l10n.captureNeedsGloss
+                  : GlossText.display(entry.gloss),
+              // The marker is a state, not a translation, so it is not set in
+              // the gloss face.
+              style: needsGloss
+                  ? PalabraTypography.label
+                  : PalabraTypography.gloss,
             ),
           ],
         ),

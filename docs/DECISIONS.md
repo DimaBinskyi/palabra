@@ -6,6 +6,377 @@ things change from it. Newest first.
 
 ---
 
+## Two decisions the owner still has to make
+
+Neither was taken by the build, because neither is an engineering decision. Both block a
+public release.
+
+**1. The licence of Palabra's own source code is unset.** There is **no `LICENSE` file at the
+repo root** and nothing in the code declares one. Under default copyright that means "all
+rights reserved" — nobody may copy, fork or redistribute the app, and the repository cannot
+be made public in any meaningful sense until this is answered. This is a business decision
+(it interacts with monetization, which is also deferred), so the build deliberately did not
+invent one. Note that it is **independent** of the bundled dictionary's licence: the data is
+CC BY-SA 4.0 by force of Wiktionary's share-alike, which is a consequence, not a choice
+(see [`legal/BUNDLE_LICENSE.md`](legal/BUNDLE_LICENSE.md)); the *code* is unconstrained by it,
+since the dictionary is an aggregated data file, not a derivative of the source.
+
+**2. Nothing has ever run on a phone.** An Android **release APK does build** (66.1 MB), and
+the two claims that can be checked without a device were checked against the *packaged*
+manifest at
+`build/app/intermediates/packaged_manifests/release/processReleaseManifestForPackage/AndroidManifest.xml`,
+not against the source one: **zero `android.permission.INTERNET`** (so `tools:node="remove"`
+really survives the manifest merger) and the **`TTS_SERVICE` query present** at
+`targetSdkVersion="36"`.
+
+What has NOT happened is installing that APK on a phone and using it. `flutter doctor` still
+reports `cmdline-tools` missing and the SDK licences unaccepted, and iOS has not been built
+at all — a missing Xcode platform component blocks `flutter build ios --no-codesign`.
+**macOS is the only platform this app has actually run on.** Everything that needs a real
+device to observe — whether Android resolves a Spanish TTS voice, whether the Literata
+fallback looks right on a phone that has no Georgia, whether `dataExtractionRules` actually
+fires on restore — is still verified by reading. Someone must accept the licences, run
+[`tools/verify_release.sh`](../tools/verify_release.sh) against a release build, and spend a
+day using the app on a phone before any of that is worth anything.
+
+---
+
+## 2026-08-14 — MVP built: what shipped, and every deviation from what was written
+
+**State:** the app builds and runs (verified on macOS: onboarding and the four-tab shell by
+screenshot). `flutter analyze` is clean; **603 tests pass, 1 skipped**. Flutter 3.47.0,
+drift 2.34, schema v2 with a tested v1→v2 migration.
+
+Every number below is read from the **shipped bundle's `meta` table** or measured against the
+shipped artifact. Where a planning document quoted a different figure, the measured one wins
+and the difference is called out.
+
+### 1. Conjugation units are created at PROMOTION, not at capture
+
+*Resolves the question the 2026-08-13 entry deliberately left open. The locked 2026-06-26
+"auto-create, no per-form picking" decision is preserved — only the timing moved.*
+
+Capture still copies a verb's six `presente` reference rows into the user DB. It no longer
+creates learning units for them. `PromotionService` creates them at promotion, directly as
+`active` (never `inbox`), due one day behind the parent sense, gated by
+`AppSettings.autoConjugationOnPromote` (default true) plus a per-verb switch on the word card.
+
+The arithmetic that decides it: the bundle carries **2850 presente forms across 475 verbs**.
+Under the old timing, importing the full seed would have put **2799 sense rows + 2850 form
+rows = 5649** items in the Inbox, over half of them `hablo`/`hablas`/`habla`. The Inbox is a
+queue of *decisions*; a row that carries no decision is noise, and no human should be asked
+2850 times whether they want the first-person singular of a verb they just said yes to.
+
+`_upgradeV1ToV2` hard-deletes the conjugation units the old capture path had already written
+to the Inbox — hard, not soft, because `deleted_at` does not exempt a row from the new unique
+index, and because that data never left the owner's phone.
+
+### 2. FSRS is VENDORED into the repo, not taken as a dependency
+
+`fsrs` is **not** in `pubspec.yaml` and must not be added. The algorithm lives at
+[`app/lib/src/domain/srs/fsrs/fsrs_algorithm.dart`](../app/lib/src/domain/srs/fsrs/fsrs_algorithm.dart)
+as a marked copy of `fsrs` 2.0.1, with its provenance and re-sync recipe in `VENDORED.md`
+next to it.
+
+Why: the port needs patching, and **five behavioural differences** separate dart-fsrs 2.0.1
+from py-fsrs 6.3.2 — the reference implementation. Each patch is marked `// PALABRA-PATCH Pn`
+in the source:
+
+- **P1** — the short-term stability floor must include `Hard`
+  ([py-fsrs PR #155](https://github.com/open-spaced-repetition/py-fsrs/pull/155), in 6.3.2).
+  Measured, not assumed: a Good followed by a Hard one minute later drops stability
+  **3.2602 → 1.6644 (−48.9%)** under dart-fsrs 2.0.1's own defaults and **2.3065 → 1.3334
+  (−42.2%)** under the weights we actually ship; patched, S is unchanged in both. Palabra
+  requeues a failed card at `index + 4` *within the same session by design*, so this is not an
+  edge case, it is the normal path for every word the user is currently struggling with — the
+  unpatched algorithm would punish them for the extra practice.
+- **P2** — the mean-reversion anchor `D0(Easy)` must be computed unclamped (**−4.7716**, not
+  the clamped 1.0). Clamping moves the attractor of the entire difficulty series by 5.77, on
+  every review, forever.
+- **P3** — py-fsrs 6.3.2's retuned FSRS-6 weights, replacing dart-fsrs's older FSRS-5-era set
+  (initial stability for Good: 2.3065 vs 3.2602).
+- **P4** — the first-review guard is `||`, not `&&`; upstream's `&&` throws on a card with
+  exactly one of stability/difficulty set, which is the branch every `fresh` unit takes.
+- **P5** — `Random?` on the public constructor, so a session is reproducible from a seed
+  without calling a `@visibleForTesting` member from `lib/`.
+
+The "just pass different parameters" workaround was rejected as **silently unfaithful**: it
+fixes P3 and nothing else, while P1, P2 and P4 are code paths, not numbers — the app would
+claim FSRS-6 conformance while computing something else. Conformance is pinned by
+`test/srs/fixtures/fsrs_vectors.json`, generated by py-fsrs 6.3.2 itself
+([`tools/fsrs-vectors/`](../tools/fsrs-vectors/)), and `fsrs_conformance_test.dart` asserts our
+weight constant is literal-equal to the vector file's.
+
+**MIT obligation, and it is ours now.** The vendored file carries
+`Copyright (c) 2022 Open Spaced Repetition` and MIT requires the notice to travel with the
+copy. It ships as `app/assets/legal/MIT-fsrs.txt`, registered through `LicenseRegistry` in
+`main.dart` so it appears in the app's own «Лицензии» screen. Copying the file did not create
+that obligation — it made an existing one visible.
+
+### 3. Grade derivation: what the user did, never what they say they felt
+
+The grade is derived from correctness, tolerance tier, retries, hints and speed. Rules are
+evaluated strictly in order and `grade_derivation_test.dart` pins the order and every
+threshold, so changing 6s to 7s fails a test instead of silently reshaping every schedule.
+
+- **Slow thresholds, per exercise:** mcProduction 5s · mcRecognition 6s · conjugationDrill 9s ·
+  typedProduction 10s · cloze 12s, plus 300 ms per character over six for typed types, capped
+  at 2×.
+- **A sub-350 ms answer writes nothing at all** — no ReviewLog, no FSRS call, requeue. No
+  human reads four Russian glosses in 350 ms; letting a fat-finger count as a fast correct
+  would push the word weeks into the future.
+- **`durationMs` is clamped at 120 s for grading and stored raw**, and the timer excludes
+  audio playback.
+- **Typed answers subtract time-to-first-keystroke** (capped at 8 s). A Russian speaker's
+  phone sits in the Cyrillic layout, so every typed Spanish answer begins with a layout
+  switch; charging the user for it would mark them slow for their own keyboard.
+- **`ñ` is never folded.** `año`/`ano` is not a typo, and treating it as one is the single
+  most embarrassing thing this app could do.
+- **Tolerance tiers are Hard, never Again:** `accentOnly`, `typo` (edit distance 1, guarded so
+  that a typo landing on another word the user already knows counts as wrong), and `synonym`
+  (matched on Russian gloss prefix keys).
+
+**Deviation NOT taken, deliberately.** A design proposed that `accentOnly` should be `Again`
+*in conjugation drills specifically*. It is not implemented: it contradicts the locked
+2026-07-10 rule that accent tolerance counts as Hard, and grading the same miss differently
+depending on which screen it happened on is not a rule a user can learn. If accent precision
+in drills ever matters, the fix is to stop offering accent tolerance for that exercise, not
+to harden the grade behind the user's back.
+
+### 4. Scheduling: one `due_at`, two predicates, two independent pacing knobs
+
+- **Two due predicates on one column.** `learning`/`relearning` are due by exact instant with
+  20 minutes of learn-ahead (their steps are measured in minutes and must mean minutes inside
+  a 3–8 minute session). `fresh`/`review` are due by day. When FSRS returns a card in `review`,
+  the stored `due_at` is **snapped back to the day cutoff** — otherwise a card reviewed at
+  09:00 and scheduled "+2 days" is due at 09:00 two days later, and an 08:00 studier is a day
+  late forever. The predicate lives in exactly two places that must agree, `PalabraScheduler.isDue`
+  and the queue SQL, and the SQL takes its bounds from the scheduler rather than reimplementing them.
+- **Day cutoff 04:00 local** (`AppSettings.dayCutoffHour`), so a 01:30 session belongs to the
+  evening it started in.
+- **`dailyNewUnitLimit` = 10** throttles *introductions*, via `IntroductionScheduler`, which
+  derives a fresh unit's queue position from a live `COUNT(*)` and needs no new table. The
+  review queue enforces the same budget a second time, per day, because fresh units are due
+  by day: without that, a skipped day piles them up and the ~50-card session promise breaks
+  immediately.
+- **`dailyReviewLimit` = 40** caps review-state units in a session, oldest-due-first. Maximum
+  session ≈ 50 cards.
+- **The overdue count is never displayed anywhere.** Three weeks away must produce a normal
+  session, not «412 просрочено» — the exact guilt mechanic the brief forbids. `review_queue.dart`
+  does not even compute it.
+- **Leeches at 6 lapses, never auto-suspended.** A flagged unit surfaces its `Source` context
+  («где / от кого») on a lapse to re-anchor the memory differently. Dismissing the suggestion
+  starts a refractory of four further lapses — which is why `leech_flagged_at_lapses` stores a
+  count and not a boolean.
+
+### 5. The seed comes from the BUNDLE. `seed_inbox.tsv` is not shipped — **deviation**
+
+*Contradicts `DATA_MODEL.md`, which promised «First launch additionally loads
+`seed_inbox.tsv`». That sentence is now corrected there.*
+
+All 2920 bundle lemmas carry `in_seed = 1` with ranks 1–2920, so the TSV is a strict
+duplicate — and a **lossier** one: its gloss column is a `;`-join, so `ir` reads
+«идти; ехать» in the TSV where the bundle holds three separate senses (идти / ехать /
+собираться). Importing it would collapse meanings on day one, which is precisely what a
+sense-level model exists to prevent. The file stays in the repo as a pipeline artifact and is
+no longer registered in `pubspec.yaml` assets.
+
+**First run asks**, rather than deciding for the user: «500 самых частых» (default) · «Все
+2920» · «Пока ничего». Measured against the shipped bundle: ranks 1–500 yield **496**
+importable lemmas and the full list yields **2799**, because **121 senses ship with an empty
+gloss** and each is its lemma's only sense — a word the app cannot ask about is skipped rather
+than imported and silently graded Again. Everything lands as `inbox`, never straight into SRS.
+The progress line reports the real number, not the round one.
+
+Promotion arithmetic, for the strings that quote it: promoting the 500-slice creates
+496 + 690 = **1186** units (115 of those lemmas are verbs with conjugations); promoting
+everything creates 2799 + 2850 = **5649**. At 10 introductions a day the confirm sheet can
+therefore state an honest last date instead of a reassuring lie.
+
+`BundleBrowseScreen` in the Словарь tab is the permanent path to the rest, backed by a
+`DismissedLemmas` table for «я это уже знаю».
+
+### 6. Bundle v2: example sentences and grammatical gender
+
+Rebuilt 2026-08-13 (`bundle_version = 2`, `built_at = 2026-08-13T15:14:22Z`, 1,413,120 bytes
+≈ 1.35 MB). Counts from `meta`:
+
+| | |
+| --- | --- |
+| lemmas / senses | 2920 / 5272 (5151 with a usable gloss) |
+| conjugation forms | 2850 across 475 verbs (485 verb lemmas exist; 10 have no generated forms) |
+| example sentences | **512**, on 494 senses / 360 lemmas; 498 translated; **352 carry a blank** |
+| gender filled | **1695** (868 masc · 807 fem · 20 common), 1004 cross-checked |
+| IPA | 1438 lemmas |
+| provenance | 2716 open-data · 204 ai-filled |
+
+**Examples** attach to the **sense**, not the lemma — which meaning a sentence illustrates is
+the whole point of a sense-level model. The blank is stored as a **span**
+(`blank_start` inclusive / `blank_end` exclusive) rather than a pre-rendered `___` string:
+the graded answer is the *surface form found in the sentence* (`hago`, not `hacer`), and only
+a span preserves it. The blank renders as a fixed-width `_____` regardless of the answer's
+length, because answer length is a free hint, and since our grade is derived from correctness
+and speed rather than self-rated, a free hint does not merely flatter the user — it corrupts
+the scheduler's input.
+
+**Cloze coverage from open data is thin, and that is the honest number:** 360 of 2920 lemmas
+(12.3%) have any example at all and only **265 (9.1%)** have one with a usable blank. Planning
+documents quoted 514 sentences / 362 lemmas / 12.4%; the shipped artifact says 512 / 360 /
+9.1% cloze-ready. No sentence is ever invented — a generated filler would need a runtime LLM,
+which this app does not have and will not get — so cloze is simply ineligible for ~91% of
+lemmas at first, and **the user's own captured context phrases are the mechanism that raises
+it**.
+
+**Gender was added** because for a Russian speaker learning Spanish it is one of the densest
+error classes, the column already existed and was permanently null. It is derived from the
+dump's `categories` with a suffix fallback, and the pipeline self-test asserts the two
+derivations never disagree. 229 nouns still have no gender; the pipeline leaves them null
+rather than guessing.
+
+### 7. PDF import is **CUT** — deviation, and a reversal
+
+*This reverses the 2026-06-26 "MVP scope: add PDF import" decision and removes step 6 from
+the README build order. The dev-time OCR pipeline that BUILT the bundle is untouched.*
+
+Four reasons, in order of weight:
+
+1. **Licensing.** A runtime lemmatiser needs a surface-form → lemma index, and the usable open
+   ones are **ODbL** — a second, incompatible share-alike obligation attached to the same
+   shipped artifact that is already CC BY-SA. One file cannot honestly carry both.
+2. **The network claim.** `pdfrx` pulls `http` and `url_launcher` into the dependency graph of
+   an app whose headline promise is that it makes no network calls. `no_network_test.dart`
+   fails on exactly this, at any depth of `pubspec.lock`, and that guard is worth more than
+   the feature.
+3. **Toolchain risk.** PDFium native builds are unvalidated here (see the Android note above),
+   and the pure-Dart alternative is commercially licensed.
+4. **It would find almost nothing.** Decisive, and easy to miss: **the bundle was built from
+   the owner's four textbooks**. Importing those same PDFs into the app yields essentially no
+   new words — the feature's first and best test case is the one case where it returns an
+   empty list.
+
+Cut with it: the `lemma_form` index, `ipa_fill.py`, both import-candidate tables, both
+screens, `pdfrx` and `file_picker`. Kept from that design: the bundle v2 `example` table and
+the four `ExampleSentences` columns. `SourceKind.pdfImport` stays in the enum — removing an
+enum value is a migration for nothing, and a future import would want it back.
+
+### 8. The listening exercise ships **opt-in**, not cut — deviation
+
+*The synthesised plan cut it outright; that is reversed here.*
+
+Cutting it while keeping TTS as a tap-to-hear affordance was inconsistent: both use the same
+system voice, and if Android's TTS can fetch a voice over the network then the tap-to-hear
+button has the same property. Resolution: `listening` ships as a sixth exercise type, eligible
+only when `TtsService.isAvailable`, with **weight 0 at every stage of the default mix** —
+reachable only by explicitly choosing it in the mode selector. The user opts in knowingly and
+the default graded loop still never plays audio by itself.
+
+The availability probe branches by platform: `isLanguageInstalled` is Android-only in
+flutter_tts 4.2.5 and raises `MissingPluginException` on iOS, which a naive `catch → false`
+would turn into "TTS is permanently invisible on iPhone".
+
+The copy discipline that follows: the app may claim **it makes no network calls**, and must
+not claim that no network activity can result from using it. A user-tapped Android system
+voice is the OS's business, not ours, but pretending otherwise is a claim a user can catch.
+
+### 9. UI stack: nothing that could be a package is one
+
+- **No state-management package.** Drift `.watch()` streams + one `PalabraAsync<T>` wrapper +
+  `ChangeNotifier`/`InheritedNotifier` for the single genuinely ephemeral thing (the review
+  session). Every list in this product is a projection of the user DB and drift already gives
+  an auto-invalidating stream per query; a state package would be a second cache over a cache
+  that is already correct.
+- **No `go_router`.** It earns its keep with web URLs, deep links and redirect guards, none of
+  which exist here. Plain `Navigator` behind typed `PalabraRoutes` helpers; two routes need to
+  return a value, which `Navigator.push<T>` gives for free. The future Siri/Share-Sheet entry
+  points deliver a *string* over a method channel, handled by `HomeShellScope.captureText`,
+  not by URL parsing.
+- **Four tabs, capture as home:** 0 Слово · 1 Сегодня · 2 Инбокс · 3 Словарь, settings behind
+  a gear. Lazily materialised `IndexedStack`; deep routes pushed on the root navigator.
+- **Russian UI via ARB + gen_l10n**, one `app_ru.arb`, locale forced to `ru`. Code, comments
+  and docs stay English.
+- **Light theme only.** `darkTheme` points at the light theme deliberately: without it a phone
+  in dark mode gets Material's default dark scheme, which is not this product's palette.
+- **Bundled Literata + Inter as committed OFL assets** (variable fonts, true italic
+  mandatory). **`google_fonts` is permanently forbidden** — it fetches over HTTP on first use.
+  This was a correctness bug, not polish: the previous theme asked for `Georgia` with a
+  `Literata` fallback and **neither exists on Android**, so "Spanish words are always italic
+  serif" — the single most identity-defining rule in the product — silently evaporated on half
+  of target devices.
+- **IPA renders in Inter, and that is a constraint, not a style choice.** Measured against the
+  shipped bundle: of the 1438 lemmas carrying IPA, **Literata is missing 22 of the characters
+  they use** — ɾ (443 occurrences), ʎ, ɣ, ʃ, ɲ, ʝ, the U+0361 tie bar and 15 more — so **37%
+  of the bundle's IPA strings would render as tofu** in the serif. Inter lacks only six
+  combining diacritics, affecting 3%, and `PalabraTypography.ipaFallback` exists for exactly
+  those six.
+- **A grep test fails the build** if any file under `lib/src/features/**` constructs a raw
+  `TextStyle`, `Color(0x` or `fontFamily:`. Crude, but with one developer and no design review
+  it is the only mechanism that holds.
+
+### 10. Local export/import is the only recovery path
+
+There is no server and no sync, so the copy on the phone is the only copy of the archive in
+existence. Two layers, and both are needed:
+
+1. **Platform backup, made correct.** Android `dataExtractionRules` + `fullBackupContent`
+   including the user DB and *excluding* the regenerable 1.35 MB dictionary copy (it was being
+   backed up pointlessly against the user's iCloud quota); iOS `NSURLIsExcludedFromBackupKey`
+   via a ~20-line MethodChannel; a WAL checkpoint on `AppLifecycleState.paused`.
+2. **A user-driven `.palabra` zip** through the system share sheet. The database is produced
+   by `VACUUM INTO`, never by copying the file — a live WAL-mode database keeps recent writes
+   in a sidecar, so a plain copy is silently missing the last session, for exactly the user who
+   needed a backup. **Import replaces, never merges**, behind a typed confirmation and an
+   automatic pre-import safety copy: reconciling two divergent FSRS schedules needs the sync
+   machinery this product deliberately does not have, and a merge that guesses produces review
+   histories that are wrong in ways nobody can see.
+
+**The trade-off is said out loud rather than hidden.** Settings opens with «Все ваши слова
+хранятся только на этом устройстве. Ни один байт не уходит в сеть. Резервная копия — на вас.»
+immediately above the export button and the date of the last export. Stating the weakness next
+to the fix converts it into the strongest trust signal the app has; a one-time scary modal is
+dismissed and forgotten, and saying nothing leaves a total silent failure mode.
+
+### 11. Identity, licensing and attribution
+
+- **App identity is `com.koolzone.palabra`** on both platforms (it was the Flutter template
+  default before).
+- **The whole bundle is redistributed under CC BY-SA 4.0**, including the 204 ai-filled senses
+  and the algorithmically generated conjugations we own outright. Mixing licences inside one
+  SQLite file would produce an artifact nobody downstream could reason about; putting all of it
+  under the strictest applicable term costs nothing and makes the file unambiguous. Details and
+  the compliance checklist: [`legal/BUNDLE_LICENSE.md`](legal/BUNDLE_LICENSE.md).
+- **Attribution is offline.** The full CC BY-SA 4.0 text ships as an asset, because an app that
+  makes no network calls cannot satisfy attribution with a URL. Source URIs are rendered as
+  *selectable text, never tappable links* — a link that launches a browser would break the
+  no-network promise on the one screen whose entire subject is honesty.
+- **Copy discipline that is factually load-bearing:** `frequency_rank` comes from the owner's
+  *Nuevo español en marcha* A1–A2 textbooks, so every UI string says «частых в учебниках
+  A1–A2» and never «самых частых слов испанского». `pizza` sits at rank 1500 in this bundle,
+  which makes the broader claim visibly false the first time anyone scrolls the browser.
+
+### 12. Cut from this push, with reasons
+
+| Cut | Why |
+| --- | --- |
+| **PDF import** | See §7. Reverses 2026-06-26. |
+| **Audio & photo capture, geolocation** | The `Source` columns exist and are written by nothing. Each needs a permission prompt, a media lifecycle and a backup story; shipping the columns keeps the schema honest without shipping half a feature. **Consequence, stated plainly: the brief's "contextual return" is materially thinner than designed — a text-only «где / от кого» line instead of the speaker's voice.** |
+| **Notifications** | A daily reminder is the first step toward the streak-guilt mechanic the brief forbids, and the product's promise is a quiet archive. Nothing about the SRS needs a push. |
+| **Dark mode** | The palette is the identity (terracotta, cream, espresso) and a dark variant is a second design system to keep correct, not a colour flip. |
+| **Statistics dashboard** | Every number it would show is a scoreboard. `ReviewLogs` keeps the raw history, so an honest version can be built later from real data instead of guessed metrics. |
+| **Sync / accounts / server** | Unchanged from 2026-06-26. Export/import is the recovery story. |
+| **Rolling weekly snapshots** | Disk cost and a second restore path for a case the export already covers. |
+| **`StarterChips` triage UI** | Four separate surfaces for "get more words in" is three too many. One line on the capture empty state links into the bundle browser. |
+| **`BundleSyncService` + `AppSettings.bundleDataVersion`** | A new bundle only ever arrives with a new app version, which always carries a migration — so the example backfill lives in `onUpgrade` and the version column is unnecessary state to keep in step. |
+
+### 13. Already recorded on 2026-08-13, restated because the code depends on both
+
+`frequency_rank` lives on **Lemma**, not Sense (frequency is computed per lemma; no per-sense
+data exists to fill a Sense-level column with), and `part_of_speech` is **free text**, not an
+enum (the bundle inherits Wiktionary's open-ended, multi-valued tagging: 27 distinct values,
+of which 129 lemmas carry a multi-valued one — `adj|noun` alone on 83 of them; a closed enum
+would mean discarding real data).
+
+---
+
 ## 2026-08-13 — App scaffolded; repo layout and toolchain
 
 **Built:** the Flutter app now exists and runs. Drift schema for the whole data model,
@@ -26,6 +397,9 @@ which the native plugins need. To use them: `export PATH="/opt/homebrew/bin:$PAT
 `status = inbox` (six extra Inbox rows per verb). Whether they should instead appear on
 *promotion*, and whether promoting a verb should cascade to its forms, is a question for the
 triage step (build order #5) — the answer depends on how triage actually feels to use.
+
+> **RESOLVED 2026-08-14: at promotion, cascading.** See §1 of the 2026-08-14 entry. Capture no
+> longer creates conjugation units at all; the migration deletes the ones it already made.
 
 ## 2026-07-10 — Free-first, fully-bundled architecture (no servers)
 
@@ -53,6 +427,10 @@ candidates); plus 2850 presente conjugation forms across 475 verbs (algorithmic,
 `conjugation` table). Pipeline: [`tools/dictionary-pipeline/`](../tools/dictionary-pipeline/).
 Data-side build complete; app-side pending Flutter SDK install.
 
+> **Superseded 2026-08-13 by bundle v2** (examples + gender, 1.35 MB) and **2026-08-14:
+> `seed_inbox.tsv` is NOT shipped** — the seed import reads the bundle instead, because the
+> TSV is a lossier duplicate of it. See §5 and §6 of the 2026-08-14 entry.
+
 ## 2026-07-10 — Review: grading derived from result; exercise types + mix mode
 
 **Decision:** FSRS grade is **derived from the test result** (correct+fast → Good,
@@ -65,7 +443,19 @@ drill. Plus a **mode selector** and a default **mix mode** (per due unit, pick a
 eligible type; new units favor easier types, matured units harder ones). All offline,
 free. Recognition is delivered as multiple-choice (auto-gradable). See the design spec.
 
+> **As shipped (2026-08-14):** all six exist; **listening carries weight 0 in the default
+> mix** and is reachable only through the mode selector (§8). "Typo/accent tolerance counts
+> as Hard" survived intact, including in conjugation drills, where a proposal to harden it to
+> Again was rejected (§3). Difficulty grows *within* a type by stage (cloze choice→typed at
+> master, conjugation choice→typed at consolidate) rather than by adding enum values.
+
 ## 2026-06-26 — MVP scope: add PDF import
+
+> **REVERSED 2026-08-14 — PDF import is CUT.** Licensing (an ODbL lemma-form index on a
+> CC BY-SA artifact), the network claim (`pdfrx` pulls `http` + `url_launcher`), unvalidated
+> native builds, and the fact that the bundle was built from the very PDFs it would import.
+> Full reasoning in §7 of the 2026-08-14 entry. Dev-time OCR is unaffected. The "import
+> candidate tables" this entry promised were never built and are gone from `DATA_MODEL.md`.
 
 **Decision:** Add **PDF upload / import** to the MVP (V1) capture sources.
 
@@ -90,6 +480,12 @@ than audio (no STT) and the same pipeline later serves recordings/photos. Adds a
 **Guardrail (important):** auto-creating units for *all* tenses would flood the SRS deck (dozens
 of forms per verb). MVP generates **presente indicative only** (6 forms/verb), matching the brief.
 When more tenses are enabled later, add a cap or a per-tense toggle so the deck stays manageable.
+
+> **Still stands; only the TIMING moved (2026-08-14).** "When a verb is added" now means *when
+> its sense is promoted*, not when it is captured: the units are created directly as `active`,
+> one day behind the parent, and never enter the Inbox. Auto-creation with no per-form picking
+> is unchanged, and there is now a settings toggle plus a per-verb switch. See §1 of the
+> 2026-08-14 entry.
 
 ---
 
@@ -151,6 +547,10 @@ SM-2 or a custom algorithm.
 (e.g. an `fsrs` package) or port the reference algorithm. Default parameters at first;
 per-user optimization is a later optimization, not MVP.
 
+> **Settled 2026-08-14: VENDORED, not depended on.** `fsrs` never enters `pubspec.yaml`; the
+> algorithm is a marked copy with five patches that bring it in line with py-fsrs 6.3.2, and
+> the MIT notice ships in-app. See §2 of the 2026-08-14 entry.
+
 ---
 
 ## 2026-06-26 — Sync: none for MVP (supersedes brief §6 "iCloud sync")
@@ -179,5 +579,11 @@ sync design before there's a product to sync.
 
 ## Open (not yet decided)
 
+- **The licence of the app's own source code** — no `LICENSE` file exists; see the block at
+  the top of this file. Blocks publishing the repository.
+- **The Android toolchain** — unconfigured, never built; see the block at the top of this
+  file. Blocks any Android release claim.
 - **Groups server layer** — out of scope until sync exists (see sync decision above).
 - **Auth & monetization** — deferred; MVP is local, no auth.
+- **Media capture (audio / photo / place)** — the `Source` columns are shipped and unwritten.
+  Deciding this decides how close the product gets to the brief's "contextual return".

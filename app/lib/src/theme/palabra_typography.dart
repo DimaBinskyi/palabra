@@ -98,13 +98,18 @@ abstract final class PalabraTypography {
   );
 
   /// Meta lines, section labels, hints.
+  ///
+  /// [PalabraColors.mutedStrong], not `muted`: at 12pt this is body-sized text
+  /// by WCAG's reckoning (large starts at 18pt) and `muted` reads 3.91:1, under
+  /// the 4.5:1 AA floor. 42 call sites take this style, which makes it the
+  /// single largest piece of small print in the product.
   static const label = TextStyle(
     fontFamily: sans,
     fontFamilyFallback: sansFallback,
     fontSize: 12,
     height: 1.3,
     letterSpacing: 0.6,
-    color: PalabraColors.muted,
+    color: PalabraColors.mutedStrong,
   );
 
   /// A label that has to be read rather than skimmed — section headers above
@@ -131,12 +136,17 @@ abstract final class PalabraTypography {
   );
 
   /// Pronunciation. See [ipaFallback] for why this is the sans and not the serif.
+  ///
+  /// [PalabraColors.mutedStrong] at 14pt, for the reason given on [label] — and
+  /// with more at stake: an IPA string is a sequence of unfamiliar glyphs the
+  /// reader cannot reconstruct from context the way they can a half-legible
+  /// word.
   static const ipa = TextStyle(
     fontFamily: sans,
     fontFamilyFallback: ipaFallback,
     fontSize: 14,
     height: 1.3,
-    color: PalabraColors.muted,
+    color: PalabraColors.mutedStrong,
   );
 
   /// A fully populated [TextTheme] so stock `ListTile`, `AlertDialog`,
@@ -225,12 +235,14 @@ abstract final class PalabraTypography {
       height: 1.4,
       color: PalabraColors.espresso,
     ),
+    // 13pt, so `mutedStrong` again — this is where Material puts `SnackBar`
+    // supporting text and dialog subtitles, which nobody passes a style to.
     bodySmall: TextStyle(
       fontFamily: sans,
       fontFamilyFallback: sansFallback,
       fontSize: 13,
       height: 1.4,
-      color: PalabraColors.muted,
+      color: PalabraColors.mutedStrong,
     ),
     // Button labels land here.
     labelLarge: TextStyle(

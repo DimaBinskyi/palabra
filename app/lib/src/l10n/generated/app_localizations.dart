@@ -313,7 +313,7 @@ abstract class AppLocalizations {
   /// No description provided for @captureStarterTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Начните с частых слов'**
+  /// **'Начните с частых слов из учебников A1–A2'**
   String get captureStarterTitle;
 
   /// No description provided for @captureBundleLink.
@@ -351,6 +351,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'перевод из модели'**
   String get captureAiFilledMark;
+
+  /// Sits under the manual translation field. A word the user cannot yet translate is precisely the word they are capturing, so saving works with this field empty — and the screen has to say so, or an empty field reads as a required one.
+  ///
+  /// In ru, this message translates to:
+  /// **'перевод можно не писать — уточните его потом, в инбоксе'**
+  String get captureGlossOptional;
+
+  /// Marks a row of the Инбокс preview that was captured without a translation. Such a unit is never asked in a graded session (UnitDefect.noUsableGloss), so the queue has to show which words are still waiting on a meaning.
+  ///
+  /// In ru, this message translates to:
+  /// **'нужен перевод'**
+  String get captureNeedsGloss;
 
   /// No description provided for @inboxTitle.
   ///
@@ -421,7 +433,7 @@ abstract class AppLocalizations {
   /// No description provided for @inboxSortFrequency.
   ///
   /// In ru, this message translates to:
-  /// **'по частоте'**
+  /// **'по частоте в учебнике'**
   String get inboxSortFrequency;
 
   /// No description provided for @inboxSortOldest.
@@ -619,7 +631,7 @@ abstract class AppLocalizations {
   /// No description provided for @dictionarySortFrequency.
   ///
   /// In ru, this message translates to:
-  /// **'по частоте'**
+  /// **'по частоте в учебнике'**
   String get dictionarySortFrequency;
 
   /// No description provided for @dictionarySortDifficulty.
@@ -915,6 +927,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'ждёт возвращения · держится ~{stability} · {lapses}'**
   String wordCardScheduleDueNow(String stability, String lapses);
+
+  /// wordCardScheduleLine for a word that has never been forgotten. The lapse clause is omitted rather than set to zero: «0 срывов» on a word with no lapses volunteers a failure count nobody asked for, which is the shaming mechanic the brief forbids.
+  ///
+  /// In ru, this message translates to:
+  /// **'следующее повторение через {days} · держится ~{stability}'**
+  String wordCardScheduleLineNoLapses(String days, String stability);
+
+  /// wordCardScheduleDueNow for a word that has never been forgotten. See wordCardScheduleLineNoLapses.
+  ///
+  /// In ru, this message translates to:
+  /// **'ждёт возвращения · держится ~{stability}'**
+  String wordCardScheduleDueNowNoLapses(String stability);
 
   /// No description provided for @wordCardPostponed.
   ///
@@ -1234,10 +1258,10 @@ abstract class AppLocalizations {
   /// **'Настройки'**
   String get settingsTitle;
 
-  /// Opens the screen, immediately above the export button. The honest truth is that the archive dies with the phone; saying it next to the fix is what turns the weakness into the trust signal.
+  /// Opens the screen, immediately above the export button. The honest truth is that the archive dies with the phone; saying it next to the fix is what turns the weakness into the trust signal. The claim is scoped to THE APP («само приложение в сеть не ходит»), never to all network activity: the app deliberately opts its database into platform backup, the export leaves through the system share sheet, and Android's system TTS may fetch a voice. Naming the two exits is what makes the sentence survive a user checking it.
   ///
   /// In ru, this message translates to:
-  /// **'Все ваши слова хранятся только на этом устройстве. Ни один байт не уходит в сеть. Резервная копия — на вас.'**
+  /// **'Все ваши слова хранятся на этом устройстве, и само приложение в сеть не ходит. Отсюда они уходят только двумя путями, и оба выбираете вы: системная резервная копия (Google One или iCloud) и файл, который вы экспортируете сами. Позаботиться о копии — на вас.'**
   String get settingsHonesty;
 
   /// No description provided for @settingsExport.
@@ -1678,16 +1702,16 @@ abstract class AppLocalizations {
   /// **'С чего начать'**
   String get onboardingTitle;
 
-  /// No description provided for @onboardingBody.
+  /// The second sentence is the fix for a hierarchy that read as «take our list, or dismiss this screen». The product's whole difference from a course is that the user learns their OWN words, so the empty start is named as an equal path in the copy as well as in the layout.
   ///
   /// In ru, this message translates to:
-  /// **'В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2.'**
+  /// **'В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2. Начать можно с них или сразу со своих слов — это равные пути.'**
   String onboardingBody(int count);
 
-  /// No description provided for @onboardingSeed500.
+  /// MUST carry «из учебников A1–A2». frequency_rank is derived from the owner's Nuevo español en marcha A1–A2 books, not from a corpus of Spanish: pizza sits at rank ~1500, so «500 самых частых» on its own is falsifiable by scrolling the bundle browser for five seconds.
   ///
   /// In ru, this message translates to:
-  /// **'500 самых частых'**
+  /// **'500 самых частых из учебников A1–A2'**
   String get onboardingSeed500;
 
   /// No description provided for @onboardingSeedAll.
@@ -1696,10 +1720,10 @@ abstract class AppLocalizations {
   /// **'Все {count}'**
   String onboardingSeedAll(int count);
 
-  /// No description provided for @onboardingSeedNone.
+  /// Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the two seed options — same button, same width, first in the column.
   ///
   /// In ru, this message translates to:
-  /// **'Пока ничего'**
+  /// **'Начну со своих слов'**
   String get onboardingSeedNone;
 
   /// No description provided for @onboardingReassurance.
@@ -1726,10 +1750,10 @@ abstract class AppLocalizations {
   /// **'Вернуть — короткий подход утром, без счётчиков и серий.'**
   String get onboardingLoopReturn;
 
-  /// No description provided for @onboardingLoopOffline.
+  /// Shown here and in Настройки → «Как это работает». The subject of the claim is THE APP: «ни один байт не уходит в сеть» was false three ways — the app opts its database into Google One / iCloud backup, export leaves through the share sheet, and Android's system TTS may fetch a voice. Naming the two exits is what keeps the line true and still plain.
   ///
   /// In ru, this message translates to:
-  /// **'Всё офлайн — ни один байт не уходит в сеть.'**
+  /// **'Офлайн — само приложение в сеть не ходит. Слова уходят с устройства только вашей резервной копией или вашим экспортом.'**
   String get onboardingLoopOffline;
 
   /// No description provided for @onboardingImporting.

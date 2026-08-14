@@ -6,6 +6,7 @@ import 'package:palabra/src/app.dart';
 import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
+import 'package:palabra/src/domain/review/exercise_eligibility.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 import 'package:palabra/src/features/capture/capture_screen.dart';
 import 'package:palabra/src/features/capture/widgets/reverse_hits.dart';
@@ -133,43 +134,68 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
-  Future<List<LearningUnit>> units() =>
-      db.select(db.learningUnits).get();
+  Future<List<LearningUnit>> units() => db.select(db.learningUnits).get();
+
+  /// What a graded session would decide about the unit just captured.
+  ///
+  /// Promoted first, because that is the only way the question can be asked at
+  /// all: `loadCandidates` only hydrates units in the Словарь. It is also the
+  /// worst case — the user decided to learn a word they could not translate —
+  /// and the one where being graded would actually hurt.
+  ///
+  /// Asked through the real loader and the real rules rather than by reading
+  /// the gloss column: the claim being tested is «this word is never asked»,
+  /// and that is `ExerciseEligibility`'s to answer, not the test's. Distractors
+  /// and a cloze source are granted so that nothing but the gloss can be the
+  /// reason a verdict comes back defective.
+  Future<EligibilityVerdict> verdictFor(String unitId) async {
+    await services.promotion.promote([unitId]);
+    final candidates = await services.review.loadCandidates([unitId]);
+    return const ExerciseEligibility().evaluate(
+      candidate: candidates.single,
+      hasDistractors: (_) => true,
+      hasClozeSource: true,
+    );
+  }
 
   group('lookup', () {
-    testWidgets('a headword answers inside the debounce, and one tap saves it', (
-      tester,
-    ) async {
-      await pump(tester);
-      await type(tester, 'casa');
+    testWidgets(
+      'a headword answers inside the debounce, and one tap saves it',
+      (tester) async {
+        await pump(tester);
+        await type(tester, 'casa');
 
-      // The whole benchmark in three widgets: the word, its pronunciation and
-      // the meaning to tap. `casa` ships one sense, «дом».
-      expect(find.text(l10n.captureChooseSense), findsOneWidget);
-      expect(find.text('[ˈkasa]'), findsOneWidget);
-      // One meta line: part of speech · rank · provenance.
-      expect(
-        find.textContaining(l10n.captureRankInTextbooks(6)),
-        findsOneWidget,
-      );
+        // The whole benchmark in three widgets: the word, its pronunciation and
+        // the meaning to tap. `casa` ships one sense, «дом».
+        expect(find.text(l10n.captureChooseSense), findsOneWidget);
+        expect(find.text('[ˈkasa]'), findsOneWidget);
+        // One meta line: part of speech · rank · provenance.
+        expect(
+          find.textContaining(l10n.captureRankInTextbooks(6)),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.text('дом'));
-      await settle(tester);
+        await tester.tap(find.text('дом'));
+        await settle(tester);
 
-      final saved = await units();
-      expect(saved, hasLength(1));
-      expect(saved.single.kind, UnitKind.sense);
-      // Capture is not promotion: nothing enters the review rotation here.
-      expect(saved.single.status, UnitStatus.inbox);
+        final saved = await units();
+        expect(saved, hasLength(1));
+        expect(saved.single.kind, UnitKind.sense);
+        // Capture is not promotion: nothing enters the review rotation here.
+        expect(saved.single.status, UnitStatus.inbox);
 
-      // Back to an empty focused field, with the confirmation on screen.
-      expect(find.text(l10n.captureAdded('casa')), findsOneWidget);
-      expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        isEmpty,
-      );
-      await shutdown(tester);
-    });
+        // Back to an empty focused field, with the confirmation on screen.
+        expect(find.text(l10n.captureAdded('casa')), findsOneWidget);
+        expect(
+          tester
+              .widget<TextField>(find.byType(TextField).first)
+              .controller!
+              .text,
+          isEmpty,
+        );
+        await shutdown(tester);
+      },
+    );
 
     testWidgets('capturing a verb creates ZERO conjugation units', (
       tester,
@@ -208,7 +234,10 @@ void main() {
 
       // Without this line the user typed `hablo` and is looking at `hablar`
       // with no explanation.
-      expect(find.text(l10n.captureMatchedForm('yo', 'presente')), findsOneWidget);
+      expect(
+        find.text(l10n.captureMatchedForm('yo', 'presente')),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: find.byType(SpanishText),
@@ -265,6 +294,188 @@ void main() {
         find.textContaining(l10n.captureRankInTextbooks(281)),
         findsOneWidget,
       );
+      await shutdown(tester);
+    });
+  });
+
+  group('a word you cannot translate yet', () {
+    testWidgets('saves with the translation left blank', (tester) async {
+      await pump(tester);
+      // The real scenario: heard on a building site, not in the bundle, and the
+      // whole reason it is being captured is that the Russian for it is
+      // unknown. The save button was enabled and `_captureManual` returned on
+      // the empty gloss, so this tap used to do NOTHING — no row, no error, no
+      // message.
+      await type(tester, 'chapuza');
+
+      expect(find.text(l10n.captureNotInDictionary), findsOneWidget);
+      // The line that makes a blank field legible as an optional one.
+      expect(find.text(l10n.captureGlossOptional), findsOneWidget);
+
+      await tester.tap(find.text(l10n.captureSaveToInbox));
+      await settle(tester);
+
+      final saved = await units();
+      expect(saved, hasLength(1));
+      expect(saved.single.status, UnitStatus.inbox);
+
+      final lemma = await db.select(db.lemmas).getSingle();
+      expect(lemma.word, 'chapuza');
+      expect(lemma.language, dictionary.lang);
+      final sense = await db.select(db.senses).getSingle();
+      expect(
+        sense.gloss,
+        isEmpty,
+        reason: 'the meaning is filled in at triage',
+      );
+
+      // Confirmed and reset, exactly like every other capture.
+      expect(find.text(l10n.captureAdded('chapuza')), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        isEmpty,
+      );
+      await shutdown(tester);
+    });
+
+    testWidgets('is marked «нужен перевод» in the Инбокс preview', (
+      tester,
+    ) async {
+      await pump(tester);
+      await type(tester, 'chapuza');
+      await tester.tap(find.text(l10n.captureSaveToInbox));
+      await settle(tester);
+
+      // A row with no gloss would otherwise be a Spanish word above a blank
+      // line, which reads as a rendering bug rather than as work to do.
+      expect(find.text(l10n.captureNeedsGloss), findsOneWidget);
+      expect(find.text(l10n.inboxHeader(1)), findsOneWidget);
+      await shutdown(tester);
+    });
+
+    testWidgets('is never chosen for a graded exercise', (tester) async {
+      await pump(tester);
+      await type(tester, 'chapuza');
+      await tester.tap(find.text(l10n.captureSaveToInbox));
+      await settle(tester);
+
+      final saved = await units();
+      final verdict = await verdictFor(saved.single.id);
+      // Skipped with no ReviewLog and no FSRS call. Grading it `Again` would
+      // train the scheduler to resurface, ever more often, a word the app has
+      // no question for.
+      expect(verdict.isDefective, isTrue);
+      expect(verdict.defect, UnitDefect.noUsableGloss);
+      expect(verdict.types, isEmpty);
+      await shutdown(tester);
+    });
+
+    testWidgets('and the same word typed twice is one unit, not two', (
+      tester,
+    ) async {
+      await pump(tester);
+      for (var i = 0; i < 2; i++) {
+        await type(tester, 'chapuza');
+        await tester.tap(find.text(l10n.captureSaveToInbox));
+        await settle(tester);
+      }
+
+      // A repeat capture is another meeting with the same word: one unit, two
+      // sources. An empty gloss must not change that.
+      expect(await units(), hasLength(1));
+      expect(await db.select(db.lemmas).get(), hasLength(1));
+      expect(await db.select(db.sources).get(), hasLength(2));
+      expect(find.text(l10n.captureAlreadyThere('chapuza')), findsOneWidget);
+      await shutdown(tester);
+    });
+  });
+
+  group('a bundled word with no usable gloss', () {
+    // What the bundle really holds for `pareja`: rank 281, feminine, a noun,
+    // and one sense whose gloss is empty. Every one of those facts is what the
+    // manual path used to throw away.
+    Future<void> expectBundleLemmaIntact() async {
+      final lemma = await db.select(db.lemmas).getSingle();
+      expect(lemma.word, 'pareja');
+      expect(
+        lemma.partOfSpeech,
+        'noun',
+        reason: 'captureManual would have filed this as «unknown»',
+      );
+      expect(lemma.gender, 'f');
+      expect(lemma.frequencyRank, 281);
+      expect(lemma.dataSource, DataSource.openData);
+    }
+
+    testWidgets('keeps the bundle lemma when the user writes a translation', (
+      tester,
+    ) async {
+      await pump(tester);
+      await type(tester, 'pareja');
+      expect(find.text(l10n.captureNoGloss), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).at(1), 'пара');
+      await tester.pump();
+      await tester.tap(find.text(l10n.captureSaveToInbox));
+      await settle(tester);
+
+      // ONE lemma. `captureManual` filed a SECOND row for a word the bundle
+      // already has, so the user could meet «pareja» twice with two histories.
+      expect(await db.select(db.lemmas).get(), hasLength(1));
+      await expectBundleLemmaIntact();
+
+      final sense = await db.select(db.senses).getSingle();
+      expect(sense.gloss, 'пара');
+      // Written through EditingRepository, which is what records that the
+      // dictionary itself had nothing to say here.
+      expect(sense.dataSource, DataSource.user);
+      expect(sense.originalGloss, isNotNull);
+
+      final saved = await units();
+      expect(saved.single.senseId, sense.id);
+
+      // The fork, made visible: meeting the same word again through the bundle
+      // — the browser's «+», or a second capture — must land on the row that is
+      // already there. Under `captureManual` this word was filed as
+      // `(es, pareja, unknown)` and the bundle's `(es, pareja, noun)` did not
+      // match it, so the user ended up with two «pareja»s and two histories.
+      final fromBundle = await services.enrichment.lookup(
+        'pareja',
+        lang: dictionary.lang,
+        glossLang: dictionary.glossLang,
+      );
+      await services.capture.captureSense(
+        enrichment: fromBundle!,
+        sense: fromBundle.senses.first,
+      );
+      expect(await db.select(db.lemmas).get(), hasLength(1));
+      expect(await units(), hasLength(1));
+
+      // With a meaning on it, it is a normal card again.
+      final verdict = await verdictFor(saved.single.id);
+      expect(verdict.isDefective, isFalse);
+      expect(verdict.types, contains(ExerciseType.typedProduction));
+      await shutdown(tester);
+    });
+
+    testWidgets('and keeps it when the translation is left blank too', (
+      tester,
+    ) async {
+      await pump(tester);
+      await type(tester, 'pareja');
+      await tester.tap(find.text(l10n.captureSaveToInbox));
+      await settle(tester);
+
+      expect(await db.select(db.lemmas).get(), hasLength(1));
+      await expectBundleLemmaIntact();
+
+      final saved = await units();
+      expect(saved, hasLength(1));
+      expect(
+        (await verdictFor(saved.single.id)).defect,
+        UnitDefect.noUsableGloss,
+      );
+      expect(find.text(l10n.captureNeedsGloss), findsOneWidget);
       await shutdown(tester);
     });
   });
@@ -361,7 +572,9 @@ void main() {
     testWidgets('is taken on arrival', (tester) async {
       await pump(tester);
       expect(
-        tester.widget<EditableText>(find.byType(EditableText).first).focusNode
+        tester
+            .widget<EditableText>(find.byType(EditableText).first)
+            .focusNode
             .hasFocus,
         isTrue,
       );
@@ -371,7 +584,9 @@ void main() {
     testWidgets('is not taken while another tab is selected', (tester) async {
       await pump(tester, selectedTab: HomeShell.inboxTab);
       expect(
-        tester.widget<EditableText>(find.byType(EditableText).first).focusNode
+        tester
+            .widget<EditableText>(find.byType(EditableText).first)
+            .focusNode
             .hasFocus,
         isFalse,
       );
@@ -393,7 +608,9 @@ void main() {
         'casa',
       );
       expect(
-        tester.widget<EditableText>(find.byType(EditableText).first).focusNode
+        tester
+            .widget<EditableText>(find.byType(EditableText).first)
+            .focusNode
             .hasFocus,
         isFalse,
       );
@@ -415,6 +632,58 @@ void main() {
       expect(consumed, 1, reason: 'delivered exactly once');
       await shutdown(tester);
     });
+  });
+
+  group('tap targets', () {
+    // The debt `a11y_test.dart` used to carry as `_knownSmallTargets`: the
+    // app-wide `isDense` input theme rendered «где / от кого» 39 logical pixels
+    // tall at text scale 1.0, five under the floor `PalabraSpacing.minTapTarget`
+    // declares. It cleared 44 at 2x and 3x, which is exactly why only a
+    // measurement at 1.0 catches it.
+    testWidgets('every field clears 44pt at text scale 1, on both paths', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+
+      // The dictionary-hit path: the sense list plus the optional «где / от
+      // кого» line under it.
+      await pump(tester);
+      await type(tester, 'casa');
+      await settle(tester);
+      expect(find.text(l10n.captureContextHint), findsOneWidget);
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+      // The manual path: the translation field, the context field and the save
+      // button, all on screen at once.
+      await type(tester, 'chapuza');
+      await settle(tester);
+      expect(find.text(l10n.captureManualGlossHint), findsOneWidget);
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+
+      handle.dispose();
+      await shutdown(tester);
+    });
+
+    testWidgets(
+      'and still clears it at 3x, where they were never the problem',
+      (tester) async {
+        // A minimum, not a fixed height: the fields must still grow with the
+        // text. A `SizedBox` here would clip the hint at large scales instead.
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final handle = tester.ensureSemantics();
+        await pump(tester, textScale: 3);
+        await type(tester, 'chapuza');
+        await settle(tester);
+
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+        await shutdown(tester);
+      },
+    );
   });
 
   group('layout', () {

@@ -8,13 +8,17 @@ import 'package:yaml/yaml.dart';
 /// what keeps that claim true after the person who made it has stopped thinking
 /// about it.
 ///
-/// Three layers, because no single check covers the ground:
+/// Four layers, because no single check covers the ground:
 ///
 ///  1. the resolved dependency graph — the layer that would have caught `pdfrx`
 ///     dragging `http` and `url_launcher` in behind a PDF reader;
-///  2. our own source, for the direct `HttpClient`/`WebSocket`/`Image.network`
-///     mistake a dependency scan cannot see;
-///  3. the Android manifest source, for the permission itself.
+///  2. our own Dart source, for the direct `HttpClient`/`WebSocket`/
+///     `Image.network` mistake a dependency scan cannot see;
+///  3. our own NATIVE source. `AppDelegate.swift` and `MainActivity.kt` are
+///     hand-written, they are excluded from `flutter analyze` by
+///     `analysis_options.yaml`, and a `URLSession` there would open a socket
+///     with no Dart involved at all — outside every other guard in this file;
+///  4. the Android manifest source, for the permission itself.
 ///
 /// What is deliberately NOT here: the MERGED release manifest. A Dart test
 /// cannot produce one — it is an output of a real Gradle build — so that check
@@ -71,21 +75,101 @@ const _tolerated = <String, String>{
   'http': 'file_selector_platform_interface',
 };
 
-/// Things our own code must never contain.
-const _forbiddenSource = <String, String>{
-  'package:http': 'an HTTP client import',
-  'dart:html': 'the browser networking library',
-  'dart:js_interop': 'browser interop',
-  'HttpClient': 'opens connections',
-  'HttpServer': 'accepts connections',
-  'InternetAddress': 'resolves hosts',
-  'RawSocket': 'opens a socket',
-  'Socket.connect': 'opens a socket',
-  'WebSocket': 'opens a web socket',
-  'url_launcher': 'hands a URL to the system browser',
-  'NetworkImage': 'fetches an image over HTTP',
-  'Image.network': 'fetches an image over HTTP',
+/// One thing the source must not contain, and why.
+///
+/// Patterns, not substrings. The substring form these replace let three
+/// `dart:io` socket types through: `RawDatagramSocket` does not contain
+/// "RawSocket" (it is Raw + Datagram + Socket), and neither `ServerSocket.bind`
+/// nor `RawDatagramSocket.bind` contains "Socket.connect" — so the UDP and
+/// listening-socket halves of `dart:io` were never covered at all.
+class _Rule {
+  _Rule(String pattern, this.reason) : pattern = RegExp(pattern);
+
+  final RegExp pattern;
+  final String reason;
+}
+
+/// Things our own Dart code must never contain.
+final _forbiddenDart = <_Rule>[
+  _Rule(r'package:http\b', 'an HTTP client import'),
+  _Rule(r'dart:html', 'the browser networking library'),
+  _Rule(r'dart:js_interop', 'browser interop'),
+  _Rule(r'\bHttpClient\b', 'opens connections'),
+  _Rule(r'\bHttpServer\b', 'accepts connections'),
+  _Rule(r'\bInternetAddress\b', 'resolves hosts'),
+  _Rule(r'\bNetworkInterface\b', 'enumerates the network stack'),
+  // Every socket class in `dart:io` in one pattern: Socket, RawSocket,
+  // SecureSocket, RawSecureSocket, ServerSocket, RawServerSocket,
+  // SecureServerSocket, RawSecureServerSocket and RawDatagramSocket. The word
+  // boundary is what keeps it off `WebSocket` (its own rule below, with its own
+  // reason) and off a name like `MockSocket` that has nothing to do with io.
+  _Rule(r'\b(Raw)?(Secure)?(Datagram|Server)?Socket\b', 'opens a socket'),
+  _Rule(r'\bWebSocket\b', 'opens a web socket'),
+  _Rule(r'url_launcher', 'hands a URL to the system browser'),
+  _Rule(r'\bNetworkImage\b', 'fetches an image over HTTP'),
+  _Rule(r'\bImage\.network\b', 'fetches an image over HTTP'),
+];
+
+/// Things our hand-written native code must never contain.
+///
+/// One list for Swift, Kotlin, Java and Objective-C rather than four: the file
+/// extensions differ, the question does not, and a rule that is inert on three
+/// of them costs nothing. What each entry buys is a socket that Dart cannot see
+/// — `URLSession.shared.dataTask` inside `AppDelegate.swift` would be invisible
+/// to every other check in this file, and would not even be analysed, because
+/// `analysis_options.yaml` excludes `ios/` and `macos/` outright.
+final _forbiddenNative = <_Rule>[
+  // Apple: Foundation, Network.framework, CFNetwork, and the two web views —
+  // a WebView is a browser, and loading anything into one is a network call
+  // wearing a UI.
+  _Rule(r'\b(NS)?URLSession\b', 'the Foundation HTTP client'),
+  _Rule(r'\b(NS)?URLRequest\b', 'builds an HTTP request'),
+  _Rule(r'\b(NS)?URLConnection\b', 'opens a connection'),
+  _Rule(r'\bNW(Connection|Listener|Browser|Endpoint)\b', 'Network.framework'),
+  _Rule(r'\bimport\s+Network', 'Network.framework'),
+  _Rule(r'\bCF(Socket|Stream|Host|ReadStream|WriteStream)', 'CFNetwork'),
+  _Rule(r'\bSCNetworkReachability', 'probes for a network'),
+  _Rule(r'\b(WK|UI)WebView\b', 'a web view loads remote content'),
+  // Android.
+  _Rule(r'\bjava\.net\.', 'the Java networking package'),
+  _Rule(r'\bHttps?URLConnection\b', 'opens an HTTP connection'),
+  _Rule(r'\bopenConnection\s*\(', 'opens a connection'),
+  _Rule(r'\b[Oo]kHttp|\bokhttp3\b', 'an HTTP client'),
+  _Rule(r'\bRetrofit\b', 'an HTTP client'),
+  _Rule(r'\bWebView\b', 'a web view loads remote content'),
+  _Rule(r'\bloadUrl\s*\(', 'navigates a web view'),
+  _Rule(r'\bInetAddress\b', 'resolves hosts'),
+  _Rule(r'\bConnectivityManager\b', 'inspects the network state'),
+  // The Android equivalent of `url_launcher`, which is a banned dependency on
+  // the Dart side; hiding the same hand-off in an Intent would not make it a
+  // different act.
+  _Rule(r'\bACTION_VIEW\b', 'hands a URI to another app'),
+  // Both platforms.
+  _Rule(r'\b(Datagram|Server|Multicast|SSL)?Socket\b', 'opens a socket'),
+  _Rule(r'\bgetaddrinfo\b|\bgethostbyname\b', 'resolves a host'),
+];
+
+/// The hand-written native trees, and the extensions worth reading in each.
+///
+/// `windows/`, `linux/` and `web/` are absent from this repo; if one is ever
+/// added it arrives with its own `Runner`, and this map is where it must be
+/// declared. The test below fails if any of these roots stops producing files,
+/// so a rename cannot turn the scan into a no-op that passes.
+const _nativeRoots = <String, List<String>>{
+  'ios/Runner': ['.swift', '.h', '.m'],
+  'macos/Runner': ['.swift'],
+  'android/app/src/main/kotlin': ['.kt'],
+  'android/app/src/main/java': ['.java'],
 };
+
+/// Files that must be inside the native scan for it to mean anything.
+const _nativeMustScan = <String>[
+  'ios/Runner/AppDelegate.swift',
+  'ios/Runner/SceneDelegate.swift',
+  'macos/Runner/AppDelegate.swift',
+  'macos/Runner/MainFlutterWindow.swift',
+  'android/app/src/main/kotlin/com/palabra/palabra/MainActivity.kt',
+];
 
 /// Escape hatch for an honest exception, written on the offending line.
 const _exemptMarker = '// no-network-exempt';
@@ -184,22 +268,90 @@ void main() {
   group('source', () {
     test('no file under lib/ reaches for the network', () {
       final violations = <String>[];
-      for (final file in _dartFiles(Directory('lib'))) {
-        final source = file.readAsStringSync();
-        final raw = source.split('\n');
-        final code = _stripComments(source).split('\n');
-        for (var i = 0; i < code.length; i++) {
-          if (i < raw.length && raw[i].contains(_exemptMarker)) continue;
-          for (final entry in _forbiddenSource.entries) {
-            if (code[i].contains(entry.key)) {
-              violations.add(
-                '${file.path}:${i + 1}: `${entry.key}` — ${entry.value}',
-              );
-            }
-          }
-        }
+      for (final file in _sourceFiles(Directory('lib'), const ['.dart'])) {
+        violations.addAll(
+          _scan(file.path, file.readAsStringSync(), _forbiddenDart),
+        );
       }
       expect(violations, isEmpty, reason: violations.join('\n'));
+    });
+
+    test('no hand-written native source reaches for the network', () {
+      // The layer nothing else covers. These files are ours, they are not Dart,
+      // and `analysis_options.yaml` excludes `android/`, `ios/` and `macos/`
+      // from the analyzer — so a socket opened here would be caught by no
+      // dependency scan, no lint and no Dart test, and on Android it would not
+      // even need the INTERNET permission removed from the manifest to be a
+      // decision somebody made silently.
+      final violations = <String>[];
+      final scanned = <String>[];
+      for (final root in _nativeRoots.entries) {
+        for (final file in _sourceFiles(Directory(root.key), root.value)) {
+          scanned.add(file.path);
+          violations.addAll(
+            _scan(file.path, file.readAsStringSync(), _forbiddenNative),
+          );
+        }
+      }
+
+      expect(violations, isEmpty, reason: violations.join('\n'));
+      // A scan that reads no files passes for the wrong reason. Naming the
+      // files is what stops a moved directory from turning this into a test
+      // that always agrees with you.
+      expect(scanned, containsAll(_nativeMustScan));
+    });
+
+    test('the Dart scanner catches every dart:io socket class', () {
+      // This fixture is the test. Each line below was legal under the substring
+      // patterns this scanner used to carry: `RawDatagramSocket` does not
+      // contain "RawSocket", and `bind` is not `connect`. A UDP socket and a
+      // listening socket are exactly as much of a network call as a client one.
+      const fixture = '''
+final a = await Socket.connect(host, 443);
+final b = await SecureSocket.connect(host, 443);
+final c = await RawDatagramSocket.bind(host, 0);
+final d = await ServerSocket.bind(host, 0);
+final e = await RawSecureServerSocket.bind(host, 0);
+final f = await InternetAddress.lookup(host);
+''';
+      expect(
+        _scan('lib/fixture.dart', fixture, _forbiddenDart),
+        hasLength(6),
+        reason: 'every line of the fixture must be flagged',
+      );
+    });
+
+    test('the native scanner catches a connection opened without Dart', () {
+      const swift = '''
+import Network
+let task = URLSession.shared.dataTask(with: URLRequest(url: url))
+''';
+      const kotlin = '''
+val connection = java.net.URL(spec).openConnection() as HttpURLConnection
+''';
+
+      expect(
+        _scan('ios/Runner/Fixture.swift', swift, _forbiddenNative),
+        hasLength(3), // import Network, URLSession, URLRequest
+      );
+      expect(
+        _scan('android/.../Fixture.kt', kotlin, _forbiddenNative),
+        hasLength(3), // java.net., openConnection(, HttpURLConnection
+      );
+    });
+
+    test('a comment describing the rules is not a violation of them', () {
+      // The escape hatch that keeps this file's own prose — and the paragraphs
+      // in `tts_service.dart` about system speech engines — from failing the
+      // build they document.
+      const fixture = '''
+// URLSession is exactly what must never appear here.
+let x = 1 // Socket, but only in a comment
+''';
+      expect(
+        _scan('ios/Runner/Fixture.swift', fixture, _forbiddenNative),
+        isEmpty,
+      );
     });
   });
 
@@ -255,6 +407,20 @@ void main() {
       expect(plist, isNot(contains('NSAllowsArbitraryLoads')));
       expect(plist, contains('<key>ITSAppUsesNonExemptEncryption</key>'));
     });
+
+    test('the macOS release build is denied the network by the sandbox', () {
+      // The macOS analogue of the missing INTERNET permission, and the same
+      // kind of guarantee: inside the App Sandbox, a process without
+      // `network.client` cannot connect however hard its code tries. The debug
+      // profile keeps `network.server` because the Dart VM service listens on
+      // localhost for hot reload — which is why the two files are asserted
+      // separately rather than together.
+      final release = File('macos/Runner/Release.entitlements')
+          .readAsStringSync();
+      expect(release, contains('com.apple.security.app-sandbox'));
+      expect(release, isNot(contains('com.apple.security.network.client')));
+      expect(release, isNot(contains('com.apple.security.network.server')));
+    });
   });
 }
 
@@ -295,9 +461,9 @@ class _Graph {
 
     final dependencies = <String, List<String>>{
       for (final package in packages)
-        package['name']! as String:
-            (package['dependencies'] as List<Object?>? ?? const [])
-                .cast<String>(),
+        package['name']!
+            as String: (package['dependencies'] as List<Object?>? ?? const [])
+            .cast<String>(),
     };
 
     final root = (json['roots']! as List<Object?>).cast<String>().single;
@@ -345,16 +511,38 @@ Set<String> _lockedPackages() {
 // Source scanning
 // ---------------------------------------------------------------------------
 
-Iterable<File> _dartFiles(Directory root) sync* {
+Iterable<File> _sourceFiles(Directory root, List<String> extensions) sync* {
   if (!root.existsSync()) return;
   final files =
       root
           .listSync(recursive: true)
           .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
+          .where((f) => extensions.any(f.path.endsWith))
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
   yield* files;
+}
+
+/// Every [rules] violation in [source], as `path:line: pattern — reason`.
+///
+/// Comments are blanked first (see [_stripComments]) and a line carrying
+/// [_exemptMarker] is skipped entirely, so the rules can be written down in
+/// prose next to the code they govern.
+List<String> _scan(String path, String source, List<_Rule> rules) {
+  final violations = <String>[];
+  final raw = source.split('\n');
+  final code = _stripComments(source).split('\n');
+  for (var i = 0; i < code.length; i++) {
+    if (i < raw.length && raw[i].contains(_exemptMarker)) continue;
+    for (final rule in rules) {
+      if (rule.pattern.hasMatch(code[i])) {
+        violations.add(
+          '$path:${i + 1}: `${rule.pattern.pattern}` — ${rule.reason}',
+        );
+      }
+    }
+  }
+  return violations;
 }
 
 /// Blanks comments while preserving line numbers, so prose explaining the rules
@@ -365,6 +553,11 @@ Iterable<File> _dartFiles(Directory root) sync* {
 /// The one heuristic: `//` immediately after a colon is a URL inside a string,
 /// not a comment. Without it a licence URL in a Russian attribution block would
 /// blank the rest of its line and hide anything after it.
+///
+/// Used unchanged on Swift, Kotlin, Java and Objective-C: all four spell
+/// comments `//` and `/* */` exactly as Dart does. Swift's nested block comments
+/// would end a comment early here, which can only ever cause a FALSE POSITIVE —
+/// the safe direction for a guard.
 String _stripComments(String source) {
   final out = StringBuffer();
   var i = 0;

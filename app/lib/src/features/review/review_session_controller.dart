@@ -40,7 +40,9 @@ import '../../domain/review/exercise_selector.dart';
 import '../../domain/review/review_candidate.dart';
 import '../../domain/speech/tts_service.dart';
 import '../../domain/srs/answer_match.dart';
+import '../../domain/srs/fsrs_memory.dart';
 import '../../domain/srs/grade_derivation.dart';
+import '../../domain/srs/palabra_scheduler.dart';
 import '../../domain/time/clock.dart';
 import 'answer_timer.dart';
 
@@ -106,8 +108,9 @@ class ReviewProgress {
   /// Cards still to come, the current one included while it is unanswered.
   final int remaining;
 
-  /// [answered] + [remaining]. GROWS when a failed card is requeued, which is
-  /// honest: the session really did get one card longer.
+  /// [answered] + [remaining]. GROWS when a card is requeued or when a learning
+  /// step brings one back inside the session, which is honest: the session
+  /// really did get one card longer.
   int get total => answered + remaining;
 
   @override
@@ -205,8 +208,10 @@ class SessionSummary {
   /// exactly the number of `review_logs` rows with a non-null `new_stability`
   /// this session produced — the same predicate `LearningUnits.reps` counts.
   ///
-  /// In-session re-exposures are deliberately NOT here: they write a log with
-  /// `newStability: null` because they are evidence, not a schedule.
+  /// ROWS, not units: a unit whose learning step fell inside the session was
+  /// genuinely reviewed twice and counts twice, in this number and in `reps`
+  /// alike. Forced retries are the ones deliberately absent — they write a log
+  /// with `newStability: null` because they are evidence, not a schedule.
   final int reviewed;
 
   /// Graded `good` or `easy`.
@@ -252,10 +257,16 @@ class SessionSummary {
 /// One planned exposure of one unit.
 ///
 /// A unit can appear twice: once as it came off the queue and once as a
-/// requeue. They differ in [forcedType] and [eased], which is why this is a
-/// value beside the candidate rather than just an index into a list of them.
+/// requeue. They differ in [forcedType], [eased] and [stepReturn], which is why
+/// this is a value beside the candidate rather than just an index into a list
+/// of them.
 class _SessionItem {
-  _SessionItem(this.candidate, {this.forcedType, this.eased = false});
+  _SessionItem(
+    this.candidate, {
+    this.forcedType,
+    this.eased = false,
+    this.stepReturn = false,
+  });
 
   final ReviewCandidate candidate;
 
@@ -268,13 +279,20 @@ class _SessionItem {
   /// back to six buttons.
   final bool eased;
 
+  /// This exposure exists because the unit's OWN schedule made it due again
+  /// before the session ends — not because the user failed it. It therefore
+  /// schedules: see [ReviewSessionController.maxStepReturns].
+  final bool stepReturn;
+
   String get unitId => candidate.unitId;
 }
 
 /// What this session has already done to one unit.
 class _UnitState {
-  /// FSRS has run for this unit. Every later exposure is logged with
-  /// `newStability: null` and does not schedule.
+  /// FSRS has run for this unit at least once. A FORCED retry (an `again`
+  /// requeue) after this point is logged with `newStability: null` and does not
+  /// schedule; a step return is the one exception — see
+  /// [ReviewSessionController.maxStepReturns].
   bool scheduled = false;
 
   /// The one `again` requeue has been spent.
@@ -282,9 +300,57 @@ class _UnitState {
 
   /// Sub-350ms events so far. See [ReviewSessionController.maxMisTapRequeues].
   int misTaps = 0;
+
+  /// Step returns already granted. See
+  /// [ReviewSessionController.maxStepReturns].
+  int stepReturns = 0;
+
+  /// An exposure of this unit is already waiting — a requeue in the working
+  /// queue, or a step return not yet admitted. Stops the two mechanisms from
+  /// queueing the same unit twice for one answer.
+  bool exposurePending = false;
+
+  /// The state the unit's last SCHEDULED answer left it in, which is what the
+  /// review queue will read the moment this session ends.
+  ///
+  /// Null until FSRS has run for it this session. Not re-read from the
+  /// database: `recordAnswer` returns exactly what it wrote, and a second read
+  /// inside the answer→next-card transition is the round trip the batched
+  /// hydration exists to avoid.
+  FsrsMemory? memory;
 }
 
 /// A running review session.
+///
+/// **A SESSION FINISHES WHAT IT STARTED.** The queue it is handed is a
+/// snapshot, but the schedule it writes is not: `PalabraScheduler.learningSteps`
+/// are 1 and 10 minutes and [PalabraScheduler.learnAhead] is 20, so a unit
+/// answered Good at step 0 is due again — by the queue's own predicate —
+/// while the user is still in the session that answered it. A session that
+/// ignored that would end, show a summary, and be contradicted by «Сегодня» one
+/// tap later with the same ten cards.
+///
+/// So a unit comes back for one of two reasons, and the difference is
+/// load-bearing:
+///
+/// * **A forced retry.** The user failed it ([ReviewGrade.again]) or fat-fingered
+///   it. Inserted [requeueGap] cards later, at most once for an `again` and at
+///   most [maxMisTapRequeues] times for a mis-tap. It NEVER schedules: FSRS
+///   already ran on that answer and running it again a minute later would rate
+///   the same recall twice.
+/// * **A step return.** The unit's own stored schedule puts it back on the
+///   minute-scale ladder inside this session — this is what a one-minute step
+///   MEANS. Admitted only once the working queue is exhausted, at most
+///   [maxStepReturns] times per unit, and it DOES schedule, because it is a
+///   review the scheduler itself asked for and nothing else can move the unit
+///   out of the queue's window.
+///
+/// Both caps are absolute, so a unit is exposed at most
+/// `1 + 1 + maxMisTapRequeues + maxStepReturns` times and the session always
+/// ends. When the cap stops a unit that is still due, it stays due and
+/// «Сегодня» will offer it again — which is honest for a word the user has just
+/// failed three times running, and is the only case in which the summary and
+/// the tab disagree.
 class ReviewSessionController extends ChangeNotifier
     with WidgetsBindingObserver {
   /// Builds a session over already-loaded candidates.
@@ -329,6 +395,17 @@ class ReviewSessionController extends ChangeNotifier
   /// graded like any other — a fast one, which is exactly what it looked like.
   static const int maxMisTapRequeues = 2;
 
+  /// Times one unit may be brought back by its OWN schedule in one session.
+  ///
+  /// Two is what the ladder needs and no more: a unit answered Good at step 0
+  /// is due again in ten minutes and graduates on its second exposure, so one
+  /// return finishes the ordinary card. The second covers the unit that was
+  /// failed on its return and dropped back to step 0. A third would be a loop —
+  /// a card the user keeps failing regenerates a one-minute step every time,
+  /// and «this session never ends» is a worse outcome than «this word is still
+  /// due», which the next session handles anyway.
+  static const int maxStepReturns = 2;
+
   final ReviewRepository _review;
   final ExerciseBuilder _builder;
   final AnswerMatcher _matcher;
@@ -340,6 +417,17 @@ class ReviewSessionController extends ChangeNotifier
 
   /// The working queue. Grows when a card is requeued; never shrinks.
   final List<_SessionItem> _items;
+
+  /// Units whose learning step landed inside this session, waiting for the
+  /// working queue to run dry.
+  ///
+  /// Held back rather than inserted at once, so that everything still to come
+  /// sits between an answer and its return: a card asked twice in a row is
+  /// answered once from memory and once from the screen. In a session with
+  /// nothing left to interleave with — one card, or the very last of them —
+  /// the return is immediate, which is the same trade `spaceSiblings` makes at
+  /// the tail and for the same reason: asking it now beats not asking it.
+  final List<_SessionItem> _stepReturns = [];
 
   final Map<String, _UnitState> _units = {};
 
@@ -462,9 +550,17 @@ class ReviewSessionController extends ChangeNotifier
   );
 
   /// Unanswered cards left, the current one included while it is unanswered.
+  ///
+  /// Step returns count from the moment they are registered, not from the
+  /// moment they are admitted: they are cards of this session that the user has
+  /// not answered yet, and a progress line that dropped to zero and then grew a
+  /// second tail would be worse than one that simply says there is more to do.
   int get _remaining {
     final left =
-        _items.length - _index - (_phase == SessionPhase.feedback ? 1 : 0);
+        _items.length +
+        _stepReturns.length -
+        _index -
+        (_phase == SessionPhase.feedback ? 1 : 0);
     return left < 0 ? 0 : left;
   }
 
@@ -519,6 +615,9 @@ class ReviewSessionController extends ChangeNotifier
     notifyListeners();
 
     final state = _units.putIfAbsent(item.unitId, _UnitState.new);
+    // Whatever this exposure was waiting to be, it is happening now, so the
+    // unit is free to earn one more.
+    state.exposurePending = false;
     final outcome = resolveOutcome(
       exercise: exercise,
       attempt: attempt,
@@ -535,10 +634,16 @@ class ReviewSessionController extends ChangeNotifier
     final result = await _review.recordAnswer(
       unitId: item.unitId,
       outcome: capped ? _liftedToFloor(outcome) : outcome,
-      // FSRS runs at most ONCE per unit per session. A second call in the same
-      // session corrupts `elapsed_days` and inflates stability for a word the
-      // user just failed, so the re-exposure is logged as evidence instead.
-      schedules: !state.scheduled,
+      // A FORCED retry never schedules. FSRS has already rated this recall, and
+      // rating it again four cards later corrupts `elapsed_days` and inflates
+      // stability for a word the user just failed, so the retry is logged as
+      // evidence instead.
+      //
+      // A step return does schedule, and must: it is not a retry of an answer
+      // but the review the scheduler itself put one or ten minutes out, and
+      // leaving it unscheduled would leave the unit due — the session would
+      // finish while «Сегодня» still held every card it had just asked.
+      schedules: item.stepReturn || !state.scheduled,
     );
 
     final feedback = _record(result, item, exercise, answeredIndex, state);
@@ -630,6 +735,9 @@ class ReviewSessionController extends ChangeNotifier
     switch (result.write) {
       case ReviewWrite.scheduled:
         state.scheduled = true;
+        // What the queue would now read for this unit, and therefore the whole
+        // input to the step-return decision below.
+        state.memory = result.schedule?.memory;
         _answered++;
         _tally(result, item);
 
@@ -677,6 +785,11 @@ class ReviewSessionController extends ChangeNotifier
       _requeue(item, answeredIndex, after: exercise.type);
     }
 
+    // After the forced retry, never instead of it: the retry is already an
+    // exposure, and the unit will still be sitting on its step when that one
+    // resolves, so the return is simply earned one answer later.
+    if (result.wasWritten) _registerStepReturn(item, state);
+
     _feedback = feedback;
     return feedback;
   }
@@ -718,20 +831,67 @@ class ReviewSessionController extends ChangeNotifier
     final easier = after == null || only != null
         ? null
         : ExerciseSelector.easier(after);
+    _units[item.unitId]?.exposurePending = true;
     _items.insert(
       math.min(answeredIndex + requeueGap, _items.length),
       _SessionItem(item.candidate, forcedType: easier, eased: after != null),
     );
   }
 
+  /// Books a unit back into this session when its own step lands inside it.
+  ///
+  /// The test is the queue's test, taken from the same scheduler: on the
+  /// minute-scale ladder and due within [PalabraScheduler.learnAhead]. A
+  /// `review`-state unit is due by DAY and belongs to another morning, so it is
+  /// never brought back — which is also why answering a mature card correctly
+  /// ends it here, exactly as it does today.
+  ///
+  /// Asked of the state the last SCHEDULED answer wrote rather than of the
+  /// queue, because `next()` is synchronous: re-running `queue.build()` between
+  /// two cards would put a round trip inside the one transition in this app
+  /// where a dropped frame is unmissable, and would have to be re-run after
+  /// every answer to be worth anything.
+  void _registerStepReturn(_SessionItem item, _UnitState state) {
+    if (state.exposurePending) return;
+    if (state.stepReturns >= maxStepReturns) return;
+
+    final memory = state.memory;
+    if (memory == null || !memory.isOnStepLadder) return;
+    if (!_review.scheduler.isDue(memory)) return;
+
+    state.stepReturns++;
+    state.exposurePending = true;
+    // No forced type and no easing: this is a fresh review, not a consolation
+    // rung, so the selector draws for it exactly as it did the first time.
+    _stepReturns.add(_SessionItem(item.candidate, stepReturn: true));
+  }
+
+  /// Moves every booked step return into the working queue, soonest-due first.
+  ///
+  /// Returns whether anything moved, so [_buildCurrent] can use it as the
+  /// second half of its loop condition.
+  bool _admitStepReturns() {
+    if (_stepReturns.isEmpty) return false;
+    // The queue's own tier-1 rule — units on the ladder oldest-due first — over
+    // the handful of units this session put back on it.
+    _stepReturns.sort((a, b) => _dueMs(a).compareTo(_dueMs(b)));
+    _items.addAll(_stepReturns);
+    _stepReturns.clear();
+    return true;
+  }
+
+  int _dueMs(_SessionItem item) =>
+      _units[item.unitId]?.memory?.dueAt?.millisecondsSinceEpoch ?? 0;
+
   void _advance() {
     _index++;
     _buildCurrent();
   }
 
-  /// Builds questions from [_index] forward until one sticks, or the queue ends.
+  /// Builds questions from [_index] forward until one sticks, or the session is
+  /// genuinely over — the queue exhausted AND nothing due again inside it.
   void _buildCurrent() {
-    while (_index < _items.length) {
+    while (_index < _items.length || _admitStepReturns()) {
       final item = _items[_index];
       var outcome = _build(item, item.forcedType ?? only);
 

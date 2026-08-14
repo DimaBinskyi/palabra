@@ -62,5 +62,28 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+
+        <!-- Without this, Palabra never speaks on any current Android phone.
+
+             Package visibility (Android 11 / API 30, and this app targets 36)
+             hides every other installed package unless it is declared here, and
+             the system TTS engine — Google's or Samsung's — is just another
+             package. An undeclared engine makes `TextToSpeech` bind to nothing,
+             so `isLanguageInstalled('es-ES')` answers false however many Spanish
+             voices are downloaded; `TtsService.isAvailable` then resolves false
+             and the app hides tap-to-hear and makes the opt-in listening
+             exercise unselectable, i.e. it silently deletes a feature.
+
+             flutter_tts declares no query of its own (its manifest is two lines,
+             package name only), so this is ours to declare. It grants no
+             permission and opens no network path: it is visibility of an
+             already-installed app, and it is what makes a user-initiated tap on
+             a speaker reach the on-device voice.
+
+             `platform_config_test.dart` pins it, because the failure is silent
+             on the developer's own device too. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
     </queries>
 </manifest>

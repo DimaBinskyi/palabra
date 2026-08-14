@@ -1,6 +1,6 @@
 {
   "@@locale": "ru",
-  "@@x-notes": "The single source of every user-facing string. Russian is the only UI locale; the app forces it. Keys are grouped by surface and the plural forms are ICU one/few/many/other because Russian needs all four (1 слово, 2 слова, 5 слов, 1.5 слова). Copy discipline that is load-bearing: frequency_rank comes from the owner's Nuevo espanol en marcha A1-A2 textbooks, so every string says «в учебниках A1–A2» and never «самых частых слов испанского» — pizza sits around rank 1500 and makes the broader claim visibly false.",
+  "@@x-notes": "The single source of every user-facing string. Russian is the only UI locale; the app forces it. Keys are grouped by surface and the plural forms are ICU one/few/many/other because Russian needs all four (1 слово, 2 слова, 5 слов, 1.5 слова). Copy discipline that is load-bearing: frequency_rank comes from the owner's Nuevo espanol en marcha A1-A2 textbooks, so every string says «в учебниках A1–A2» and never «самых частых слов испанского» — pizza sits around rank 1500 and makes the broader claim visibly false. Second load-bearing rule, same kind: a network claim names THE APP as its subject («само приложение в сеть не ходит»), never all traffic. The app opts its database into platform backup, the export leaves through the system share sheet, and Android's system TTS may fetch a voice — so «ни один байт не уходит в сеть» is false three ways. Both rules are enforced by copy_truthfulness_test.dart.",
 
   "appTitle": "Palabra",
   "@appTitle": {
@@ -110,7 +110,7 @@
   },
   "captureEmptyTitle": "Тихий архив слов, с которыми вы живёте.",
   "captureEmptyBody": "Начните с любого — запишите его выше.",
-  "captureStarterTitle": "Начните с частых слов",
+  "captureStarterTitle": "Начните с частых слов из учебников A1–A2",
   "captureBundleLink": "Ещё {count} слов из учебника →",
   "@captureBundleLink": {
     "placeholders": {
@@ -144,6 +144,14 @@
   "@captureAiFilledMark": {
     "description": "204 of the bundle's lemmas carry glosses written at build time rather than taken from Wiktionary. Marked where the user decides to keep the word, not only on the attribution screen."
   },
+  "captureGlossOptional": "перевод можно не писать — уточните его потом, в инбоксе",
+  "@captureGlossOptional": {
+    "description": "Sits under the manual translation field. A word the user cannot yet translate is precisely the word they are capturing, so saving works with this field empty — and the screen has to say so, or an empty field reads as a required one."
+  },
+  "captureNeedsGloss": "нужен перевод",
+  "@captureNeedsGloss": {
+    "description": "Marks a row of the Инбокс preview that was captured without a translation. Such a unit is never asked in a graded session (UnitDefect.noUsableGloss), so the queue has to show which words are still waiting on a meaning."
+  },
 
   "inboxTitle": "Инбокс",
   "inboxHeader": "ИНБОКС — {count}",
@@ -171,7 +179,7 @@
   "inboxFilterFromTextbook": "Из учебника",
   "inboxFilterVerbs": "Глаголы",
   "inboxSortNewest": "новые",
-  "inboxSortFrequency": "по частоте",
+  "inboxSortFrequency": "по частоте в учебнике",
   "inboxSortOldest": "старые",
   "inboxSelectToHere": "выбрать до сюда",
   "inboxTriageAll": "Разобрать всё",
@@ -291,7 +299,7 @@
   "dictionaryFilterHard": "Трудные",
   "dictionarySortAlphabetical": "по алфавиту",
   "dictionarySortRecent": "недавние",
-  "dictionarySortFrequency": "по частоте",
+  "dictionarySortFrequency": "по частоте в учебнике",
   "dictionarySortDifficulty": "по трудности",
   "dictionaryUnitsMeta": "{units} · {due} к повторению",
   "@dictionaryUnitsMeta": {
@@ -418,6 +426,21 @@
     "placeholders": {
       "stability": {"type": "String"},
       "lapses": {"type": "String"}
+    }
+  },
+  "wordCardScheduleLineNoLapses": "следующее повторение через {days} · держится ~{stability}",
+  "@wordCardScheduleLineNoLapses": {
+    "description": "wordCardScheduleLine for a word that has never been forgotten. The lapse clause is omitted rather than set to zero: «0 срывов» on a word with no lapses volunteers a failure count nobody asked for, which is the shaming mechanic the brief forbids.",
+    "placeholders": {
+      "days": {"type": "String"},
+      "stability": {"type": "String"}
+    }
+  },
+  "wordCardScheduleDueNowNoLapses": "ждёт возвращения · держится ~{stability}",
+  "@wordCardScheduleDueNowNoLapses": {
+    "description": "wordCardScheduleDueNow for a word that has never been forgotten. See wordCardScheduleLineNoLapses.",
+    "placeholders": {
+      "stability": {"type": "String"}
     }
   },
   "wordCardPostponed": "«{word}» отложено",
@@ -565,9 +588,9 @@
   },
 
   "settingsTitle": "Настройки",
-  "settingsHonesty": "Все ваши слова хранятся только на этом устройстве. Ни один байт не уходит в сеть. Резервная копия — на вас.",
+  "settingsHonesty": "Все ваши слова хранятся на этом устройстве, и само приложение в сеть не ходит. Отсюда они уходят только двумя путями, и оба выбираете вы: системная резервная копия (Google One или iCloud) и файл, который вы экспортируете сами. Позаботиться о копии — на вас.",
   "@settingsHonesty": {
-    "description": "Opens the screen, immediately above the export button. The honest truth is that the archive dies with the phone; saying it next to the fix is what turns the weakness into the trust signal."
+    "description": "Opens the screen, immediately above the export button. The honest truth is that the archive dies with the phone; saying it next to the fix is what turns the weakness into the trust signal. The claim is scoped to THE APP («само приложение в сеть не ходит»), never to all network activity: the app deliberately opts its database into platform backup, the export leaves through the system share sheet, and Android's system TTS may fetch a voice. Naming the two exits is what makes the sentence survive a user checking it."
   },
   "settingsExport": "Экспорт данных",
   "settingsLastExport": "последняя копия — {date}",
@@ -721,25 +744,35 @@
   },
 
   "onboardingTitle": "С чего начать",
-  "onboardingBody": "В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2.",
+  "onboardingBody": "В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2. Начать можно с них или сразу со своих слов — это равные пути.",
   "@onboardingBody": {
+    "description": "The second sentence is the fix for a hierarchy that read as «take our list, or dismiss this screen». The product's whole difference from a course is that the user learns their OWN words, so the empty start is named as an equal path in the copy as well as in the layout.",
     "placeholders": {
       "count": {"type": "int"}
     }
   },
-  "onboardingSeed500": "500 самых частых",
+  "onboardingSeed500": "500 самых частых из учебников A1–A2",
+  "@onboardingSeed500": {
+    "description": "MUST carry «из учебников A1–A2». frequency_rank is derived from the owner's Nuevo español en marcha A1–A2 books, not from a corpus of Spanish: pizza sits at rank ~1500, so «500 самых частых» on its own is falsifiable by scrolling the bundle browser for five seconds."
+  },
   "onboardingSeedAll": "Все {count}",
   "@onboardingSeedAll": {
     "placeholders": {
       "count": {"type": "int"}
     }
   },
-  "onboardingSeedNone": "Пока ничего",
+  "onboardingSeedNone": "Начну со своих слов",
+  "@onboardingSeedNone": {
+    "description": "Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the two seed options — same button, same width, first in the column."
+  },
   "onboardingReassurance": "Слова попадут в инбокс, а не в повторение. Ничего не начнёт спрашивать вас, пока вы не решите.",
   "onboardingLoopCatch": "Поймать — слово из разговора, вывески, книги.",
   "onboardingLoopTriage": "Разобрать — одним движением, когда удобно.",
   "onboardingLoopReturn": "Вернуть — короткий подход утром, без счётчиков и серий.",
-  "onboardingLoopOffline": "Всё офлайн — ни один байт не уходит в сеть.",
+  "onboardingLoopOffline": "Офлайн — само приложение в сеть не ходит. Слова уходят с устройства только вашей резервной копией или вашим экспортом.",
+  "@onboardingLoopOffline": {
+    "description": "Shown here and in Настройки → «Как это работает». The subject of the claim is THE APP: «ни один байт не уходит в сеть» was false three ways — the app opts its database into Google One / iCloud backup, export leaves through the share sheet, and Android's system TTS may fetch a voice. Naming the two exits is what keeps the line true and still plain."
+  },
   "onboardingImporting": "Слова из учебника: импортировано {imported} из {total}",
   "@onboardingImporting": {
     "placeholders": {

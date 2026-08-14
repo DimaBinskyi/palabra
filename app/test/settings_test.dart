@@ -279,8 +279,11 @@ void main() {
       await tester.tap(expander);
       await frames(tester);
 
+      // The notice VERBATIM, as upstream wrote it. MIT permits no paraphrase of
+      // the copyright line, not even a lowercased one — `platform_config_test`
+      // pins the asset against the upstream file byte for byte.
       expect(
-        find.textContaining('Copyright (c) 2022 open-spaced-repetition'),
+        find.textContaining('Copyright (c) 2022 Open Spaced Repetition'),
         findsOneWidget,
       );
 
