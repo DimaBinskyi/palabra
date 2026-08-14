@@ -76,15 +76,15 @@ deviation this build took from a written decision, with its reasoning.
    (it interacts with monetization, also deferred) and the build deliberately did not invent
    one. It is *independent* of the dictionary's CC BY-SA 4.0, which is forced on the data by
    Wiktionary's share-alike and covers the data only.
-2. **No Android or iOS build has ever run on a real device.** A **release APK does build**
-   (66.1 MB), and its *packaged* manifest was checked directly: zero `INTERNET` permissions
-   and the `TTS_SERVICE` query present, at `targetSdk 36`. What has never happened is
-   installing and using it on a phone. `flutter doctor` still reports `cmdline-tools`
-   missing and the SDK licences unaccepted, so `flutter doctor --android-licenses` and a
-   device pass are outstanding; iOS has not been built at all (a missing Xcode platform
-   component blocks `flutter build ios`). Claims that depend on a running device — the font
-   fallback, whether TTS actually finds a Spanish voice, backup rules firing — remain
-   verified by reading.
+2. **Nothing has run on a physical phone yet.** The app runs on **macOS** and on the
+   **iOS Simulator** (iPhone 17), and an Android **release APK builds** (66.1 MB) whose
+   *packaged* manifest was checked directly: zero `INTERNET` permissions and the
+   `TTS_SERVICE` query present, at `targetSdk 36`. Outstanding: a cable and Developer Mode
+   for the iPhone, `flutter doctor --android-licenses` for Android, and the signing-team
+   mismatch (project `UJ222S5Q7Q` vs the machine's only identity, team `5VBHW7Q5K8`) which a
+   simulator build never exercises. Claims only a real device can settle — the font
+   fallback, whether TTS finds a Spanish voice, backup rules firing — remain verified by
+   reading.
 
 All four launch blockers are decided (2026-06-26):
 

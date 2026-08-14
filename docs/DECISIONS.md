@@ -29,15 +29,24 @@ not against the source one: **zero `android.permission.INTERNET`** (so `tools:no
 really survives the manifest merger) and the **`TTS_SERVICE` query present** at
 `targetSdkVersion="36"`.
 
-What has NOT happened is installing that APK on a phone and using it. `flutter doctor` still
-reports `cmdline-tools` missing and the SDK licences unaccepted, and iOS has not been built
-at all — a missing Xcode platform component blocks `flutter build ios --no-codesign`.
-**macOS is the only platform this app has actually run on.** Everything that needs a real
-device to observe — whether Android resolves a Spanish TTS voice, whether the Literata
-fallback looks right on a phone that has no Georgia, whether `dataExtractionRules` actually
-fires on restore — is still verified by reading. Someone must accept the licences, run
-[`tools/verify_release.sh`](../tools/verify_release.sh) against a release build, and spend a
-day using the app on a phone before any of that is worth anything.
+**iOS builds and runs on the Simulator** (2026-08-14). Two things had to be fixed first, and
+neither was in the code: `pod install` had never been run for iOS — `ios/Pods/` and
+`Podfile.lock` did not exist, and `flutter_tts` has no Swift Package Manager support, so
+CocoaPods is not optional there — and Xcode 26 ships platforms as separate components, with
+the iOS one absent. Every iOS build failed on `iOS 26.5 is not installed`, *including
+simulator builds*, because Flutter queries the generic "Any iOS Device" destination for
+build settings before it looks at the requested one. After `xcodebuild -downloadPlatform iOS`
+the app builds, installs and runs on an iPhone 17 simulator: capture is focused on launch,
+Literata renders, the Russian UI renders.
+
+What still has NOT happened is running any of it **on a physical phone**. `flutter doctor`
+reports `cmdline-tools` missing and the Android SDK licences unaccepted; the two iPhones on
+this network need a cable and Developer Mode. Everything that only a real device can show —
+whether Android resolves a Spanish TTS voice, whether the Literata fallback looks right on a
+phone with no Georgia, whether `dataExtractionRules` fires on restore — is still verified by
+reading. Note also that the project's `DEVELOPMENT_TEAM` is `UJ222S5Q7Q` while the only
+signing identity on this machine belongs to team `5VBHW7Q5K8`; that mismatch has never been
+exercised, because a simulator build is not signed.
 
 ---
 
