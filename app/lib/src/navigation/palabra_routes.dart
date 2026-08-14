@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../app.dart';
 import '../data/backup/archive_service.dart';
 import '../data/db/tables.dart' show ExerciseType;
+import '../features/review/review_session_controller.dart' show SessionSummary;
+import '../features/review/review_session_screen.dart';
+import '../features/review/review_summary_screen.dart';
+import '../features/settings/attribution_screen.dart';
+import '../features/settings/backup_screen.dart';
+import '../features/settings/settings_screen.dart';
+import '../features/vocabulary/bundle_browse_screen.dart';
+import '../features/vocabulary/word_card_screen.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../ui/palabra_scaffold.dart';
 
@@ -39,10 +48,10 @@ abstract final class PalabraRoutes {
     required String lemmaId,
     String? highlightUnitId,
   }) {
-    // T5.3: WordCardScreen(lemmaId: lemmaId, highlightUnitId: highlightUnitId)
     return _push<void>(
       context,
-      (context) => _PendingScreen(AppLocalizations.of(context).dictionaryTitle),
+      (context) =>
+          WordCardScreen(lemmaId: lemmaId, highlightUnitId: highlightUnitId),
     );
   }
 
@@ -59,11 +68,7 @@ abstract final class PalabraRoutes {
     BuildContext context, {
     ExerciseType? only,
   }) {
-    // T5.4: ReviewSessionScreen(only: only)
-    return _push<T>(
-      context,
-      (context) => _PendingScreen(AppLocalizations.of(context).reviewTitle),
-    );
+    return _push<T>(context, (context) => ReviewSessionScreen(only: only));
   }
 
   /// The summary of a finished session.
@@ -76,53 +81,39 @@ abstract final class PalabraRoutes {
     BuildContext context,
     T outcome,
   ) {
-    // T5.4: ReviewSummaryScreen(summary: outcome)
     return Navigator.of(context, rootNavigator: true).pushReplacement<void, T>(
       MaterialPageRoute<void>(
-        builder: (context) =>
-            _PendingScreen(AppLocalizations.of(context).reviewTitle),
+        // The signature stays generic so this file does not name the session's
+        // types in its API; the one narrowing is here, and an outcome of any
+        // other shape still lands on a titled page rather than crashing the
+        // route a user has just finished a session in.
+        builder: _carryScope(
+          context,
+          (context) => outcome is SessionSummary
+              ? ReviewSummaryScreen(summary: outcome)
+              : _PendingScreen(AppLocalizations.of(context).reviewTitle),
+        ),
       ),
       result: outcome,
     );
   }
 
-  static Future<void> settings(BuildContext context) {
-    // T5.5: SettingsScreen()
-    return _push<void>(
-      context,
-      (context) => _PendingScreen(AppLocalizations.of(context).settingsTitle),
-    );
-  }
+  static Future<void> settings(BuildContext context) =>
+      _push<void>(context, (context) => const SettingsScreen());
 
-  static Future<void> attribution(BuildContext context) {
-    // T5.5: AttributionScreen()
-    return _push<void>(
-      context,
-      (context) =>
-          _PendingScreen(AppLocalizations.of(context).attributionTitle),
-    );
-  }
+  static Future<void> attribution(BuildContext context) =>
+      _push<void>(context, (context) => const AttributionScreen());
 
   /// Export and restore. Returns when the sheet is closed; a restore that
   /// actually happened has closed the database, so the caller rebuilds the
   /// whole service graph rather than trusting a boolean.
-  static Future<void> backup(BuildContext context) {
-    // T5.5: BackupScreen()
-    return _push<void>(
-      context,
-      (context) => _PendingScreen(AppLocalizations.of(context).backupTitle),
-    );
-  }
+  static Future<void> backup(BuildContext context) =>
+      _push<void>(context, (context) => const BackupScreen());
 
   /// «Словарь учебника» — the permanent path to the words the seed import did
   /// not take.
   static Future<void> bundleBrowse(BuildContext context) {
-    // T5.3: BundleBrowseScreen()
-    return _push<void>(
-      context,
-      (context) =>
-          _PendingScreen(AppLocalizations.of(context).bundleBrowseTitle),
-    );
+    return _push<void>(context, (context) => const BundleBrowseScreen());
   }
 
   /// Flutter's own licence page, over the licences `main()` registered.
@@ -145,7 +136,26 @@ abstract final class PalabraRoutes {
       Navigator.of(
         context,
         rootNavigator: true,
-      ).push<T>(MaterialPageRoute<T>(builder: builder));
+      ).push<T>(MaterialPageRoute<T>(builder: _carryScope(context, builder)));
+
+  /// Re-publishes the service graph inside a route pushed on the ROOT navigator.
+  ///
+  /// `AppScope` is installed inside `MaterialApp.home`, and a pushed route is a
+  /// SIBLING of home under the same `Navigator` rather than a descendant of it
+  /// — so `AppScope.of` returns null in every screen below and each of them
+  /// crashes on its first frame. Reading the services from the PUSHING context
+  /// (which is inside the shell, and therefore inside the scope) and handing
+  /// them to the new route is the one-line crossing.
+  ///
+  /// Separate from [_push] because `showSummary` pushes by REPLACEMENT and has
+  /// to make the same crossing.
+  static WidgetBuilder _carryScope(
+    BuildContext context,
+    WidgetBuilder builder,
+  ) {
+    final services = AppScope.of(context);
+    return (context) => AppScope(services: services, child: builder(context));
+  }
 }
 
 /// A destination whose screen lands in Wave 5.

@@ -305,7 +305,8 @@ void main() {
       expect(await _indexes(db), await _indexes(created));
     },
     skip: _realDeviceDatabase() == null
-        ? 'No dev database at $_deviceDatabasePath on this machine.'
+        ? 'No v1 dev database at $_deviceDatabasePath on this machine — it has '
+              'either never existed or has already been migrated to v2.'
         : false,
   );
 
@@ -513,11 +514,31 @@ const _v2IndexNames = <String>[
 const _deviceDatabasePath =
     'Library/Containers/com.palabra.palabra/Data/Documents/palabra.sqlite';
 
+/// The owner's dev database, but only while it is still a v1 artifact.
+///
+/// This is a one-shot opportunity by construction: the moment anyone launches
+/// the app, that file migrates to v2 and can never again serve as a v1 input.
+/// It happened on 2026-08-14. The test is kept rather than deleted because it
+/// costs nothing and becomes live again for whoever next carries a pre-migration
+/// database — but it must SKIP rather than fail, or it is a permanently red test
+/// asserting a fact about someone's home directory.
+///
+/// Committing a copy as a fixture was the alternative and was rejected: that
+/// file is the owner's real archive, not test data. The synthetic v1 cases above
+/// cover the same migration path from a drift-generated v1 schema.
 File? _realDeviceDatabase() {
   final home = Platform.environment['HOME'];
   if (home == null) return null;
   final file = File('$home/$_deviceDatabasePath');
-  return file.existsSync() ? file : null;
+  if (!file.existsSync()) return null;
+
+  final db = sql.sqlite3.open(file.path, mode: sql.OpenMode.readOnly);
+  try {
+    final version = db.select('PRAGMA user_version').first['user_version'];
+    return version == 1 ? file : null;
+  } finally {
+    db.close();
+  }
 }
 
 Future<AppDatabase> _migrate(File file) async {

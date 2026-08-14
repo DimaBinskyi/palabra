@@ -7,13 +7,35 @@ import '../../data/capture_repository.dart';
 import '../../data/db/tables.dart';
 import '../../data/triage_repository.dart';
 import '../../domain/enrichment/enrichment_provider.dart';
-import '../../theme/palabra_theme.dart';
+import '../../domain/enrichment/local_dictionary_provider.dart';
+import '../../domain/text/gloss_text.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../../navigation/palabra_routes.dart';
+import '../../theme/palabra_colors.dart';
+import '../../theme/palabra_spacing.dart';
+import '../../theme/palabra_typography.dart';
+import '../../ui/palabra_async.dart';
+import '../../ui/palabra_empty_state.dart';
+import '../../ui/palabra_messenger.dart';
+import '../../ui/palabra_scaffold.dart';
+import '../../ui/spanish_text.dart';
+import '../shell/home_shell.dart';
+import 'widgets/reverse_hits.dart';
 
 /// The capture screen — the benchmark is that adding a word is faster than
 /// opening Apple Notes and typing it there.
 ///
 /// So: the field is focused on arrival, lookup happens while typing, and saving
-/// is one tap on the meaning you meant. Nothing is confirmed twice.
+/// is one tap on the meaning you meant. Nothing is confirmed twice. Those four
+/// facts are the product's single best demonstration and none of them may be
+/// traded for a feature.
+///
+/// What the screen shows below the field is decided by the SCRIPT the user is
+/// typing in, which is the one thing this design got wrong for a long time:
+/// «дом» used to answer «НЕТ В СЛОВАРЕ» about a word the bundle has always
+/// held, because a Cyrillic string was fed to an es→ru lookup. A mostly-Cyrillic
+/// query now goes to [LocalDictionaryProvider.reverseLookup] and comes back as
+/// [ReverseHits].
 class CaptureScreen extends StatefulWidget {
   const CaptureScreen({super.key});
 
@@ -22,62 +44,220 @@ class CaptureScreen extends StatefulWidget {
 }
 
 class _CaptureScreenState extends State<CaptureScreen> {
-  final _controller = TextEditingController();
+  /// Short enough to feel instant, long enough not to query on every keystroke.
+  static const _debounce = Duration(milliseconds: 180);
+
+  /// A preview, not the Инбокс. The full queue, with its filters and its bulk
+  /// actions, is one tap away on the next tab.
+  static const _recentLimit = 25;
+
+  final _queryController = TextEditingController();
   final _glossController = TextEditingController();
+  final _contextController = TextEditingController();
   final _focus = FocusNode();
 
-  Timer? _debounce;
-  LemmaEnrichment? _result;
-  String _query = '';
-  bool _looked = false;
+  PalabraServices? _services;
+
+  /// Built once per service graph, never per build: a stream rebuilt on every
+  /// frame would re-subscribe to Drift on every frame.
+  Stream<_Recent>? _recent;
+
+  Timer? _debounceTimer;
+
+  /// Monotonic token per lookup. Two can be in flight at once — a 600-row
+  /// reverse scan overtaken by a one-row headword hit — and delivering them in
+  /// completion order would repaint the screen with the answer to a question the
+  /// user has already moved on from.
+  int _lookupToken = 0;
+
+  /// The last completed lookup, or null for "the field is empty", which is what
+  /// puts the recent list back on screen.
+  _Found? _found;
+
   bool _busy = false;
-  List<InboxEntry> _inbox = const [];
-  bool _inboxLoaded = false;
+
+  /// Whether the capture tab was selected at the previous dependency change.
+  /// See [_syncWithShell].
+  bool _wasSelected = false;
+
+  /// The Share-Sheet text already taken from the shell, so a rebuild does not
+  /// deliver it twice.
+  String? _handledPrefill;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_inboxLoaded) {
-      _inboxLoaded = true;
-      _reloadInbox();
+
+    final services = AppScope.of(context);
+    if (!identical(services, _services)) {
+      _services = services;
+      _recent = _watchRecent(services);
     }
+
+    _syncWithShell();
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
-    _controller.dispose();
+    _debounceTimer?.cancel();
+    _queryController.dispose();
     _glossController.dispose();
+    _contextController.dispose();
     _focus.dispose();
     super.dispose();
   }
 
+  // --- shell handshake -------------------------------------------------------
+
+  /// Focus and the Share-Sheet prefill, both owned by the shell.
+  ///
+  /// Focus is taken on the EDGE into this tab and only into an EMPTY field.
+  /// Unconditional autofocus looks identical on launch and is wrong everywhere
+  /// else: the shell drops focus on every tab switch, so a screen that re-focuses
+  /// whenever it is rebuilt yanks the keyboard back up over a half-typed word
+  /// every time the user glances at the Инбокс and returns.
+  void _syncWithShell() {
+    final shell = HomeShellScope.maybeOf(context);
+    // Outside the shell — a widget test, or any future pushed route — there is
+    // nothing to be behind, so the screen is always the selected one.
+    final selected =
+        shell == null || shell.selectedTab == HomeShell.captureTab;
+    final prefill = shell?.pendingCaptureText;
+
+    if (prefill == null) {
+      _handledPrefill = null;
+    } else if (prefill != _handledPrefill) {
+      _handledPrefill = prefill;
+      _afterFrame(() => _acceptPrefill(shell!, prefill));
+    }
+
+    if (selected && !_wasSelected && _queryController.text.isEmpty) {
+      _afterFrame(_focus.requestFocus);
+    }
+    _wasSelected = selected;
+  }
+
+  /// Takes the string a Share Sheet or a Siri shortcut handed the shell.
+  void _acceptPrefill(HomeShellScope shell, String text) {
+    shell.consumeCaptureText();
+    _queryController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _focus.requestFocus();
+    unawaited(_lookup(text));
+  }
+
+  /// Runs [action] after the current frame, never inside it.
+  ///
+  /// Both callers are illegal during a build: `consumeCaptureText` calls
+  /// `setState` on the SHELL, and `requestFocus` marks the focus scope dirty.
+  /// `didChangeDependencies` runs inside the parent's build pass, so neither can
+  /// be called from it directly.
+  void _afterFrame(VoidCallback action) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) action();
+    });
+  }
+
+  // --- lookup ---------------------------------------------------------------
+
   void _onChanged(String value) {
-    _debounce?.cancel();
-    // Short enough to feel instant, long enough not to query on every keystroke.
-    _debounce = Timer(const Duration(milliseconds: 180), () => _lookup(value));
+    _debounceTimer?.cancel();
+    if (value.trim().isEmpty) {
+      // Nothing to debounce: an emptied field should show the archive on the
+      // same frame the last character disappeared.
+      unawaited(_lookup(''));
+      return;
+    }
+    _debounceTimer = Timer(_debounce, () => unawaited(_lookup(value)));
   }
 
   Future<void> _lookup(String raw) async {
     final query = raw.trim();
+    final token = ++_lookupToken;
+    final services = _services ?? AppScope.of(context);
+
     if (query.isEmpty) {
-      setState(() {
-        _result = null;
-        _query = '';
-        _looked = false;
-      });
+      if (mounted) setState(() => _found = null);
       return;
     }
 
-    final provider = AppScope.of(context).enrichment;
-    final found = await provider.lookup(query, lang: 'es', glossLang: 'ru');
-    if (!mounted) return;
-    setState(() {
-      _result = found;
-      _query = query;
-      _looked = true;
-    });
+    final found = _isMostlyCyrillic(query)
+        ? _Reverse(await _reverseLookup(services, query))
+        : await _forwardLookup(services, query);
+
+    if (!mounted || token != _lookupToken) return;
+    setState(() => _found = found);
   }
+
+  Future<_Found> _forwardLookup(PalabraServices services, String query) async {
+    // The learned language is a parameter, never a literal: the bundle states
+    // which pair it holds, and a hard-coded 'es'/'ru' here is what would have to
+    // be found and changed in six places the day a second bundle exists.
+    final hit = await services.enrichment.lookup(
+      query,
+      lang: services.dictionary.lang,
+      glossLang: services.dictionary.glossLang,
+    );
+    return hit == null ? _Miss(query) : _Hit(hit);
+  }
+
+  Future<List<ReverseHit>> _reverseLookup(
+    PalabraServices services,
+    String query,
+  ) async {
+    final provider = services.enrichment;
+    // `PalabraServices.enrichment` is typed as the [EnrichmentProvider] seam,
+    // which is deliberately one-directional: reverse lookup is a property of
+    // having the whole bundle on disk, not of the seam a future remote provider
+    // would implement. So it is asked for, not assumed.
+    if (provider is! LocalDictionaryProvider) return const [];
+    return provider.reverseLookup(query);
+  }
+
+  /// True when the user is typing Russian rather than Spanish.
+  ///
+  /// Counted rather than sniffed from the first character, because a Cyrillic
+  /// keyboard still produces Latin digits and punctuation, and because a
+  /// half-switched layout («дom») should follow the majority. Spelt in code
+  /// points on purpose: a character-class regex would put Cyrillic literals in a
+  /// feature file, which is exactly what the design-system test forbids.
+  static bool _isMostlyCyrillic(String query) {
+    var cyrillic = 0;
+    var latin = 0;
+    for (final rune in query.runes) {
+      if (rune >= 0x0400 && rune <= 0x04FF) {
+        cyrillic++;
+      } else if ((rune >= 0x41 && rune <= 0x5A) ||
+          (rune >= 0x61 && rune <= 0x7A) ||
+          // Latin-1 Supplement and Latin Extended-A: á é í ó ú ü ñ.
+          (rune >= 0xC0 && rune <= 0x17F)) {
+        latin++;
+      }
+    }
+    return cyrillic > latin;
+  }
+
+  // --- recent preview -------------------------------------------------------
+
+  /// The Инбокс as it stands, re-read whenever anything could have changed it.
+  ///
+  /// `watchCounts` is a single watched `COUNT(*)`, so it fires on every write
+  /// that adds or removes a triage row — including this screen's own captures.
+  /// The window is then hydrated the same way the Инбокс does it, because a
+  /// watched three-way join over 2920 rows would re-deserialise the whole queue
+  /// on the UI isolate every time one word is caught.
+  Stream<_Recent> _watchRecent(PalabraServices services) =>
+      services.triage.watchCounts().asyncMap((counts) async {
+        final ids = await services.triage.inboxIds();
+        final entries = await services.triage.hydrate(
+          ids.take(_recentLimit).toList(),
+        );
+        return _Recent(total: counts.total, entries: entries);
+      });
+
+  // --- writes ---------------------------------------------------------------
 
   Future<void> _captureSense(
     LemmaEnrichment enrichment,
@@ -87,329 +267,462 @@ class _CaptureScreenState extends State<CaptureScreen> {
     setState(() => _busy = true);
 
     final services = AppScope.of(context);
+    final l10n = AppLocalizations.of(context);
     try {
       final result = await services.capture.captureSense(
         enrichment: enrichment,
         sense: sense,
       );
-      // A repeat capture is not a duplicate — it is another encounter, so it
-      // attaches a new Source to the same unit.
-      await services.capture.addSource(
-        learningUnitId: result.learningUnitId,
-        kind: SourceKind.manual,
-      );
+      await _attachSource(services, result);
       if (!mounted) return;
-      _announce(enrichment.text, result);
+      _announce(l10n, enrichment.text, result);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-    await _reset();
+    _reset();
   }
 
-  Future<void> _captureManual() async {
+  Future<void> _captureManual(String word) async {
     final gloss = _glossController.text.trim();
-    if (_busy || _query.isEmpty || gloss.isEmpty) return;
+    if (_busy || word.isEmpty || gloss.isEmpty) return;
     setState(() => _busy = true);
 
     final services = AppScope.of(context);
+    final l10n = AppLocalizations.of(context);
     try {
       final result = await services.capture.captureManual(
-        word: _query,
+        word: word,
         gloss: gloss,
-        language: 'es',
+        language: services.dictionary.lang,
       );
-      await services.capture.addSource(
-        learningUnitId: result.learningUnitId,
-        kind: SourceKind.manual,
-      );
+      await _attachSource(services, result);
       if (!mounted) return;
-      _announce(_query, result);
+      _announce(l10n, word, result);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-    await _reset();
+    _reset();
   }
 
-  void _announce(String word, CaptureResult result) {
-    // No conjugation count to report any more: a verb's presente forms are
-    // created at promotion, not at capture, so capturing one adds exactly the
-    // sense the user picked.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 2),
-        content: Text(
-          result.wasAlreadyCaptured
-              ? '«$word» уже был — добавлена ещё одна встреча'
-              : '«$word» — в инбоксе',
-        ),
-      ),
+  /// Records the encounter, with «где / от кого» if the user gave one.
+  ///
+  /// A repeat capture is not a duplicate — it is another meeting with the same
+  /// word — so it attaches a new [Source] to the existing unit rather than
+  /// forking its review history. The context phrase is also the best cloze
+  /// source the app has: `ClozeBuilder` prefers a sentence the user actually met
+  /// over anything in the bundle.
+  Future<void> _attachSource(
+    PalabraServices services,
+    CaptureResult result,
+  ) {
+    final where = _contextController.text.trim();
+    return services.capture.addSource(
+      learningUnitId: result.learningUnitId,
+      kind: SourceKind.manual,
+      contextPhrase: where.isEmpty ? null : where,
     );
   }
 
-  Future<void> _reset() async {
-    _controller.clear();
-    _glossController.clear();
-    if (mounted) {
-      setState(() {
-        _result = null;
-        _query = '';
-        _looked = false;
-      });
-      _focus.requestFocus();
-    }
-    await _reloadInbox();
+  /// One line, through the messenger that lifts it clear of the `NavigationBar`.
+  ///
+  /// No conjugation count to report any more: a verb's presente forms are
+  /// created at PROMOTION, so capturing one adds exactly the sense the user
+  /// picked. The old «+6 форм» suffix was true when it was written and would be
+  /// a lie now.
+  void _announce(AppLocalizations l10n, String word, CaptureResult result) {
+    PalabraMessenger.show(
+      context,
+      result.wasAlreadyCaptured
+          ? l10n.captureAlreadyThere(word)
+          : l10n.captureAdded(word),
+    );
   }
 
-  Future<void> _reloadInbox() async {
-    // Reading the Inbox moved out of CaptureRepository, which is write-only
-    // now. Built here rather than injected because this whole screen is
-    // rewritten against the shell's service graph in the next step; a field on
-    // PalabraServices would be a seam nobody keeps.
-    final triage = TriageRepository(AppScope.of(context).db);
-    final entries = await triage.hydrate(await triage.inboxIds());
+  /// Back to an empty, focused field — the state the screen exists to be in.
+  void _reset() {
+    _debounceTimer?.cancel();
+    // A lookup still in flight must not repaint the field the user is about to
+    // type their next word into.
+    _lookupToken++;
+    _queryController.clear();
+    _glossController.clear();
+    _contextController.clear();
     if (!mounted) return;
-    setState(() => _inbox = entries.take(50).toList());
+    setState(() => _found = null);
+    _focus.requestFocus();
   }
+
+  /// Hands a reverse hit back to the field as a Spanish query.
+  ///
+  /// Not a capture: a [ReverseHit] knows one sense of one lemma, and saving
+  /// straight from it would pick a meaning on the user's behalf. Round-tripping
+  /// through the normal path asks the question this screen always asks.
+  void _selectReverseHit(ReverseHit hit) {
+    _debounceTimer?.cancel();
+    _queryController.value = TextEditingValue(
+      text: hit.word,
+      selection: TextSelection.collapsed(offset: hit.word.length),
+    );
+    unawaited(_lookup(hit.word));
+  }
+
+  // --- build ----------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Palabra',
-          style: TextStyle(
-            fontFamily: 'Georgia',
-            fontFamilyFallback: ['Literata', 'serif'],
-            fontSize: 20,
-            color: PalabraColors.terracotta,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Источники и лицензия',
-            icon: const Icon(Icons.info_outline, size: 20),
-            onPressed: _showAttribution,
-          ),
+    final l10n = AppLocalizations.of(context);
+
+    return PalabraScreen(
+      title: l10n.appTitle,
+      gutter: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildField(l10n),
+          const Divider(),
+          Expanded(child: _buildBody(l10n)),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildField(),
-            const Divider(),
-            Expanded(child: _buildBody()),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _buildField() {
+  Widget _buildField(AppLocalizations l10n) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-      child: TextField(
-        controller: _controller,
-        focusNode: _focus,
-        autofocus: true,
-        autocorrect: false,
-        enableSuggestions: false,
-        textInputAction: TextInputAction.search,
-        style: PalabraTheme.spanishWord,
-        cursorColor: PalabraColors.terracotta,
-        decoration: const InputDecoration(
-          hintText: 'una palabra…',
-          hintStyle: TextStyle(
-            fontFamily: 'Georgia',
-            fontFamilyFallback: ['Literata', 'serif'],
-            fontStyle: FontStyle.italic,
-            fontSize: 30,
-            color: PalabraColors.muted,
+      padding: const EdgeInsets.fromLTRB(
+        PalabraSpacing.gutter,
+        PalabraSpacing.sm,
+        PalabraSpacing.gutter,
+        PalabraSpacing.xl,
+      ),
+      // Clamped for the same reason `SpanishText` clamps its display size: a
+      // 30pt line already fills the width of a phone, and past ~1.8x the field
+      // would push the list it sits above off the screen entirely.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.8,
+        child: TextField(
+          controller: _queryController,
+          focusNode: _focus,
+          autocorrect: false,
+          enableSuggestions: false,
+          textInputAction: TextInputAction.search,
+          // The field is a Spanish word being written, so it obeys the same
+          // italic-serif rule as one that has been.
+          style: PalabraTypography.spanishDisplay,
+          decoration: InputDecoration(
+            hintText: l10n.captureHint,
+            hintStyle: PalabraTypography.spanishDisplay.copyWith(
+              color: PalabraColors.muted,
+            ),
           ),
+          onChanged: _onChanged,
+          onSubmitted: (value) => unawaited(_lookup(value)),
         ),
-        onChanged: _onChanged,
-        onSubmitted: _lookup,
       ),
     );
   }
 
-  Widget _buildBody() {
-    if (_query.isEmpty) return _buildInbox();
-    if (!_looked) return const SizedBox.shrink();
+  Widget _buildBody(AppLocalizations l10n) {
+    final found = _found;
+    if (found == null) return _buildRecent(l10n);
 
-    final result = _result;
-    if (result == null) return _buildMiss();
-    return _buildHit(result);
+    return switch (found) {
+      _Hit(:final enrichment) => _buildHit(l10n, enrichment),
+      _Reverse(:final hits) when hits.isNotEmpty => ReverseHits(
+        hits: hits,
+        onSelect: _selectReverseHit,
+      ),
+      // A Russian word the bundle does not answer for. Deliberately NO manual
+      // field: the word in the box is Russian, and «сохранить» here would file a
+      // Cyrillic string as a Spanish headword.
+      _Reverse() => _scrollable(
+        PalabraEmptyState(title: l10n.dictionaryNothingFound),
+      ),
+      _Miss(:final query) => _buildMiss(l10n, query),
+    };
   }
 
-  Widget _buildHit(LemmaEnrichment result) {
+  Widget _buildRecent(AppLocalizations l10n) {
+    return PalabraAsync<_Recent>(
+      stream: _recent!,
+      isEmpty: (recent) => recent.entries.isEmpty,
+      empty: _scrollable(_buildEmpty(l10n)),
+      builder: (context, recent) => ListView.separated(
+        padding: const EdgeInsets.fromLTRB(
+          PalabraSpacing.gutter,
+          PalabraSpacing.lg,
+          PalabraSpacing.gutter,
+          PalabraSpacing.xxl,
+        ),
+        itemCount: recent.entries.length + 1,
+        separatorBuilder: (_, _) => const SizedBox(height: PalabraSpacing.lg),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return PalabraSectionLabel(l10n.inboxHeader(recent.total));
+          }
+          final entry = recent.entries[index - 1];
+          return _RecentRow(
+            entry: entry,
+            onTap: entry.lemmaId == null
+                ? null
+                : () => unawaited(
+                    PalabraRoutes.wordCard(
+                      context,
+                      lemmaId: entry.lemmaId!,
+                      highlightUnitId: entry.unitId,
+                    ),
+                  ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Every other body on this screen is a `ListView`; these two are sentences.
+  ///
+  /// A sentence still has to scroll: at 3x text scale «Тихий архив слов…» is
+  /// thirteen lines tall on a phone, and a `Column` that cannot scroll clips it
+  /// — taking the one action on the page with it.
+  Widget _scrollable(Widget child) => SingleChildScrollView(child: child);
+
+  Widget _buildEmpty(AppLocalizations l10n) {
+    // One line into the bundle browser, and nothing else. A grid of starter
+    // chips was cut here (correction B5): four separate surfaces for "get more
+    // words in" is three too many, and the browser is the permanent one.
+    final words =
+        int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
+    final hasBundle = words > 0;
+
+    return PalabraEmptyState(
+      // The two sentences are one thought and read as one paragraph — this is
+      // the screen's own voice on an empty archive, not a list's empty slot.
+      title: '${l10n.captureEmptyTitle}\n${l10n.captureEmptyBody}',
+      actionLabel: hasBundle ? l10n.captureBundleLink(words) : null,
+      onAction: hasBundle
+          ? () => unawaited(PalabraRoutes.bundleBrowse(context))
+          : null,
+    );
+  }
+
+  Widget _buildHit(AppLocalizations l10n, LemmaEnrichment result) {
     final matched = result.matchedForm;
+    // 122 senses in the bundle carry a gloss with nothing usable in it. Judged
+    // with `GlossText.isEmpty` rather than `gloss.isEmpty`: one of them is the
+    // Wiktionary artifact `[[]]` and others are bare register labels.
+    final senses = [
+      for (final sense in result.senses)
+        if (!GlossText.isEmpty(sense.gloss)) sense,
+    ];
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      padding: const EdgeInsets.fromLTRB(
+        PalabraSpacing.gutter,
+        PalabraSpacing.lg,
+        PalabraSpacing.gutter,
+        PalabraSpacing.xxl,
+      ),
       children: [
-        if (matched != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              '«${matched.form}» — это ${matched.pronoun}, '
-              '${matched.tense} от:',
-              style: PalabraTheme.label,
-            ),
+        if (matched != null) ...[
+          // The user typed `hablo` and is being shown `hablar`; without this
+          // line that is an unexplained different word.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: PalabraSpacing.xs,
+            children: [
+              SpanishText(matched.form, size: SpanishTextSize.inline),
+              Text(
+                l10n.captureMatchedForm(matched.pronoun, matched.tense),
+                style: PalabraTypography.label,
+              ),
+            ],
           ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Flexible(
-              child: Text(result.text, style: PalabraTheme.spanishWord),
+          const SizedBox(height: PalabraSpacing.md),
+        ],
+        _Headword(text: result.text, ipa: result.ipa),
+        const SizedBox(height: PalabraSpacing.xs),
+        Text(_metaLine(l10n, result), style: PalabraTypography.label),
+        const SizedBox(height: PalabraSpacing.xl),
+
+        if (senses.isEmpty) ...[
+          // Correction B4: every sense is unusable, so the manual path takes
+          // over — while the headword, its IPA and its rank stay on screen,
+          // because the WORD is in the bundle and only its translation is not.
+          // Rendering an empty list here is the one thing that must not happen.
+          PalabraSectionLabel(l10n.captureNoGloss),
+          _buildManualFields(l10n, result.text),
+        ] else ...[
+          PalabraSectionLabel(l10n.captureChooseSense),
+          for (final sense in senses)
+            _SenseTile(
+              sense: sense,
+              enabled: !_busy,
+              onTap: () => unawaited(_captureSense(result, sense)),
             ),
-            const SizedBox(width: 10),
-            if (result.ipa != null)
-              Text(result.ipa!, style: PalabraTheme.label),
+          if (result.isVerb && result.conjugations.isNotEmpty) ...[
+            const SizedBox(height: PalabraSpacing.lg),
+            Text(l10n.captureVerbHint, style: PalabraTypography.label),
           ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          [
-            result.partOfSpeech.replaceAll('|', ' · '),
-            if (result.frequencyRank != null) '#${result.frequencyRank}',
-            if (result.dataSource == DataSource.aiFilled) 'ai',
-          ].join('   '),
-          style: PalabraTheme.label,
-        ),
-        const SizedBox(height: 24),
-        const Text('ЗНАЧЕНИЕ — ВЫБЕРИТЕ ТО, ЧТО ВЫ ВСТРЕТИЛИ',
-            style: PalabraTheme.label),
-        const SizedBox(height: 8),
-        for (final sense in result.senses)
-          _SenseTile(
-            sense: sense,
-            enabled: !_busy,
-            onTap: () => _captureSense(result, sense),
-          ),
-        if (result.isVerb && result.conjugations.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text(
-            'глагол — вместе с ним в инбокс попадут '
-            '${result.conjugations.length} форм presente',
-            style: PalabraTheme.label,
-          ),
+          const SizedBox(height: PalabraSpacing.xl),
+          _buildContextField(l10n),
         ],
       ],
     );
   }
 
-  Widget _buildMiss() {
+  Widget _buildMiss(AppLocalizations l10n, String query) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      padding: const EdgeInsets.fromLTRB(
+        PalabraSpacing.gutter,
+        PalabraSpacing.lg,
+        PalabraSpacing.gutter,
+        PalabraSpacing.xxl,
+      ),
       children: [
-        Text(_query, style: PalabraTheme.spanishWord),
-        const SizedBox(height: 6),
-        const Text('НЕТ В СЛОВАРЕ — НАПИШИТЕ ПЕРЕВОД САМИ',
-            style: PalabraTheme.label),
-        const SizedBox(height: 16),
+        SpanishText(query, size: SpanishTextSize.display),
+        const SizedBox(height: PalabraSpacing.xs),
+        PalabraSectionLabel(l10n.captureNotInDictionary),
+        _buildManualFields(l10n, query),
+      ],
+    );
+  }
+
+  /// The write-your-own path: a translation, an optional «где / от кого», save.
+  Widget _buildManualFields(AppLocalizations l10n, String word) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         TextField(
           controller: _glossController,
-          style: PalabraTheme.gloss,
-          cursorColor: PalabraColors.terracotta,
+          style: PalabraTypography.gloss,
           textInputAction: TextInputAction.done,
-          decoration: const InputDecoration(hintText: 'перевод…'),
-          onSubmitted: (_) => _captureManual(),
+          decoration: InputDecoration(hintText: l10n.captureManualGlossHint),
+          onSubmitted: (_) => unawaited(_captureManual(word)),
         ),
         const Divider(),
-        const SizedBox(height: 20),
+        const SizedBox(height: PalabraSpacing.lg),
+        _buildContextField(l10n),
+        const SizedBox(height: PalabraSpacing.lg),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
-            onPressed: _busy ? null : _captureManual,
-            style: TextButton.styleFrom(
-              foregroundColor: PalabraColors.terracotta,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-            ),
-            child: const Text('Сохранить в инбокс'),
+            onPressed: _busy ? null : () => unawaited(_captureManual(word)),
+            child: Text(l10n.captureSaveToInbox),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildInbox() {
-    if (_inbox.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(24, 40, 24, 0),
-        child: Text(
-          'Тихий архив слов, с которыми вы живёте.\n'
-          'Начните с любого — запишите его выше.',
-          style: PalabraTheme.gloss,
+  /// «где / от кого» — optional, one line, below the decision.
+  ///
+  /// Below rather than above because the fast path must stay one tap: this is
+  /// the only thing keeping `Sources` non-empty now that media capture is cut,
+  /// but a user catching a word on a bus is not filling it in, and a field
+  /// between them and the meaning they meant would cost the two-second
+  /// benchmark every time.
+  Widget _buildContextField(AppLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _contextController,
+          style: PalabraTypography.gloss,
+          textInputAction: TextInputAction.done,
+          maxLines: 1,
+          decoration: InputDecoration(hintText: l10n.captureContextHint),
         ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
-      itemCount: _inbox.length + 1,
-      separatorBuilder: (_, _) => const SizedBox(height: 14),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text('ИНБОКС — ${_inbox.length}',
-                style: PalabraTheme.label),
-          );
-        }
-        final entry = _inbox[index - 1];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(entry.headword, style: PalabraTheme.spanishWordSmall),
-            const SizedBox(height: 2),
-            Text(entry.gloss, style: PalabraTheme.gloss),
-          ],
-        );
-      },
+        const Divider(),
+      ],
     );
   }
 
-  void _showAttribution() {
-    final meta = AppScope.of(context).dictionary.meta;
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: PalabraColors.cream,
-        title: const Text('Словарь', style: PalabraTheme.spanishWordSmall),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${meta['lemmas'] ?? '?'} слов, '
-              '${meta['senses'] ?? '?'} значений '
-              '(${meta['lang']}→${meta['gloss_lang']})',
-              style: PalabraTheme.gloss,
-            ),
-            const SizedBox(height: 12),
-            // CC BY-SA is a condition of shipping this data, not a footnote:
-            // the licence requires visible attribution.
-            Text(meta['source'] ?? '', style: PalabraTheme.label),
-            const SizedBox(height: 8),
-            Text(meta['license'] ?? '', style: PalabraTheme.label),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            style: TextButton.styleFrom(
-              foregroundColor: PalabraColors.terracotta,
-            ),
-            child: const Text('Закрыть'),
+  /// Part of speech · rank · provenance, in that order of usefulness.
+  String _metaLine(AppLocalizations l10n, LemmaEnrichment result) {
+    final rank = result.frequencyRank;
+    return [
+      // Free text, and legitimately multi-valued: `adj|noun`.
+      result.partOfSpeech.replaceAll('|', ' · '),
+      if (rank != null) l10n.captureRankInTextbooks(rank),
+      if (result.dataSource == DataSource.aiFilled) l10n.captureAiFilledMark,
+    ].join(' · ');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// What one lookup found.
+//
+// Sealed rather than three nullable fields, because the four outcomes are
+// genuinely exclusive and the compiler should be the thing that says so — the
+// version with a `_result` and a `_looked` flag beside it could represent
+// "missed AND hit", and did.
+// ---------------------------------------------------------------------------
+
+sealed class _Found {
+  const _Found();
+}
+
+class _Hit extends _Found {
+  const _Hit(this.enrichment);
+  final LemmaEnrichment enrichment;
+}
+
+class _Reverse extends _Found {
+  const _Reverse(this.hits);
+  final List<ReverseHit> hits;
+}
+
+class _Miss extends _Found {
+  const _Miss(this.query);
+
+  /// The word to file if the user writes their own translation. Carried
+  /// because by then the field may have been cleared and re-typed.
+  final String query;
+}
+
+/// One frame of the Инбокс preview: the window that is rendered, and the true
+/// size of the queue it is a window onto.
+class _Recent {
+  const _Recent({required this.total, required this.entries});
+
+  final int total;
+  final List<InboxEntry> entries;
+}
+
+/// A headword and its pronunciation.
+///
+/// A `Wrap`, not the baseline-aligned `Row` this used to be: there only the word
+/// was `Flexible`, so at large text scales the IPA ran straight off the right
+/// edge. A Wrap cannot overflow — the IPA drops to its own line — and bottom
+/// alignment reads as a baseline while both fit on one.
+class _Headword extends StatelessWidget {
+  const _Headword({required this.text, this.ipa});
+
+  final String text;
+  final String? ipa;
+
+  @override
+  Widget build(BuildContext context) {
+    final ipa = this.ipa;
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.end,
+      spacing: PalabraSpacing.sm,
+      runSpacing: PalabraSpacing.xs,
+      children: [
+        SpanishText(text, size: SpanishTextSize.display),
+        if (ipa != null)
+          Padding(
+            // Nudged off the descender line so bottom alignment lands where a
+            // baseline would. IPA renders in the sans by token: Literata is
+            // missing 22 of the characters the bundle's transcriptions use.
+            padding: const EdgeInsets.only(bottom: PalabraSpacing.xs),
+            child: Text(ipa, style: PalabraTypography.ipa),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
 
+/// One meaning, and the whole of the capture gesture.
 class _SenseTile extends StatelessWidget {
   const _SenseTile({
     required this.sense,
@@ -425,17 +738,65 @@ class _SenseTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: enabled ? onTap : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: PalabraSpacing.minTapTarget,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: PalabraSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The RAW gloss, not `GlossText.display`: this is the one screen
+              // where the user is choosing BETWEEN meanings, and a shortened
+              // «делать, производить…» hides the very words that tell two senses
+              // apart.
+              Expanded(
+                child: Text(sense.gloss, style: PalabraTypography.gloss),
+              ),
+              const SizedBox(width: PalabraSpacing.md),
+              const Icon(
+                Icons.add,
+                size: 18,
+                color: PalabraColors.terracotta,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of the Инбокс preview.
+///
+/// Deliberately not a `ListTile`: this list lives inside the shell's
+/// `IndexedStack` alongside the real Инбокс, and two screens' worth of
+/// `ListTile`s in one tree makes every "how many rows are there" assertion in
+/// the app ambiguous.
+class _RecentRow extends StatelessWidget {
+  const _RecentRow({required this.entry, this.onTap});
+
+  final InboxEntry entry;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: PalabraSpacing.minTapTarget,
+        ),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(child: Text(sense.gloss, style: PalabraTheme.gloss)),
-            const SizedBox(width: 12),
-            const Icon(
-              Icons.add,
-              size: 18,
-              color: PalabraColors.terracotta,
+            SpanishText(entry.headword),
+            const SizedBox(height: PalabraSpacing.xs),
+            Text(
+              GlossText.display(entry.gloss),
+              style: PalabraTypography.gloss,
             ),
           ],
         ),

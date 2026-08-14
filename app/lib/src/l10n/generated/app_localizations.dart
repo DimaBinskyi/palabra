@@ -328,6 +328,30 @@ abstract class AppLocalizations {
   /// **'ПО-РУССКИ — ВОТ ЧТО ЕСТЬ В СЛОВАРЕ'**
   String get captureReverseTitle;
 
+  /// Follows the typed form in italic serif («hablo — это yo, presente от:»), so the Spanish word is not interpolated into a Russian sentence. Without it the user sees an unexplained different headword.
+  ///
+  /// In ru, this message translates to:
+  /// **'— это {pronoun}, {tense} от:'**
+  String captureMatchedForm(String pronoun, String tense);
+
+  /// 122 senses ship with an unusable gloss and each is its lemma's only sense. The word IS in the bundle — its IPA, part of speech and rank stay on screen — so this must not say «НЕТ В СЛОВАРЕ».
+  ///
+  /// In ru, this message translates to:
+  /// **'БЕЗ ПЕРЕВОДА В СЛОВАРЕ — НАПИШИТЕ СВОЙ'**
+  String get captureNoGloss;
+
+  /// MUST name the textbooks. frequency_rank is derived from Nuevo español en marcha A1–A2, and a bare «№6» reads as a claim about Spanish at large, which pizza at ~1500 makes visibly false.
+  ///
+  /// In ru, this message translates to:
+  /// **'№{rank} в учебниках A1–A2'**
+  String captureRankInTextbooks(int rank);
+
+  /// 204 of the bundle's lemmas carry glosses written at build time rather than taken from Wiktionary. Marked where the user decides to keep the word, not only on the attribution screen.
+  ///
+  /// In ru, this message translates to:
+  /// **'перевод из модели'**
+  String get captureAiFilledMark;
+
   /// No description provided for @inboxTitle.
   ///
   /// In ru, this message translates to:
@@ -447,6 +471,60 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось сохранить — список обновлён'**
   String get inboxWriteFailed;
+
+  /// The Инбокс is not empty, the chosen filter is. Distinct from inboxEmptyTitle, which would otherwise tell someone who tapped «Глаголы» that they have caught nothing at all.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этом отборе ничего нет.'**
+  String get inboxFilterEmpty;
+
+  /// Tooltip and header of the sort menu. Not «Сортировка», which is a spreadsheet word.
+  ///
+  /// In ru, this message translates to:
+  /// **'Порядок'**
+  String get inboxSortOrder;
+
+  /// Replaces the screen title while multi-select is on. A count, never a score.
+  ///
+  /// In ru, this message translates to:
+  /// **'выбрано {count}'**
+  String inboxSelectedCount(int count);
+
+  /// Undo snackbar after one swipe. Names the word rather than counting it: a single gesture on a named row deserves the name back, which is also what makes «Отменить» unambiguous when two swipes land in a row.
+  ///
+  /// In ru, this message translates to:
+  /// **'«{word}» — в словаре'**
+  String inboxPromotedWord(String word);
+
+  /// Undo snackbar after a bulk promotion. ONE entry for one gesture, however many rows it moved.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} слово — в словаре} few{{count} слова — в словаре} many{{count} слов — в словаре} other{{count} слова — в словаре}}'**
+  String inboxPromotedCount(int count);
+
+  /// «Убрать» is a soft delete, not «Отложить» (suspend) and not «Вернуть» (restore). Three verbs, three sentences.
+  ///
+  /// In ru, this message translates to:
+  /// **'«{word}» убрано'**
+  String inboxDismissedWord(String word);
+
+  /// No description provided for @inboxDismissedCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{{count} слово убрано} few{{count} слова убрано} many{{count} слов убрано} other{{count} слова убрано}}'**
+  String inboxDismissedCount(int count);
+
+  /// Label of the 5–50 slider bound to AppSettings.dailyNewUnitLimit, right above the date the current value produces.
+  ///
+  /// In ru, this message translates to:
+  /// **'Новых слов в день'**
+  String get bulkPromotePerDay;
+
+  /// Headline of the sheet's second step, above the real arithmetic read off PromoteAction. A flat statement — the product has no celebration.
+  ///
+  /// In ru, this message translates to:
+  /// **'{words} отправлено в словарь'**
+  String bulkPromoteDone(String words);
 
   /// The real arithmetic of a bulk promotion. Without it the introduction queue is a trap the user cannot see.
   ///
@@ -712,6 +790,162 @@ abstract class AppLocalizations {
   /// **'ellos/ellas'**
   String get conjugationEllos;
 
+  /// Screen-reader label for a form tinted terracotta in the grid. Colour alone may not carry information.
+  ///
+  /// In ru, this message translates to:
+  /// **'нестандартная форма'**
+  String get conjugationIrregularForm;
+
+  /// No description provided for @dictionaryEmptyTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'В словаре пока пусто.'**
+  String get dictionaryEmptyTitle;
+
+  /// No description provided for @dictionaryEmptyBody.
+  ///
+  /// In ru, this message translates to:
+  /// **'Слова попадают сюда из инбокса — или из словаря учебника.'**
+  String get dictionaryEmptyBody;
+
+  /// No description provided for @dictionarySortTooltip.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сортировка'**
+  String get dictionarySortTooltip;
+
+  /// The bundle browser searches headwords by prefix only — it is a reference list, not the user's collection.
+  ///
+  /// In ru, this message translates to:
+  /// **'поиск по испанским словам'**
+  String get bundleSearchHint;
+
+  /// No description provided for @bundleBrowseAllSeen.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все слова из учебника уже у вас или отмечены как известные.'**
+  String get bundleBrowseAllSeen;
+
+  /// No description provided for @bundleDismissed.
+  ///
+  /// In ru, this message translates to:
+  /// **'«{word}» — вы это уже знаете'**
+  String bundleDismissed(String word);
+
+  /// 121 bundled senses ship with an empty gloss and each is its lemma's only sense (correction B4). The row falls through to the manual-translation field instead of offering an empty list.
+  ///
+  /// In ru, this message translates to:
+  /// **'В словаре нет перевода — напишите свой'**
+  String get bundleNoGloss;
+
+  /// No description provided for @wordCardSectionSenses.
+  ///
+  /// In ru, this message translates to:
+  /// **'ЗНАЧЕНИЯ'**
+  String get wordCardSectionSenses;
+
+  /// No description provided for @wordCardSectionPresente.
+  ///
+  /// In ru, this message translates to:
+  /// **'PRESENTE'**
+  String get wordCardSectionPresente;
+
+  /// No description provided for @wordCardSectionSources.
+  ///
+  /// In ru, this message translates to:
+  /// **'ГДЕ ВСТРЕЧАЛОСЬ'**
+  String get wordCardSectionSources;
+
+  /// No description provided for @wordCardNotFound.
+  ///
+  /// In ru, this message translates to:
+  /// **'Этого слова больше нет.'**
+  String get wordCardNotFound;
+
+  /// MUST name the textbooks. frequency_rank is derived from Nuevo español en marcha A1–A2, and a bare «№1500» reads as a claim about Spanish at large — which pizza, at about that rank, makes visibly false.
+  ///
+  /// In ru, this message translates to:
+  /// **'№{rank} в учебниках A1–A2'**
+  String wordCardRank(int rank);
+
+  /// No description provided for @wordCardSpeak.
+  ///
+  /// In ru, this message translates to:
+  /// **'Произнести'**
+  String get wordCardSpeak;
+
+  /// No description provided for @wordCardStatusSuspended.
+  ///
+  /// In ru, this message translates to:
+  /// **'отложено'**
+  String get wordCardStatusSuspended;
+
+  /// No description provided for @wordCardPromoteSense.
+  ///
+  /// In ru, this message translates to:
+  /// **'Учить это значение'**
+  String get wordCardPromoteSense;
+
+  /// No description provided for @wordCardResume.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть в повторение'**
+  String get wordCardResume;
+
+  /// Gender is one of the densest error classes for a Russian speaker learning Spanish, which is why bundle v2 carries it at all.
+  ///
+  /// In ru, this message translates to:
+  /// **'{gender, select, m{мужской род} f{женский род} c{общий род} other{}}'**
+  String wordCardGender(String gender);
+
+  /// Shown for DataSource.aiFilled so the card never implies Wiktionary provenance for a gloss the pipeline wrote.
+  ///
+  /// In ru, this message translates to:
+  /// **'значение из модели'**
+  String get wordCardAiFilledMarker;
+
+  /// A promoted unit FSRS has never graded has no memory to describe, so the schedule line states the queue position instead of inventing an interval.
+  ///
+  /// In ru, this message translates to:
+  /// **'ждёт первого показа'**
+  String get wordCardScheduleFresh;
+
+  /// wordCardScheduleLine with the interval removed, for a unit that is due today or overdue. The overdue count is never rendered anywhere.
+  ///
+  /// In ru, this message translates to:
+  /// **'ждёт возвращения · держится ~{stability} · {lapses}'**
+  String wordCardScheduleDueNow(String stability, String lapses);
+
+  /// No description provided for @wordCardPostponed.
+  ///
+  /// In ru, this message translates to:
+  /// **'«{word}» отложено'**
+  String wordCardPostponed(String word);
+
+  /// No description provided for @wordCardNoSources.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пока ни одной записанной встречи.'**
+  String get wordCardNoSources;
+
+  /// No description provided for @wordCardAddEncounter.
+  ///
+  /// In ru, this message translates to:
+  /// **'+ ещё одна встреча'**
+  String get wordCardAddEncounter;
+
+  /// No description provided for @wordCardEncounterAdded.
+  ///
+  /// In ru, this message translates to:
+  /// **'Встреча записана'**
+  String get wordCardEncounterAdded;
+
+  /// Screen-reader label behind the SourceKind icon on the timeline.
+  ///
+  /// In ru, this message translates to:
+  /// **'{kind, select, manual{записано вручную} lesson{учебник} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} other{встреча}}'**
+  String wordCardSourceKind(String kind);
+
   /// No description provided for @reviewTitle.
   ///
   /// In ru, this message translates to:
@@ -898,6 +1132,102 @@ abstract class AppLocalizations {
   /// **'{count} пропущено — они не подходят выбранному режиму'**
   String reviewSummaryExcluded(int count);
 
+  /// Title of the summary screen. Deliberately flat: no score, no accuracy, no celebration — a perfect session gets the same words an imperfect one gets.
+  ///
+  /// In ru, this message translates to:
+  /// **'Итог подхода'**
+  String get reviewSummaryTitle;
+
+  /// Section label above the mode chips on «Сегодня». Bound to AppSettings.reviewExerciseType; the mix is the default and «Аудирование» appears only when a Spanish voice is installed.
+  ///
+  /// In ru, this message translates to:
+  /// **'РЕЖИМ'**
+  String get reviewModeLabel;
+
+  /// Screen-reader label of the progress hairline. The line itself shows no number, no percentage and no timer; this is the only place the position is spoken.
+  ///
+  /// In ru, this message translates to:
+  /// **'{answered} из {total}'**
+  String reviewProgressSemantics(int answered, int total);
+
+  /// No description provided for @reviewPromptRecognition.
+  ///
+  /// In ru, this message translates to:
+  /// **'что это значит?'**
+  String get reviewPromptRecognition;
+
+  /// No description provided for @reviewPromptProduction.
+  ///
+  /// In ru, this message translates to:
+  /// **'как это по-испански?'**
+  String get reviewPromptProduction;
+
+  /// No description provided for @reviewPromptCloze.
+  ///
+  /// In ru, this message translates to:
+  /// **'какое слово пропущено?'**
+  String get reviewPromptCloze;
+
+  /// No description provided for @reviewPromptConjugation.
+  ///
+  /// In ru, this message translates to:
+  /// **'поставьте глагол в нужную форму'**
+  String get reviewPromptConjugation;
+
+  /// Opt-in only. The written form is withheld until after the answer — showing it would turn the listening exercise into recognition with a sound effect.
+  ///
+  /// In ru, this message translates to:
+  /// **'послушайте и выберите значение'**
+  String get reviewPromptListening;
+
+  /// No description provided for @reviewPlayAgain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Прослушать ещё раз'**
+  String get reviewPlayAgain;
+
+  /// Placeholder of the typed-answer field.
+  ///
+  /// In ru, this message translates to:
+  /// **'по-испански…'**
+  String get reviewAnswerHint;
+
+  /// No description provided for @reviewRevealAnswer.
+  ///
+  /// In ru, this message translates to:
+  /// **'Показать ответ'**
+  String get reviewRevealAnswer;
+
+  /// No description provided for @reviewTypoForgiven.
+  ///
+  /// In ru, this message translates to:
+  /// **'опечатка — засчитано'**
+  String get reviewTypoForgiven;
+
+  /// The panel names WHY the grade was what it was: GradeReason.slow, .hint and .retry all cap the answer at Hard, and a user who is not told reads a shorter interval as arbitrary.
+  ///
+  /// In ru, this message translates to:
+  /// **'верно, но не сразу'**
+  String get reviewReasonSlow;
+
+  /// No description provided for @reviewReasonHint.
+  ///
+  /// In ru, this message translates to:
+  /// **'с подсказкой'**
+  String get reviewReasonHint;
+
+  /// No description provided for @reviewReasonRetry.
+  ///
+  /// In ru, this message translates to:
+  /// **'со второй попытки'**
+  String get reviewReasonRetry;
+
+  /// No description provided for @reviewSourceMet.
+  ///
+  /// In ru, this message translates to:
+  /// **'встречено {date}'**
+  String reviewSourceMet(DateTime date);
+
   /// No description provided for @settingsTitle.
   ///
   /// In ru, this message translates to:
@@ -1066,6 +1396,60 @@ abstract class AppLocalizations {
   /// **'Отправить отчёт'**
   String get settingsSendReport;
 
+  /// There is no crash reporting in this product; the on-device log is all of it, and an empty log is the normal case.
+  ///
+  /// In ru, this message translates to:
+  /// **'Журнал пуст — рассказывать не о чем.'**
+  String get settingsReportEmpty;
+
+  /// Label above the queuePreview histogram. The bars are a SHAPE — what changing the daily limit does to the pace — never a progress bar.
+  ///
+  /// In ru, this message translates to:
+  /// **'ОЧЕРЕДЬ НОВЫХ СЛОВ'**
+  String get settingsQueuePreviewTitle;
+
+  /// No description provided for @settingsRebalanceDone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Даты пересчитаны'**
+  String get settingsRebalanceDone;
+
+  /// No description provided for @settingsSeedAllImported.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все слова из учебника уже добавлены'**
+  String get settingsSeedAllImported;
+
+  /// No description provided for @settingsRestoreWord.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуть'**
+  String get settingsRestoreWord;
+
+  /// No description provided for @settingsRestoredWord.
+  ///
+  /// In ru, this message translates to:
+  /// **'«{word}» вернулось'**
+  String settingsRestoredWord(String word);
+
+  /// No description provided for @settingsRemovedEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ничего не убрано.'**
+  String get settingsRemovedEmpty;
+
+  /// No description provided for @settingsKnownEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пока ничего не отмечено.'**
+  String get settingsKnownEmpty;
+
+  /// The Spanish word «Проверить голос» speaks. Spanish, so it is never translated — it is the sample, not a label.
+  ///
+  /// In ru, this message translates to:
+  /// **'la palabra'**
+  String get settingsTtsSample;
+
   /// No description provided for @attributionTitle.
   ///
   /// In ru, this message translates to:
@@ -1137,6 +1521,30 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Полный текст лицензии'**
   String get attributionFullLicenseTitle;
+
+  /// MIT requires the notice to travel with the distribution, and compiled Dart ships no source — so the text is on screen, not in a header comment.
+  ///
+  /// In ru, this message translates to:
+  /// **'Полный текст лицензии MIT'**
+  String get attributionMitTitle;
+
+  /// No description provided for @attributionSectionDictionary.
+  ///
+  /// In ru, this message translates to:
+  /// **'ВСТРОЕННЫЙ СЛОВАРЬ'**
+  String get attributionSectionDictionary;
+
+  /// No description provided for @attributionSectionAlgorithm.
+  ///
+  /// In ru, this message translates to:
+  /// **'АЛГОРИТМ ПОВТОРЕНИЙ'**
+  String get attributionSectionAlgorithm;
+
+  /// No description provided for @attributionSectionFonts.
+  ///
+  /// In ru, this message translates to:
+  /// **'ШРИФТЫ'**
+  String get attributionSectionFonts;
 
   /// No description provided for @attributionFsrs.
   ///
@@ -1215,6 +1623,54 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Данные восстановлены'**
   String get backupImportDone;
+
+  /// No description provided for @backupImportConfirmAction.
+  ///
+  /// In ru, this message translates to:
+  /// **'Заменить'**
+  String get backupImportConfirmAction;
+
+  /// Shown before the typed confirmation: «заменить» is a destructive word to type, and the user deserves to see WHAT they are replacing their archive with first.
+  ///
+  /// In ru, this message translates to:
+  /// **'копия от {date} · {words}'**
+  String backupArchiveSummary(DateTime date, String words);
+
+  /// A restore closes the live database, so every repository behind this screen is dead. There is no in-app way to rebuild the service graph, and pretending otherwise would show a working app over a closed connection.
+  ///
+  /// In ru, this message translates to:
+  /// **'Закройте приложение и откройте снова — оно откроется с восстановленными словами.'**
+  String get backupRestartRequired;
+
+  /// No description provided for @backupProblemUnreadable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это не файл резервной копии Palabra.'**
+  String get backupProblemUnreadable;
+
+  /// No description provided for @backupProblemManifest.
+  ///
+  /// In ru, this message translates to:
+  /// **'Файл повреждён: в нём нет описания копии.'**
+  String get backupProblemManifest;
+
+  /// No description provided for @backupProblemNewerVersion.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копия сделана более новой версией приложения. Обновите приложение и попробуйте снова.'**
+  String get backupProblemNewerVersion;
+
+  /// No description provided for @backupProblemDatabase.
+  ///
+  /// In ru, this message translates to:
+  /// **'В файле нет данных Palabra.'**
+  String get backupProblemDatabase;
+
+  /// Every step before the pre-import safety copy is non-destructive, so this really is true.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать данные из копии. Ваши данные не тронуты.'**
+  String get backupProblemMigration;
 
   /// No description provided for @onboardingTitle.
   ///

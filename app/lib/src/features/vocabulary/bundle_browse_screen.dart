@@ -1,0 +1,514 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../app.dart';
+import '../../data/db/tables.dart';
+import '../../data/dictionary/bundled_dictionary.dart';
+import '../../data/queries.dart';
+import '../../diagnostics/error_log.dart';
+import '../../domain/text/gloss_text.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../../theme/palabra_spacing.dart';
+import '../../theme/palabra_typography.dart';
+import '../../ui/palabra_empty_state.dart';
+import '../../ui/palabra_messenger.dart';
+import '../../ui/palabra_scaffold.dart';
+import '../../ui/spanish_text.dart';
+import 'word_card_screen.dart' show showGlossPrompt;
+
+/// «Словарь учебника» as a pushed route.
+///
+/// The same list also lives behind the «Все слова» segment of «Словарь»; this
+/// wrapper exists because the Инбокс and the capture empty state link straight
+/// here, and a route that dropped the user into a tab would lose their place in
+/// whatever they were doing.
+class BundleBrowseScreen extends StatelessWidget {
+  const BundleBrowseScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return PalabraScreen(
+      title: l10n.bundleBrowseTitle,
+      gutter: false,
+      child: const BundleBrowseBody(showSearch: true),
+    );
+  }
+}
+
+/// The read-only bundle, minus everything the user already has or has put away.
+///
+/// **This is what replaces a bulk seed import for everything past the imported
+/// slice.** Without «знаю» it would be useless by week two: a B1 learner already
+/// knows most of 2920 A1–A2 words, and a list that keeps offering them is a wall
+/// of vocabulary they have to scroll past forever to reach the twenty words they
+/// actually want.
+///
+/// **Exclusion happens in memory, and it has to.** The bundle and the user
+/// database are two separate SQLite handles with no `ATTACH` between them, so no
+/// join can answer «does the user already have this» (correction B14). The set
+/// is loaded once when the browser opens, updated on every add and every
+/// dismissal, and the bundle query OVER-FETCHES — asking for 50 rows to fill a
+/// page of 30 — so that a page never comes back short and paging never skips.
+class BundleBrowseBody extends StatefulWidget {
+  const BundleBrowseBody({this.query = '', this.showSearch = false, super.key});
+
+  /// A search term supplied by an enclosing screen — the pinned field on
+  /// «Словарь». Empty means "browse by frequency".
+  final String query;
+
+  /// Draws the browser's own search field. Off inside «Словарь», which already
+  /// has one in its app bar.
+  final bool showSearch;
+
+  @override
+  State<BundleBrowseBody> createState() => _BundleBrowseBodyState();
+}
+
+class _BundleBrowseBodyState extends State<BundleBrowseBody> {
+  /// Visible rows added per page.
+  static const _pageSize = 30;
+
+  /// Rows asked of the bundle per round trip. Larger than [_pageSize] because
+  /// an unknown share of them will be filtered out in memory.
+  static const _fetchSize = 60;
+
+  /// Search is capped rather than paged: a prefix query that matches more than
+  /// this is a query the user should refine, not scroll.
+  static const _searchLimit = 60;
+
+  final _scroll = ScrollController();
+  final _searchController = TextEditingController();
+
+  PalabraServices? _services;
+
+  /// `language|text|part_of_speech` for everything the user has or has put
+  /// away. Null until the one load that fills it.
+  Set<String>? _excluded;
+
+  List<_BundleEntry> _rows = const [];
+
+  /// How far into the bundle's own ordering the paging has read — NOT
+  /// `_rows.length`, which counts only what survived the exclusion set.
+  int _bundleOffset = 0;
+
+  bool _exhausted = false;
+  bool _loading = false;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _query = widget.query;
+    _searchController.text = widget.query;
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(BundleBrowseBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.query != oldWidget.query && widget.query != _query) {
+      _query = widget.query;
+      _searchController.text = widget.query;
+      unawaited(_reset());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final services = AppScope.of(context);
+    if (identical(services, _services)) return;
+    _services = services;
+    unawaited(_reset());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    // One screenful of slack, so the next page is already there by the time the
+    // user reaches the bottom.
+    if (_scroll.position.extentAfter < 600) unawaited(_loadMore());
+  }
+
+  /// Reloads the exclusion set and the first page from scratch.
+  ///
+  /// Also the undo path: putting a dismissal back changes which rows belong
+  /// where in the bundle's own ordering, and re-reading is both simpler and more
+  /// obviously correct than splicing one row into the middle of a paged list.
+  Future<void> _reset() async {
+    final services = _services;
+    if (services == null) return;
+
+    setState(() {
+      _rows = const [];
+      _bundleOffset = 0;
+      _exhausted = false;
+      _excluded = null;
+    });
+
+    try {
+      final excluded = await services.vocabulary.excludedLemmaKeys();
+      if (!mounted) return;
+      _excluded = excluded;
+      await _loadMore();
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'bundle browse');
+    }
+  }
+
+  /// Appends one page, over-fetching until [_pageSize] rows survive.
+  Future<void> _loadMore() async {
+    final services = _services;
+    final excluded = _excluded;
+    if (services == null || excluded == null || _loading || _exhausted) return;
+
+    setState(() => _loading = true);
+    try {
+      final dictionary = services.dictionary;
+      final added = <_BundleEntry>[];
+
+      if (_query.isNotEmpty) {
+        // Search is one shot: `searchLemmas` is an indexed prefix range scan
+        // with its own limit, and paging a query the user is still typing would
+        // spend reads on results they are about to invalidate.
+        _exhausted = true;
+        for (final row in dictionary.searchLemmas(
+          _query,
+          limit: _searchLimit,
+        )) {
+          final entry = _entryOf(dictionary, row);
+          if (!excluded.contains(entry.key)) added.add(entry);
+        }
+      } else {
+        while (added.length < _pageSize && !_exhausted) {
+          final page = dictionary.browse(
+            offset: _bundleOffset,
+            limit: _fetchSize,
+          );
+          if (page.length < _fetchSize) _exhausted = true;
+          if (page.isEmpty) break;
+          _bundleOffset += page.length;
+
+          for (final row in page) {
+            final entry = _entryOf(dictionary, row);
+            if (!excluded.contains(entry.key)) added.add(entry);
+          }
+        }
+      }
+
+      if (!mounted) return;
+      setState(() => _rows = [..._rows, ...added]);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// «В инбокс» — the normal capture path, not a second one.
+  ///
+  /// The whole lemma is copied, one sense becomes a unit, and a Source records
+  /// the encounter — byte for byte what the capture screen does, because a word
+  /// caught here must be indistinguishable afterwards from a word caught in the
+  /// street.
+  Future<void> _add(_BundleEntry entry) async {
+    final services = _services;
+    if (services == null) return;
+    final l10n = AppLocalizations.of(context);
+
+    try {
+      final enrichment = await services.enrichment.lookup(
+        entry.word,
+        lang: services.dictionary.lang,
+        glossLang: services.dictionary.glossLang,
+      );
+      if (enrichment == null || enrichment.senses.isEmpty || !mounted) return;
+
+      // Correction B4: 121 senses ship with an unusable gloss and each is its
+      // lemma's only sense. Such a word IS in the bundle — its IPA, part of
+      // speech and rank are real — so the row falls through to the manual
+      // translation field rather than capturing a card no exercise can ask
+      // about.
+      final usable = enrichment.senses
+          .where((sense) => !GlossText.isEmpty(sense.gloss))
+          .firstOrNull;
+      String? manual;
+      if (usable == null) {
+        manual = await showGlossPrompt(
+          context,
+          title: l10n.bundleNoGloss,
+          spanishWord: entry.word,
+        );
+        if (manual == null || !mounted) return;
+      }
+
+      final result = await services.capture.captureSense(
+        enrichment: enrichment,
+        sense: usable ?? enrichment.senses.first,
+      );
+      if (manual != null) {
+        // Through `EditingRepository` rather than as a manual capture, so the
+        // bundle's IPA, gender and rank survive and `originalGloss` records
+        // that the dictionary had nothing to say.
+        await services.editing.editGloss(
+          senseId: result.senseId,
+          gloss: manual,
+        );
+      }
+      await services.capture.addSource(
+        learningUnitId: result.learningUnitId,
+        kind: SourceKind.manual,
+      );
+
+      if (!mounted) return;
+      _remove(entry);
+      PalabraMessenger.show(context, l10n.captureAdded(entry.word));
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'bundle add');
+      if (mounted) PalabraMessenger.show(context, l10n.errorTitle);
+    }
+  }
+
+  /// «я это уже знаю» — a dismissal, not a delete.
+  ///
+  /// The row leaves the browser and nothing else changes: capture still finds
+  /// the word, and Settings can put the whole list back.
+  Future<void> _dismiss(_BundleEntry entry) async {
+    final services = _services;
+    if (services == null) return;
+    final l10n = AppLocalizations.of(context);
+
+    try {
+      await services.vocabulary.dismiss(
+        language: entry.language,
+        text: entry.word,
+        partOfSpeech: entry.partOfSpeech,
+      );
+      if (!mounted) return;
+      _remove(entry);
+      PalabraMessenger.undo(
+        context,
+        l10n.bundleDismissed(entry.word),
+        onUndo: () => unawaited(_undismiss(entry)),
+      );
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'bundle dismiss');
+      if (mounted) PalabraMessenger.show(context, l10n.errorTitle);
+    }
+  }
+
+  Future<void> _undismiss(_BundleEntry entry) async {
+    final services = _services;
+    if (services == null) return;
+    await services.vocabulary.undismiss(
+      language: entry.language,
+      text: entry.word,
+      partOfSpeech: entry.partOfSpeech,
+    );
+    await _reset();
+  }
+
+  /// Drops one row, in memory, in both places that decide what is visible.
+  void _remove(_BundleEntry entry) {
+    setState(() {
+      _excluded?.add(entry.key);
+      _rows = [
+        for (final row in _rows)
+          if (row.key != entry.key) row,
+      ];
+    });
+  }
+
+  _BundleEntry _entryOf(
+    BundledDictionary dictionary,
+    Map<String, Object?> row,
+  ) {
+    final id = row['id']! as String;
+    return _BundleEntry(
+      key: lemmaKeyOf(
+        language: row['language']! as String,
+        text: row['text']! as String,
+        partOfSpeech: row['part_of_speech']! as String,
+      ),
+      word: row['text']! as String,
+      language: row['language']! as String,
+      partOfSpeech: row['part_of_speech']! as String,
+      gender: row['gender'] as String?,
+      ipa: row['ipa'] as String?,
+      frequencyRank: row['frequency_rank'] as int?,
+      glosses: [
+        for (final sense in dictionary.sensesFor(id))
+          if (sense['gloss'] case final String gloss)
+            if (!GlossText.isEmpty(gloss)) gloss,
+      ],
+    );
+  }
+
+  void _onQueryChanged(String value) {
+    if (value == _query) return;
+    _query = value;
+    unawaited(_reset());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final total = int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.showSearch)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              PalabraSpacing.gutter,
+              PalabraSpacing.sm,
+              PalabraSpacing.gutter,
+              0,
+            ),
+            child: TextField(
+              controller: _searchController,
+              // Sans, not the Spanish serif: this is a control, not content.
+              style: PalabraTypography.textTheme.bodyLarge,
+              autocorrect: false,
+              enableSuggestions: false,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(hintText: l10n.bundleSearchHint),
+              onChanged: _onQueryChanged,
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            PalabraSpacing.gutter,
+            PalabraSpacing.md,
+            PalabraSpacing.gutter,
+            0,
+          ),
+          // MUST say «в учебниках A1–A2»: `frequency_rank` is derived from the
+          // owner's textbooks, and `pizza` sits around rank 1500 — which makes
+          // «самые частые слова испанского» visibly false on this very screen.
+          child: PalabraSectionLabel(l10n.bundleBrowseSubtitle(total)),
+        ),
+        Expanded(
+          child: _rows.isEmpty
+              ? (_loading || _excluded == null
+                    ? const SizedBox.shrink()
+                    : PalabraEmptyState(
+                        title: _query.isEmpty
+                            ? l10n.bundleBrowseAllSeen
+                            : l10n.dictionaryNothingFound,
+                      ))
+              : ListView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.only(bottom: PalabraSpacing.xxl),
+                  itemCount: _rows.length,
+                  itemBuilder: (context, index) => _BundleRow(
+                    entry: _rows[index],
+                    onAdd: () => unawaited(_add(_rows[index])),
+                    onDismiss: () => unawaited(_dismiss(_rows[index])),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One bundle headword, flattened out of sqlite3 rows.
+///
+/// A plain Dart object rather than the raw `Row`: the row is a view onto a
+/// result set that the next query invalidates, and holding a page of them across
+/// an await is how a list ends up rendering another query's data.
+class _BundleEntry {
+  const _BundleEntry({
+    required this.key,
+    required this.word,
+    required this.language,
+    required this.partOfSpeech,
+    required this.glosses,
+    this.gender,
+    this.ipa,
+    this.frequencyRank,
+  });
+
+  /// `language|text|part_of_speech`, the key the exclusion set is built on.
+  final String key;
+
+  final String word;
+  final String language;
+  final String partOfSpeech;
+  final String? gender;
+  final String? ipa;
+  final int? frequencyRank;
+
+  /// Usable glosses only. A lemma with none falls through to the manual path.
+  final List<String> glosses;
+}
+
+class _BundleRow extends StatelessWidget {
+  const _BundleRow({
+    required this.entry,
+    required this.onAdd,
+    required this.onDismiss,
+  });
+
+  final _BundleEntry entry;
+  final VoidCallback onAdd;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        PalabraSpacing.gutter,
+        PalabraSpacing.md,
+        PalabraSpacing.gutter,
+        0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SpanishText(entry.word, size: SpanishTextSize.inline),
+          if (entry.glosses.isNotEmpty)
+            Text(
+              // Shortened, with the same caps every list row uses: a raw gloss
+              // runs to 187 characters in this bundle and would push the two
+              // actions off the bottom of the row.
+              GlossText.display(entry.glosses.join('; ')),
+              style: PalabraTypography.gloss,
+            ),
+          if (entry.ipa case final ipa?)
+            // Inter with the IPA fallback chain, never the serif: Literata is
+            // missing 22 of the characters the bundle's IPA strings use.
+            Text(ipa, style: PalabraTypography.ipa),
+          Text(_meta(l10n), style: PalabraTypography.label),
+          Wrap(
+            spacing: PalabraSpacing.sm,
+            children: [
+              TextButton(onPressed: onAdd, child: Text(l10n.bundleAddToInbox)),
+              TextButton(
+                onPressed: onDismiss,
+                child: Text(l10n.bundleAlreadyKnow),
+              ),
+            ],
+          ),
+          const Divider(),
+        ],
+      ),
+    );
+  }
+
+  String _meta(AppLocalizations l10n) => [
+    entry.partOfSpeech.replaceAll('|', ' · '),
+    if (entry.gender case final gender?) l10n.wordCardGender(gender),
+    if (entry.frequencyRank case final rank?) l10n.wordCardRank(rank),
+  ].where((part) => part.isNotEmpty).join('   ');
+}

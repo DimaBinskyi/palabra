@@ -301,6 +301,28 @@ class _PalabraAppState extends State<PalabraApp> {
 
   @override
   Widget build(BuildContext context) {
+    return FutureBuilder<PalabraServices>(
+      future: _boot,
+      builder: (context, snapshot) {
+        final app = _buildApp(snapshot);
+        final services = snapshot.data;
+
+        // AppScope must sit ABOVE MaterialApp, not inside its `home`.
+        //
+        // MaterialApp builds the root Navigator, and a pushed route is a SIBLING
+        // of `home`, not a descendant of it. A scope under `home` is therefore
+        // invisible to every route pushed on the root navigator — which is all
+        // of them: the word card, the bundle browser, settings, backup,
+        // attribution and the review session. `AppScope.of` would return null
+        // and each of those screens would crash the moment it opened.
+        return services == null
+            ? app
+            : AppScope(services: services, child: app);
+      },
+    );
+  }
+
+  Widget _buildApp(AsyncSnapshot<PalabraServices> snapshot) {
     return MaterialApp(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
@@ -320,23 +342,19 @@ class _PalabraAppState extends State<PalabraApp> {
       // `PalabraTheme.dark`.
       darkTheme: PalabraTheme.light,
 
-      home: FutureBuilder<PalabraServices>(
-        future: _boot,
-        builder: (context, snapshot) {
+      home: Builder(
+        builder: (context) {
           final error = snapshot.error;
           if (error != null) {
             return BootFailureScreen(error: error, onRetry: _retry);
           }
-
-          final services = snapshot.data;
-          if (services == null) {
+          if (snapshot.data == null) {
             // A bare cream page, never a spinner. Boot is well under 100ms, and
             // a loader that flashes for 60ms is worse than nothing — the brief
             // forbids endless loaders and this is where they start.
             return const Scaffold();
           }
-
-          return AppScope(services: services, child: const FirstRunGate());
+          return const FirstRunGate();
         },
       ),
     );

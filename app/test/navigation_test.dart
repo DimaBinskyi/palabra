@@ -187,7 +187,10 @@ void main() {
 
       await tester.tap(find.text(l10n.tabDictionary));
       await tester.pumpAndSettle();
-      expect(find.text(l10n.captureEmptyTitle), findsOneWidget);
+      // The Словарь tab's own empty state, not the capture screen's: the
+      // placeholder borrowed `captureEmptyTitle` («…запишите его выше»), which
+      // named a field that does not exist on this screen. T5.3 replaced it.
+      expect(find.text(l10n.dictionaryEmptyTitle), findsOneWidget);
 
       await tester.tap(find.text(l10n.tabCapture));
       await tester.pumpAndSettle();
@@ -216,7 +219,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ListTile), findsNWidgets(3));
 
-      await tester.tap(find.text(l10n.inboxPromoteSelected(1)).first);
+      // A right swipe, not a per-row button: the placeholder put «В словарь (1)»
+      // on every row, and the real Инбокс promotes by gesture or by
+      // multi-select — a permanent button per row is a decision the list is not
+      // asking for. T5.2 replaced it.
+      await tester.drag(find.text('casa'), const Offset(600, 0));
       await tester.pumpAndSettle();
 
       // One write, two consequences, no explicit refresh anywhere: the row is

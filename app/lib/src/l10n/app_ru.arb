@@ -121,6 +121,29 @@
   "@captureReverseTitle": {
     "description": "Shown when the query is mostly Cyrillic: a Russian speaker's phone sits in the Cyrillic layout, so ru→es lookup is a normal path, not a dead end."
   },
+  "captureMatchedForm": "— это {pronoun}, {tense} от:",
+  "@captureMatchedForm": {
+    "description": "Follows the typed form in italic serif («hablo — это yo, presente от:»), so the Spanish word is not interpolated into a Russian sentence. Without it the user sees an unexplained different headword.",
+    "placeholders": {
+      "pronoun": {"type": "String"},
+      "tense": {"type": "String"}
+    }
+  },
+  "captureNoGloss": "БЕЗ ПЕРЕВОДА В СЛОВАРЕ — НАПИШИТЕ СВОЙ",
+  "@captureNoGloss": {
+    "description": "122 senses ship with an unusable gloss and each is its lemma's only sense. The word IS in the bundle — its IPA, part of speech and rank stay on screen — so this must not say «НЕТ В СЛОВАРЕ»."
+  },
+  "captureRankInTextbooks": "№{rank} в учебниках A1–A2",
+  "@captureRankInTextbooks": {
+    "description": "MUST name the textbooks. frequency_rank is derived from Nuevo español en marcha A1–A2, and a bare «№6» reads as a claim about Spanish at large, which pizza at ~1500 makes visibly false.",
+    "placeholders": {
+      "rank": {"type": "int"}
+    }
+  },
+  "captureAiFilledMark": "перевод из модели",
+  "@captureAiFilledMark": {
+    "description": "204 of the bundle's lemmas carry glosses written at build time rather than taken from Wiktionary. Marked where the user decides to keep the word, not only on the attribution screen."
+  },
 
   "inboxTitle": "Инбокс",
   "inboxHeader": "ИНБОКС — {count}",
@@ -179,6 +202,59 @@
   "inboxWriteFailed": "Не удалось сохранить — список обновлён",
   "@inboxWriteFailed": {
     "description": "A silent desync would show phantom rows that reappear on next launch, so a failed write is announced."
+  },
+  "inboxFilterEmpty": "В этом отборе ничего нет.",
+  "@inboxFilterEmpty": {
+    "description": "The Инбокс is not empty, the chosen filter is. Distinct from inboxEmptyTitle, which would otherwise tell someone who tapped «Глаголы» that they have caught nothing at all."
+  },
+  "inboxSortOrder": "Порядок",
+  "@inboxSortOrder": {
+    "description": "Tooltip and header of the sort menu. Not «Сортировка», which is a spreadsheet word."
+  },
+  "inboxSelectedCount": "выбрано {count}",
+  "@inboxSelectedCount": {
+    "description": "Replaces the screen title while multi-select is on. A count, never a score.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxPromotedWord": "«{word}» — в словаре",
+  "@inboxPromotedWord": {
+    "description": "Undo snackbar after one swipe. Names the word rather than counting it: a single gesture on a named row deserves the name back, which is also what makes «Отменить» unambiguous when two swipes land in a row.",
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "inboxPromotedCount": "{count, plural, one{{count} слово — в словаре} few{{count} слова — в словаре} many{{count} слов — в словаре} other{{count} слова — в словаре}}",
+  "@inboxPromotedCount": {
+    "description": "Undo snackbar after a bulk promotion. ONE entry for one gesture, however many rows it moved.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "inboxDismissedWord": "«{word}» убрано",
+  "@inboxDismissedWord": {
+    "description": "«Убрать» is a soft delete, not «Отложить» (suspend) and not «Вернуть» (restore). Three verbs, three sentences.",
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "inboxDismissedCount": "{count, plural, one{{count} слово убрано} few{{count} слова убрано} many{{count} слов убрано} other{{count} слова убрано}}",
+  "@inboxDismissedCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "bulkPromotePerDay": "Новых слов в день",
+  "@bulkPromotePerDay": {
+    "description": "Label of the 5–50 slider bound to AppSettings.dailyNewUnitLimit, right above the date the current value produces."
+  },
+  "bulkPromoteDone": "{words} отправлено в словарь",
+  "@bulkPromoteDone": {
+    "description": "Headline of the sheet's second step, above the real arithmetic read off PromoteAction. A flat statement — the product has no celebration.",
+    "placeholders": {
+      "words": {"type": "String"}
+    }
   },
   "bulkPromotePlan": "{words} · по {perDay} в день · последнее {lastDate}",
   "@bulkPromotePlan": {
@@ -281,6 +357,85 @@
   "conjugationNosotros": "nosotros",
   "conjugationVosotros": "vosotros",
   "conjugationEllos": "ellos/ellas",
+  "conjugationIrregularForm": "нестандартная форма",
+  "@conjugationIrregularForm": {
+    "description": "Screen-reader label for a form tinted terracotta in the grid. Colour alone may not carry information."
+  },
+
+  "dictionaryEmptyTitle": "В словаре пока пусто.",
+  "dictionaryEmptyBody": "Слова попадают сюда из инбокса — или из словаря учебника.",
+  "dictionarySortTooltip": "Сортировка",
+
+  "bundleSearchHint": "поиск по испанским словам",
+  "@bundleSearchHint": {
+    "description": "The bundle browser searches headwords by prefix only — it is a reference list, not the user's collection."
+  },
+  "bundleBrowseAllSeen": "Все слова из учебника уже у вас или отмечены как известные.",
+  "bundleDismissed": "«{word}» — вы это уже знаете",
+  "@bundleDismissed": {
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "bundleNoGloss": "В словаре нет перевода — напишите свой",
+  "@bundleNoGloss": {
+    "description": "121 bundled senses ship with an empty gloss and each is its lemma's only sense (correction B4). The row falls through to the manual-translation field instead of offering an empty list."
+  },
+
+  "wordCardSectionSenses": "ЗНАЧЕНИЯ",
+  "wordCardSectionPresente": "PRESENTE",
+  "wordCardSectionSources": "ГДЕ ВСТРЕЧАЛОСЬ",
+  "wordCardNotFound": "Этого слова больше нет.",
+  "wordCardRank": "№{rank} в учебниках A1–A2",
+  "@wordCardRank": {
+    "description": "MUST name the textbooks. frequency_rank is derived from Nuevo español en marcha A1–A2, and a bare «№1500» reads as a claim about Spanish at large — which pizza, at about that rank, makes visibly false.",
+    "placeholders": {
+      "rank": {"type": "int"}
+    }
+  },
+  "wordCardSpeak": "Произнести",
+  "wordCardStatusSuspended": "отложено",
+  "wordCardPromoteSense": "Учить это значение",
+  "wordCardResume": "Вернуть в повторение",
+  "wordCardGender": "{gender, select, m{мужской род} f{женский род} c{общий род} other{}}",
+  "@wordCardGender": {
+    "description": "Gender is one of the densest error classes for a Russian speaker learning Spanish, which is why bundle v2 carries it at all.",
+    "placeholders": {
+      "gender": {"type": "String"}
+    }
+  },
+  "wordCardAiFilledMarker": "значение из модели",
+  "@wordCardAiFilledMarker": {
+    "description": "Shown for DataSource.aiFilled so the card never implies Wiktionary provenance for a gloss the pipeline wrote."
+  },
+  "wordCardScheduleFresh": "ждёт первого показа",
+  "@wordCardScheduleFresh": {
+    "description": "A promoted unit FSRS has never graded has no memory to describe, so the schedule line states the queue position instead of inventing an interval."
+  },
+  "wordCardScheduleDueNow": "ждёт возвращения · держится ~{stability} · {lapses}",
+  "@wordCardScheduleDueNow": {
+    "description": "wordCardScheduleLine with the interval removed, for a unit that is due today or overdue. The overdue count is never rendered anywhere.",
+    "placeholders": {
+      "stability": {"type": "String"},
+      "lapses": {"type": "String"}
+    }
+  },
+  "wordCardPostponed": "«{word}» отложено",
+  "@wordCardPostponed": {
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "wordCardNoSources": "Пока ни одной записанной встречи.",
+  "wordCardAddEncounter": "+ ещё одна встреча",
+  "wordCardEncounterAdded": "Встреча записана",
+  "wordCardSourceKind": "{kind, select, manual{записано вручную} lesson{учебник} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} other{встреча}}",
+  "@wordCardSourceKind": {
+    "description": "Screen-reader label behind the SourceKind icon on the timeline.",
+    "placeholders": {
+      "kind": {"type": "String"}
+    }
+  },
 
   "reviewTitle": "Сегодня",
   "reviewDueLine": "{count, plural, one{{count} слово ждёт возвращения} few{{count} слова ждут возвращения} many{{count} слов ждут возвращения} other{{count} слова ждут возвращения}}",
@@ -365,6 +520,49 @@
       "count": {"type": "int"}
     }
   },
+  "reviewSummaryTitle": "Итог подхода",
+  "@reviewSummaryTitle": {
+    "description": "Title of the summary screen. Deliberately flat: no score, no accuracy, no celebration — a perfect session gets the same words an imperfect one gets."
+  },
+  "reviewModeLabel": "РЕЖИМ",
+  "@reviewModeLabel": {
+    "description": "Section label above the mode chips on «Сегодня». Bound to AppSettings.reviewExerciseType; the mix is the default and «Аудирование» appears only when a Spanish voice is installed."
+  },
+  "reviewProgressSemantics": "{answered} из {total}",
+  "@reviewProgressSemantics": {
+    "description": "Screen-reader label of the progress hairline. The line itself shows no number, no percentage and no timer; this is the only place the position is spoken.",
+    "placeholders": {
+      "answered": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "reviewPromptRecognition": "что это значит?",
+  "reviewPromptProduction": "как это по-испански?",
+  "reviewPromptCloze": "какое слово пропущено?",
+  "reviewPromptConjugation": "поставьте глагол в нужную форму",
+  "reviewPromptListening": "послушайте и выберите значение",
+  "@reviewPromptListening": {
+    "description": "Opt-in only. The written form is withheld until after the answer — showing it would turn the listening exercise into recognition with a sound effect."
+  },
+  "reviewPlayAgain": "Прослушать ещё раз",
+  "reviewAnswerHint": "по-испански…",
+  "@reviewAnswerHint": {
+    "description": "Placeholder of the typed-answer field."
+  },
+  "reviewRevealAnswer": "Показать ответ",
+  "reviewTypoForgiven": "опечатка — засчитано",
+  "reviewReasonSlow": "верно, но не сразу",
+  "reviewReasonHint": "с подсказкой",
+  "reviewReasonRetry": "со второй попытки",
+  "@reviewReasonSlow": {
+    "description": "The panel names WHY the grade was what it was: GradeReason.slow, .hint and .retry all cap the answer at Hard, and a user who is not told reads a shorter interval as arbitrary."
+  },
+  "reviewSourceMet": "встречено {date}",
+  "@reviewSourceMet": {
+    "placeholders": {
+      "date": {"type": "DateTime", "format": "MMMMd"}
+    }
+  },
 
   "settingsTitle": "Настройки",
   "settingsHonesty": "Все ваши слова хранятся только на этом устройстве. Ни один байт не уходит в сеть. Резервная копия — на вас.",
@@ -423,6 +621,29 @@
     }
   },
   "settingsSendReport": "Отправить отчёт",
+  "settingsReportEmpty": "Журнал пуст — рассказывать не о чем.",
+  "@settingsReportEmpty": {
+    "description": "There is no crash reporting in this product; the on-device log is all of it, and an empty log is the normal case."
+  },
+  "settingsQueuePreviewTitle": "ОЧЕРЕДЬ НОВЫХ СЛОВ",
+  "@settingsQueuePreviewTitle": {
+    "description": "Label above the queuePreview histogram. The bars are a SHAPE — what changing the daily limit does to the pace — never a progress bar."
+  },
+  "settingsRebalanceDone": "Даты пересчитаны",
+  "settingsSeedAllImported": "Все слова из учебника уже добавлены",
+  "settingsRestoreWord": "Вернуть",
+  "settingsRestoredWord": "«{word}» вернулось",
+  "@settingsRestoredWord": {
+    "placeholders": {
+      "word": {"type": "String"}
+    }
+  },
+  "settingsRemovedEmpty": "Ничего не убрано.",
+  "settingsKnownEmpty": "Пока ничего не отмечено.",
+  "settingsTtsSample": "la palabra",
+  "@settingsTtsSample": {
+    "description": "The Spanish word «Проверить голос» speaks. Spanish, so it is never translated — it is the sample, not a label."
+  },
 
   "attributionTitle": "Источники и лицензии",
   "attributionCreator": "Русский Викисловарь (ru.wiktionary.org) и его участники",
@@ -449,6 +670,13 @@
   "attributionWarranty": "Материал предоставляется «как есть», без каких-либо гарантий.",
   "attributionNoExtraRestrictions": "Никаких дополнительных ограничений на эти данные не накладывается.",
   "attributionFullLicenseTitle": "Полный текст лицензии",
+  "attributionMitTitle": "Полный текст лицензии MIT",
+  "@attributionMitTitle": {
+    "description": "MIT requires the notice to travel with the distribution, and compiled Dart ships no source — so the text is on screen, not in a header comment."
+  },
+  "attributionSectionDictionary": "ВСТРОЕННЫЙ СЛОВАРЬ",
+  "attributionSectionAlgorithm": "АЛГОРИТМ ПОВТОРЕНИЙ",
+  "attributionSectionFonts": "ШРИФТЫ",
   "attributionFsrs": "FSRS — © 2022 Open Spaced Repetition — MIT",
   "attributionFonts": "Шрифты — Literata и Inter, SIL Open Font License 1.1",
   "attributionLocalRows": "В вашем словаре: {openData} из Викисловаря · {aiFilled} из модели · {user} ваших",
@@ -470,6 +698,27 @@
   "backupImportSafetyCopy": "Перед заменой сделана копия текущих данных.",
   "backupExportDone": "Копия готова",
   "backupImportDone": "Данные восстановлены",
+  "backupImportConfirmAction": "Заменить",
+  "backupArchiveSummary": "копия от {date} · {words}",
+  "@backupArchiveSummary": {
+    "description": "Shown before the typed confirmation: «заменить» is a destructive word to type, and the user deserves to see WHAT they are replacing their archive with first.",
+    "placeholders": {
+      "date": {"type": "DateTime", "format": "yMMMMd"},
+      "words": {"type": "String"}
+    }
+  },
+  "backupRestartRequired": "Закройте приложение и откройте снова — оно откроется с восстановленными словами.",
+  "@backupRestartRequired": {
+    "description": "A restore closes the live database, so every repository behind this screen is dead. There is no in-app way to rebuild the service graph, and pretending otherwise would show a working app over a closed connection."
+  },
+  "backupProblemUnreadable": "Это не файл резервной копии Palabra.",
+  "backupProblemManifest": "Файл повреждён: в нём нет описания копии.",
+  "backupProblemNewerVersion": "Копия сделана более новой версией приложения. Обновите приложение и попробуйте снова.",
+  "backupProblemDatabase": "В файле нет данных Palabra.",
+  "backupProblemMigration": "Не удалось прочитать данные из копии. Ваши данные не тронуты.",
+  "@backupProblemMigration": {
+    "description": "Every step before the pre-import safety copy is non-destructive, so this really is true."
+  },
 
   "onboardingTitle": "С чего начать",
   "onboardingBody": "В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2.",

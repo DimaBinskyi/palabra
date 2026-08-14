@@ -23,14 +23,7 @@ import 'package:yaml/yaml.dart';
 ///
 /// The `staleAllowlist` test below fails if an entry stops being needed, so an
 /// entry cannot outlive the violation it covers.
-const _allowlist = <String, String>{
-  'lib/src/features/capture/capture_screen.dart':
-      'Two inlined `TextStyle(fontFamily: Georgia, ...)` copies of the '
-      'italic-serif rule (~lines 174 and 216) plus every Russian string '
-      'still hard-coded. Both are fixed by T5.1, which replaces the styles '
-      'with SpanishText and the strings with AppLocalizations; removing '
-      'this entry is an acceptance criterion of that task.',
-};
+const _allowlist = <String, String>{};
 
 /// Raw values a feature file must never construct. Tokens live in
 /// `lib/src/theme/`, components in `lib/src/ui/`, and a screen that reaches
