@@ -1,0 +1,165 @@
+import 'package:flutter/material.dart';
+
+import '../data/backup/archive_service.dart';
+import '../data/db/tables.dart' show ExerciseType;
+import '../l10n/generated/app_localizations.dart';
+import '../ui/palabra_scaffold.dart';
+
+/// Every route in the app, as typed functions.
+///
+/// No named routes, no `onGenerateRoute`, no router package. Two of these need
+/// to RETURN a value (a finished review session, a completed restore), which
+/// `Navigator.push<T>` gives for free and a URL-shaped router gives only through
+/// a callback or a second store; and the future Share-Sheet/Siri entry points
+/// deliver a STRING over a method channel rather than a URL, which the shell
+/// handles with `HomeShellScope.captureText`. So a router would be carrying its
+/// weight for nothing.
+///
+/// **Everything pushes on the ROOT navigator.** A deep route has to cover the
+/// `NavigationBar`: a review session with a visible tab bar is an invitation to
+/// abandon it halfway, and a word card that lets you switch tabs on top of
+/// itself is a back stack nobody can predict.
+///
+/// ---
+///
+/// **Wave 5 wiring.** The four tab screens and the six pushed screens land in
+/// Wave 5, and until they do every destination below resolves to
+/// [_PendingScreen] — a correctly-titled, correctly-themed page with an empty
+/// body. Each is ONE line to swap, and the line is marked. The owners are:
+/// `wordCard`, `bundleBrowse` → T5.3; `reviewSession`, `showSummary` → T5.4;
+/// `settings`, `attribution`, `backup` → T5.5. [licenses] is already real —
+/// `showLicensePage` is Flutter's own screen and the four bundled licences are
+/// registered in `main()`.
+abstract final class PalabraRoutes {
+  /// The full record of one lemma. `highlightUnitId` scrolls to and marks the
+  /// unit the caller came from — the sense a review just asked about, or the
+  /// conjugation form an Inbox row named.
+  static Future<void> wordCard(
+    BuildContext context, {
+    required String lemmaId,
+    String? highlightUnitId,
+  }) {
+    // T5.3: WordCardScreen(lemmaId: lemmaId, highlightUnitId: highlightUnitId)
+    return _push<void>(
+      context,
+      (context) => _PendingScreen(AppLocalizations.of(context).dictionaryTitle),
+    );
+  }
+
+  /// A review session, full screen, deliberately over the tab bar.
+  ///
+  /// [only] restricts the session to one exercise type — the mode selector on
+  /// «Сегодня», and the opt-in listening drill.
+  ///
+  /// Generic in its result so the caller names the summary type it expects
+  /// (`reviewSession<SessionSummary>(context)`): the session controller and the
+  /// summary screen are two different tasks' files, and a route helper that
+  /// hard-coded either would make this file depend on both.
+  static Future<T?> reviewSession<T extends Object>(
+    BuildContext context, {
+    ExerciseType? only,
+  }) {
+    // T5.4: ReviewSessionScreen(only: only)
+    return _push<T>(
+      context,
+      (context) => _PendingScreen(AppLocalizations.of(context).reviewTitle),
+    );
+  }
+
+  /// The summary of a finished session.
+  ///
+  /// `pushReplacement`, so Back from a summary cannot re-enter a session that
+  /// has already committed every one of its answers. [outcome] is handed to the
+  /// replaced route's result, which is what makes [reviewSession] complete with
+  /// the summary instead of with null.
+  static Future<void> showSummary<T extends Object>(
+    BuildContext context,
+    T outcome,
+  ) {
+    // T5.4: ReviewSummaryScreen(summary: outcome)
+    return Navigator.of(context, rootNavigator: true).pushReplacement<void, T>(
+      MaterialPageRoute<void>(
+        builder: (context) =>
+            _PendingScreen(AppLocalizations.of(context).reviewTitle),
+      ),
+      result: outcome,
+    );
+  }
+
+  static Future<void> settings(BuildContext context) {
+    // T5.5: SettingsScreen()
+    return _push<void>(
+      context,
+      (context) => _PendingScreen(AppLocalizations.of(context).settingsTitle),
+    );
+  }
+
+  static Future<void> attribution(BuildContext context) {
+    // T5.5: AttributionScreen()
+    return _push<void>(
+      context,
+      (context) =>
+          _PendingScreen(AppLocalizations.of(context).attributionTitle),
+    );
+  }
+
+  /// Export and restore. Returns when the sheet is closed; a restore that
+  /// actually happened has closed the database, so the caller rebuilds the
+  /// whole service graph rather than trusting a boolean.
+  static Future<void> backup(BuildContext context) {
+    // T5.5: BackupScreen()
+    return _push<void>(
+      context,
+      (context) => _PendingScreen(AppLocalizations.of(context).backupTitle),
+    );
+  }
+
+  /// «Словарь учебника» — the permanent path to the words the seed import did
+  /// not take.
+  static Future<void> bundleBrowse(BuildContext context) {
+    // T5.3: BundleBrowseScreen()
+    return _push<void>(
+      context,
+      (context) =>
+          _PendingScreen(AppLocalizations.of(context).bundleBrowseTitle),
+    );
+  }
+
+  /// Flutter's own licence page, over the licences `main()` registered.
+  ///
+  /// Not a placeholder and not worth reimplementing: it already renders the
+  /// four bundled entries (both fonts, the CC BY-SA dictionary, vendored FSRS)
+  /// plus every pub package, in the app's own theme.
+  static void licenses(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    showLicensePage(
+      context: context,
+      applicationName: l10n.appTitle,
+      applicationVersion: ArchiveService.currentAppVersion,
+      applicationLegalese: l10n.attributionRedistribution,
+      useRootNavigator: true,
+    );
+  }
+
+  static Future<T?> _push<T>(BuildContext context, WidgetBuilder builder) =>
+      Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push<T>(MaterialPageRoute<T>(builder: builder));
+}
+
+/// A destination whose screen lands in Wave 5.
+///
+/// Deliberately a real, titled, themed page rather than a red banner or an
+/// exception: the routes above are the API four other tasks build against, and
+/// they have to be callable — and tappable — before the screens behind them
+/// exist. The body is empty because there is nothing honest to put in it.
+class _PendingScreen extends StatelessWidget {
+  const _PendingScreen(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) =>
+      PalabraScreen(title: title, child: const SizedBox.expand());
+}
