@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../data/capture_repository.dart';
 import '../../data/db/tables.dart';
+import '../../data/triage_repository.dart';
 import '../../domain/enrichment/enrichment_provider.dart';
 import '../../theme/palabra_theme.dart';
 
@@ -130,16 +131,16 @@ class _CaptureScreenState extends State<CaptureScreen> {
   }
 
   void _announce(String word, CaptureResult result) {
-    final extra = result.conjugationUnitsCreated > 0
-        ? ' · +${result.conjugationUnitsCreated} форм presente'
-        : '';
+    // No conjugation count to report any more: a verb's presente forms are
+    // created at promotion, not at capture, so capturing one adds exactly the
+    // sense the user picked.
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 2),
         content: Text(
           result.wasAlreadyCaptured
-              ? '«$word» уже был — добавлена ещё одна встреча$extra'
-              : '«$word» — в инбоксе$extra',
+              ? '«$word» уже был — добавлена ещё одна встреча'
+              : '«$word» — в инбоксе',
         ),
       ),
     );
@@ -160,9 +161,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
   }
 
   Future<void> _reloadInbox() async {
-    final entries = await AppScope.of(context).capture.inbox(limit: 50);
+    // Reading the Inbox moved out of CaptureRepository, which is write-only
+    // now. Built here rather than injected because this whole screen is
+    // rewritten against the shell's service graph in the next step; a field on
+    // PalabraServices would be a seam nobody keeps.
+    final triage = TriageRepository(AppScope.of(context).db);
+    final entries = await triage.hydrate(await triage.inboxIds());
     if (!mounted) return;
-    setState(() => _inbox = entries);
+    setState(() => _inbox = entries.take(50).toList());
   }
 
   @override
@@ -356,7 +362,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(entry.word, style: PalabraTheme.spanishWordSmall),
+            Text(entry.headword, style: PalabraTheme.spanishWordSmall),
             const SizedBox(height: 2),
             Text(entry.gloss, style: PalabraTheme.gloss),
           ],

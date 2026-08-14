@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palabra/src/data/capture_repository.dart';
 import 'package:palabra/src/data/db/app_database.dart';
@@ -5,15 +6,23 @@ import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/domain/enrichment/enrichment_provider.dart';
 import 'package:palabra/src/domain/enrichment/local_dictionary_provider.dart';
+import 'package:palabra/src/domain/text/text_fold.dart';
+import 'package:palabra/src/domain/time/clock.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
 /// Covers copy-on-capture: reference rows must land in the user database so all
 /// foreign keys stay local and the user's data stays self-contained.
+///
+/// The conjugation assertions here are inverted from what they used to say, and
+/// deliberately so: units for the six presente forms are created at PROMOTION
+/// now, not at capture. The reference rows are still copied, because the word
+/// card needs the grid the moment the word exists.
 void main() {
   late BundledDictionary dictionary;
   late LocalDictionaryProvider provider;
   late AppDatabase db;
   late CaptureRepository repo;
+  late FixedClock clock;
 
   setUpAll(() {
     dictionary = BundledDictionary.fromFile(
@@ -26,7 +35,8 @@ void main() {
 
   setUp(() {
     db = AppDatabase.memory();
-    repo = CaptureRepository(db);
+    clock = FixedClock(DateTime.utc(2026, 8, 14, 9));
+    repo = CaptureRepository(db, clock: clock);
   });
 
   tearDown(() => db.close());
@@ -36,29 +46,33 @@ void main() {
     return result!;
   }
 
-  test('capturing copies the whole lemma but learns only the chosen sense',
-      () async {
-    final hacer = await enrich('hacer');
-    final result = await repo.captureSense(
-      enrichment: hacer,
-      sense: hacer.senses[2],
-    );
+  test(
+    'capturing copies the whole lemma but learns only the chosen sense',
+    () async {
+      final hacer = await enrich('hacer');
+      final result = await repo.captureSense(
+        enrichment: hacer,
+        sense: hacer.senses[2],
+      );
 
-    expect(result.wasAlreadyCaptured, isFalse);
+      expect(result.wasAlreadyCaptured, isFalse);
 
-    // All six senses are copied — the others belong on the reference card.
-    final senses = await db.select(db.senses).get();
-    expect(senses, hasLength(6));
+      // All six senses are copied — the others belong on the reference card.
+      final senses = await db.select(db.senses).get();
+      expect(senses, hasLength(6));
 
-    // But only the picked one is learnable.
-    final units = await (db.select(
-      db.learningUnits,
-    )..where((u) => u.kind.equalsValue(UnitKind.sense))).get();
-    expect(units, hasLength(1));
+      // But only the picked one is learnable.
+      final units = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.kind.equalsValue(UnitKind.sense))).get();
+      expect(units, hasLength(1));
 
-    final learned = senses.firstWhere((s) => s.id == units.single.senseId);
-    expect(learned.gloss, hacer.senses[2].gloss);
-  });
+      final learned = senses.firstWhere((s) => s.id == units.single.senseId);
+      expect(learned.gloss, hacer.senses[2].gloss);
+      expect(result.senseId, learned.id);
+      expect(result.lemmaId, learned.lemmaId);
+    },
+  );
 
   test('a captured word waits in the inbox and is never scheduled', () async {
     final casa = await enrich('casa');
@@ -84,55 +98,208 @@ void main() {
     expect(lemma.dataSource, DataSource.aiFilled);
   });
 
-  test('capturing a verb auto-creates its presente units', () async {
+  test('grammatical gender is carried across', () async {
+    final casa = await enrich('casa');
+    await repo.captureSense(enrichment: casa, sense: casa.senses.first);
+
+    final lemma = await db.select(db.lemmas).getSingle();
+    // One of the densest error classes for a Russian speaker; the column
+    // existed and was permanently null before bundle v2.
+    expect(lemma.gender, 'f');
+  });
+
+  test(
+    'capturing a verb creates NO conjugation units but copies the forms',
+    () async {
+      final hablar = await enrich('hablar');
+      await repo.captureSense(enrichment: hablar, sense: hablar.senses.first);
+
+      // The reference grid is there immediately — the word card needs it.
+      final forms = await db.select(db.conjugationForms).get();
+      expect(forms, hasLength(6));
+
+      // Nothing schedulable, and above all nothing in the Inbox: 485 seed verbs
+      // x 6 forms would be 2910 decisions no human should be asked to make.
+      final conjugationUnits = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.kind.equalsValue(UnitKind.conjugationForm))).get();
+      expect(conjugationUnits, isEmpty);
+
+      final units = await db.select(db.learningUnits).get();
+      expect(units, hasLength(1));
+      expect(units.single.kind, UnitKind.sense);
+    },
+  );
+
+  test('createConjugationUnits is the promotion-time entry point', () async {
     final hablar = await enrich('hablar');
-    final result = await repo.captureSense(
+    final captured = await repo.captureSense(
       enrichment: hablar,
       sense: hablar.senses.first,
     );
 
-    expect(result.conjugationUnitsCreated, 6);
+    final dueAt = clock.nowMs() + 86400000;
+    final created = await repo.createConjugationUnits(
+      captured.lemmaId,
+      dueAt: dueAt,
+    );
 
-    final conjugationUnits = await (db.select(
+    expect(created, hasLength(6));
+
+    final units = await (db.select(
       db.learningUnits,
     )..where((u) => u.kind.equalsValue(UnitKind.conjugationForm))).get();
-    expect(conjugationUnits, hasLength(6));
-    // They queue for triage like everything else rather than silently joining
-    // the deck.
-    expect(
-      conjugationUnits.every((u) => u.status == UnitStatus.inbox),
-      isTrue,
-    );
+    expect(units, hasLength(6));
+    // Directly active, never inbox: they are the consequence of a decision the
+    // user has already made about the verb.
+    expect(units.every((u) => u.status == UnitStatus.active), isTrue);
+    expect(units.every((u) => u.dueAt == dueAt), isTrue);
+
+    // Idempotent — a second promotion of the same verb creates nothing.
+    expect(await repo.createConjugationUnits(captured.lemmaId), isEmpty);
+    expect(await db.select(db.learningUnits).get(), hasLength(7));
   });
 
-  test('re-capturing the same sense adds an encounter, not a duplicate',
-      () async {
+  test('folded columns are written on every insert path', () async {
+    final esta = await enrich('está');
+    await repo.captureSense(enrichment: esta, sense: esta.senses.first);
+    await repo.captureManual(
+      word: 'Chiringuito',
+      gloss: 'Пляжный Счёт',
+      language: 'es',
+    );
+
+    for (final lemma in await db.select(db.lemmas).get()) {
+      // A row inserted without this vanishes from search, silently and
+      // forever: SQLite's `lower()` is ASCII-only and cannot derive it.
+      expect(lemma.wordFolded, foldEs(lemma.word), reason: lemma.word);
+      expect(lemma.wordFolded, isNotEmpty);
+    }
+    for (final sense in await db.select(db.senses).get()) {
+      expect(sense.glossFolded, foldRu(sense.gloss), reason: sense.gloss);
+    }
+
+    final manual = await (db.select(
+      db.lemmas,
+    )..where((l) => l.word.equals('Chiringuito'))).getSingle();
+    expect(manual.wordFolded, 'chiringuito');
+  });
+
+  test('example sentences are copied with their blank offsets', () async {
+    final casa = await enrich('casa');
+    await repo.captureSense(enrichment: casa, sense: casa.senses.first);
+
+    final example = await db.select(db.exampleSentences).getSingle();
+    expect(example.blankStart, 11);
+    expect(example.blankEnd, 16);
+    // The surface form, which is what a cloze grades against.
+    expect(example.sentence.substring(11, 16), 'casas');
+    expect(example.translation, isNotNull);
+    // The citation CC BY-SA obliges us to carry, verbatim.
+    expect(example.attribution, contains('Стругацк'));
+    expect(example.dataSource, DataSource.openData);
+  });
+
+  test(
+    'examples of every sense are copied, not only the learned one',
+    () async {
+      final hablar = await enrich('hablar');
+      // Sense 5 has no examples of its own; senses 0 and 1 do.
+      await repo.captureSense(enrichment: hablar, sense: hablar.senses[5]);
+
+      final examples = await db.select(db.exampleSentences).get();
+      expect(examples, hasLength(3));
+
+      final senses = {
+        for (final sense in await db.select(db.senses).get()) sense.id: sense,
+      };
+      expect(examples.map((e) => senses[e.senseId]!.orderIndex).toSet(), {
+        0,
+        1,
+      });
+    },
+  );
+
+  test('a user example is appended after the bundled ones', () async {
+    final casa = await enrich('casa');
+    final captured = await repo.captureSense(
+      enrichment: casa,
+      sense: casa.senses.first,
+    );
+
+    final first = await repo.addUserExample(
+      senseId: captured.senseId,
+      text: 'Mi casa está en Valencia.',
+      blankStart: 3,
+      blankEnd: 7,
+    );
+    final second = await repo.addUserExample(
+      senseId: captured.senseId,
+      text: 'La casa de mi madre.',
+    );
+
+    final examples = await db.select(db.exampleSentences).get()
+      ..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+    expect(examples.map((e) => e.id).skip(1), [first, second]);
+    expect(examples.last.dataSource, DataSource.user);
+    expect(examples[1].sentence.substring(3, 7), 'casa');
+  });
+
+  test(
+    're-capturing the same sense adds an encounter, not a duplicate',
+    () async {
+      final casa = await enrich('casa');
+      final first = await repo.captureSense(
+        enrichment: casa,
+        sense: casa.senses.first,
+      );
+      await repo.addSource(
+        learningUnitId: first.learningUnitId,
+        kind: SourceKind.manual,
+      );
+
+      final second = await repo.captureSense(
+        enrichment: casa,
+        sense: casa.senses.first,
+      );
+      await repo.addSource(
+        learningUnitId: second.learningUnitId,
+        kind: SourceKind.conversation,
+      );
+
+      expect(second.wasAlreadyCaptured, isTrue);
+      expect(second.learningUnitId, first.learningUnitId);
+
+      // One unit keeps one FSRS history; the second meeting is a second Source.
+      expect(await db.select(db.learningUnits).get(), hasLength(1));
+      expect(await db.select(db.lemmas).get(), hasLength(1));
+      expect(await db.select(db.sources).get(), hasLength(2));
+      // And the examples are not duplicated along with it.
+      expect(await db.select(db.exampleSentences).get(), hasLength(1));
+    },
+  );
+
+  test('re-capturing a removed word revives its unit', () async {
     final casa = await enrich('casa');
     final first = await repo.captureSense(
       enrichment: casa,
       sense: casa.senses.first,
     );
-    await repo.addSource(
-      learningUnitId: first.learningUnitId,
-      kind: SourceKind.manual,
-    );
+    await repo.softDelete(first.learningUnitId);
 
-    final second = await repo.captureSense(
+    // The partial unique index on `sense_id` does NOT exempt soft-deleted rows,
+    // so a second unit here would be a constraint violation rather than a
+    // duplicate — and the user re-catching a word they put away plainly wants
+    // it back.
+    final again = await repo.captureSense(
       enrichment: casa,
       sense: casa.senses.first,
     );
-    await repo.addSource(
-      learningUnitId: second.learningUnitId,
-      kind: SourceKind.conversation,
-    );
+    expect(again.learningUnitId, first.learningUnitId);
+    expect(again.wasAlreadyCaptured, isTrue);
 
-    expect(second.wasAlreadyCaptured, isTrue);
-    expect(second.learningUnitId, first.learningUnitId);
-
-    // One unit keeps one FSRS history; the second meeting is a second Source.
-    expect(await db.select(db.learningUnits).get(), hasLength(1));
-    expect(await db.select(db.lemmas).get(), hasLength(1));
-    expect(await db.select(db.sources).get(), hasLength(2));
+    final unit = await db.select(db.learningUnits).getSingle();
+    expect(unit.deletedAt, isNull);
   });
 
   test('a dictionary miss can still be captured by hand', () async {
@@ -153,18 +320,116 @@ void main() {
     expect(sense.dataSource, DataSource.user);
   });
 
-  test('the inbox lists captured words newest first', () async {
-    final casa = await enrich('casa');
-    await repo.captureSense(enrichment: casa, sense: casa.senses.first);
-    await repo.captureManual(
+  test(
+    'gender is backfilled onto a lemma captured before the bundle had it',
+    () async {
+      final mesa = await enrich('mesa');
+      await repo.captureSense(enrichment: mesa, sense: mesa.senses.first);
+      // Simulate a row copied by a build that predates bundle v2.
+      await db
+          .update(db.lemmas)
+          .write(const LemmasCompanion(gender: Value(null)));
+      expect((await db.select(db.lemmas).getSingle()).gender, isNull);
+
+      await repo.captureSense(enrichment: mesa, sense: mesa.senses[1]);
+      expect((await db.select(db.lemmas).getSingle()).gender, 'f');
+    },
+  );
+
+  test(
+    'findUnitForLemma resolves a live unit and ignores a removed one',
+    () async {
+      final casa = await enrich('casa');
+      final captured = await repo.captureSense(
+        enrichment: casa,
+        sense: casa.senses.first,
+      );
+
+      expect(
+        await repo.findUnitForLemma(word: 'casa', language: 'es'),
+        captured.learningUnitId,
+      );
+      expect(
+        await repo.findUnitForLemma(
+          word: 'casa',
+          language: 'es',
+          partOfSpeech: 'verb',
+        ),
+        isNull,
+      );
+      expect(
+        await repo.findUnitForLemma(
+          word: 'casa',
+          language: 'es',
+          senseIndex: 9,
+        ),
+        isNull,
+      );
+
+      await repo.softDelete(captured.learningUnitId);
+      expect(await repo.findUnitForLemma(word: 'casa', language: 'es'), isNull);
+    },
+  );
+
+  test(
+    'suspend keeps history; remove keeps status so restore is exact',
+    () async {
+      final casa = await enrich('casa');
+      final captured = await repo.captureSense(
+        enrichment: casa,
+        sense: casa.senses.first,
+      );
+      final id = captured.learningUnitId;
+
+      await db
+          .update(db.learningUnits)
+          .write(
+            const LearningUnitsCompanion(
+              status: Value(UnitStatus.active),
+              reps: Value(4),
+              lapses: Value(2),
+              dueAt: Value(999),
+            ),
+          );
+
+      await repo.suspend(id);
+      var unit = await db.select(db.learningUnits).getSingle();
+      expect(unit.status, UnitStatus.suspended);
+      expect(unit.dueAt, isNull);
+      expect(unit.reps, 4);
+      expect(unit.lapses, 2);
+
+      await repo.softDelete(id);
+      unit = await db.select(db.learningUnits).getSingle();
+      expect(unit.deletedAt, clock.nowMs());
+      // Status untouched: that is what makes restore land the word back in the
+      // zone it came from, with no second column to keep in step.
+      expect(unit.status, UnitStatus.suspended);
+
+      await repo.restore(id);
+      unit = await db.select(db.learningUnits).getSingle();
+      expect(unit.deletedAt, isNull);
+      expect(unit.status, UnitStatus.suspended);
+    },
+  );
+
+  test('a source carries its provenance note', () async {
+    final captured = await repo.captureManual(
       word: 'chiringuito',
       gloss: 'пляжный бар',
       language: 'es',
     );
+    await repo.addSource(
+      learningUnitId: captured.learningUnitId,
+      kind: SourceKind.lesson,
+      note: 'Nuevo español en marcha A1–A2',
+      contextPhrase: 'Vamos al chiringuito.',
+    );
 
-    final inbox = await repo.inbox();
-    expect(inbox.map((e) => e.word), ['chiringuito', 'casa']);
-    expect(inbox.first.gloss, 'пляжный бар');
+    final source = await db.select(db.sources).getSingle();
+    expect(source.note, 'Nuevo español en marcha A1–A2');
+    expect(source.contextPhrase, 'Vamos al chiringuito.');
+    expect(source.capturedAt, clock.nowMs());
   });
 
   test('foreign keys are enforced', () async {

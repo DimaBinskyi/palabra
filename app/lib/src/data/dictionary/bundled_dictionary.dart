@@ -5,68 +5,165 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../domain/text/gloss_text.dart';
+import '../../domain/text/text_fold.dart';
+
 /// Owns the lifecycle of the bundled, read-only `dictionary.sqlite`.
 ///
-/// This file is the offline enrichment engine — 2920 es->ru lemmas built at dev
-/// time by `tools/dictionary-pipeline`. It is never written to; captured words
-/// are *copied* out of it into the user database (see `CaptureRepository`).
+/// This file is the offline enrichment engine — 2920 es->ru lemmas, 5272 senses,
+/// 2850 conjugations and 512 attested examples, built at dev time by
+/// `tools/dictionary-pipeline`. It is never written to; captured words are
+/// *copied* out of it into the user database (see `CaptureRepository`).
 ///
 /// The asset has to be copied to a real file before SQLite can read it: Flutter
 /// assets are packed inside the application package (inside the APK on Android)
 /// and have no filesystem path.
 class BundledDictionary {
-  BundledDictionary._(this.db);
+  BundledDictionary._(this.db, this.path);
 
   final Database db;
 
+  /// Where the bundle actually lives on disk.
+  ///
+  /// The seed-import isolate needs this: neither `rootBundle` nor
+  /// `getApplicationSupportDirectory` exists in a spawned isolate, so the only
+  /// way to reopen the bundle there is to carry a path across.
+  final String path;
+
   static const assetPath = 'assets/dictionary/dictionary.sqlite';
-  static const seedAssetPath = 'assets/dictionary/seed_inbox.tsv';
 
   /// Bump when shipping a rebuilt bundle, to force the on-disk copy to refresh.
   ///
-  /// The stamp also includes the asset's byte length, so an ordinary rebuild is
-  /// picked up even if this is forgotten. Only a rebuild that lands on exactly
-  /// the same size *and* the same version would be missed.
-  static const bundleVersion = 1;
+  /// This is now the ONLY trigger — the stamp used to carry the asset's byte
+  /// length too, which cost a 1.2MB decompress on every cold start to catch a
+  /// rebuild that forgot this line. A shape change is caught properly by
+  /// [supportedSchemaVersion]; a same-shape content rebuild that forgets both is
+  /// a stale copy on developer devices only, which is a `flutter clean` away.
+  static const bundleVersion = 2;
 
-  /// Lazily built fold(text) -> text index, for accent-tolerant fallback.
-  Map<String, String>? _foldedIndex;
+  /// The bundle table shape this build knows how to read.
+  ///
+  /// Separate from [bundleVersion] because they fail differently: a stale
+  /// *content* copy is a missing word, a stale *shape* is a crash halfway
+  /// through a query. [_openVerified] refuses the second outright.
+  static const supportedSchemaVersion = 2;
 
+  Map<String, String>? _meta;
+
+  /// Copies the asset out if needed and opens it read-only.
   static Future<BundledDictionary> open() async {
-    final bytes = await rootBundle.load(assetPath);
     final dir = await getApplicationSupportDirectory();
     final file = File(p.join(dir.path, 'dictionary.sqlite'));
     final stamp = File(p.join(dir.path, 'dictionary.stamp'));
-    final want = '$bundleVersion:${bytes.lengthInBytes}';
+    final want = '$bundleVersion';
 
+    // Read the stamp BEFORE touching `rootBundle`. Loading the asset
+    // decompresses and allocates 1.2MB, and it used to happen unconditionally on
+    // every cold start — on the thread that owes the user a first frame — purely
+    // to put a byte length in the stamp. The byte length is gone; a rebuild that
+    // forgets to bump [bundleVersion] is now caught by the schema assertion
+    // below instead, which is the failure that actually costs an afternoon.
     if (!file.existsSync() ||
         !stamp.existsSync() ||
         stamp.readAsStringSync() != want) {
+      final bytes = await rootBundle.load(assetPath);
       await file.writeAsBytes(
         bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
         flush: true,
       );
+      // Stamped last, so a copy interrupted mid-write is retried next launch
+      // rather than recorded as complete.
       await stamp.writeAsString(want);
     }
 
-    return BundledDictionary._(sqlite3.open(file.path, mode: OpenMode.readOnly));
+    return BundledDictionary._(_openVerified(file.path), file.path);
   }
 
   /// Opens a dictionary file directly, bypassing the asset copy.
   ///
-  /// For tests and dev tooling, which can read `assets/dictionary/` off disk and
-  /// have neither an asset bundle nor an application support directory.
+  /// For tests, dev tooling and the seed-import isolate, none of which have an
+  /// asset bundle or an application support directory.
   factory BundledDictionary.fromFile(String path) =>
-      BundledDictionary._(sqlite3.open(path, mode: OpenMode.readOnly));
+      BundledDictionary._(_openVerified(path), path);
+
+  /// Opens [path] read-only and refuses a bundle this build cannot read.
+  ///
+  /// Failing loudly here is the point. A bundle whose shape moved on produces
+  /// «no such column: gender» from somewhere deep inside a lookup, three screens
+  /// away from the cause; this turns that into one sentence naming the fix.
+  static Database _openVerified(String path) {
+    final db = sqlite3.open(path, mode: OpenMode.readOnly);
+    String? found;
+    try {
+      final rows = db.select(
+        "SELECT value FROM meta WHERE key = 'schema_version'",
+      );
+      found = rows.isEmpty ? null : rows.first['value'] as String?;
+    } on SqliteException {
+      // No `meta` table at all — a bundle old enough to predate the manifest.
+      found = null;
+    }
+
+    if (found != '$supportedSchemaVersion') {
+      db.close();
+      throw StateError(
+        'dictionary.sqlite is schema v${found ?? '?'}, this build needs '
+        'v$supportedSchemaVersion. '
+        'Run tools/dictionary-pipeline/build_all.sh.',
+      );
+    }
+
+    _registerFolds(db);
+    return db;
+  }
+
+  /// Exposes [foldEs]/[foldRu] to SQL as `fold_es`/`fold_ru`.
+  ///
+  /// Registering the real Dart functions rather than hand-writing a nested
+  /// `replace()` chain is what keeps "accent-insensitive" to ONE definition. A
+  /// SQL copy would be a second definition that nothing forces to stay in sync,
+  /// and the first symptom of drift is a user being told they are wrong when the
+  /// dictionary just matched them leniently.
+  ///
+  /// Both are `deterministic` so the planner may hoist them out of inner loops.
+  static void _registerFolds(Database db) {
+    db.createFunction(
+      functionName: 'fold_es',
+      argumentCount: const AllowedArgumentCount(1),
+      deterministic: true,
+      function: (args) {
+        final value = args[0];
+        return value is String ? foldEs(value) : null;
+      },
+    );
+    db.createFunction(
+      functionName: 'fold_ru',
+      argumentCount: const AllowedArgumentCount(1),
+      deterministic: true,
+      function: (args) {
+        final value = args[0];
+        return value is String ? foldRu(value) : null;
+      },
+    );
+  }
 
   /// Manifest rows: version, language pair, counts, source and licence.
   ///
+  /// Cached: `lang`/`gloss_lang` are consulted on every lookup, i.e. on every
+  /// keystroke of the capture field, and the table is 26 immutable rows.
+  ///
   /// The licence entry is not decoration — the bundle is Wiktionary-derived and
   /// CC BY-SA, so the attribution screen reads it from here.
-  Map<String, String> get meta => {
+  Map<String, String> get meta => _meta ??= {
     for (final row in db.select('SELECT key, value FROM meta'))
       row['key'] as String: row['value'] as String,
   };
+
+  /// The language the headwords are in.
+  String get lang => meta['lang'] ?? 'es';
+
+  /// The language the glosses are in.
+  String get glossLang => meta['gloss_lang'] ?? 'ru';
 
   /// The headword row for [text], or null. Matching is exact, then
   /// case-insensitive, then accent-folded.
@@ -88,13 +185,17 @@ class BundledDictionary {
 
     // Fallback for input typed without accents ("esta" -> "está"). Only reached
     // after the exact forms miss, so it can never shadow a real headword.
-    final folded = (_foldedIndex ??= _buildFoldedIndex())[foldAccents(q)];
-    if (folded == null) return null;
-    final byFold = db.select(
-      'SELECT * FROM lemma WHERE text = ? AND language = ? LIMIT 1',
-      [folded, language],
+    //
+    // This is a 2920-row scan through `fold_es`, which is why it is last. It
+    // replaces a lazily-built Dart index of every headword: that map was built
+    // on the FIRST accent-miss, i.e. a visible hitch at the exact moment the
+    // user is waiting to find out whether their word exists.
+    final folded = db.select(
+      'SELECT * FROM lemma WHERE fold_es(text) = ? AND language = ? '
+      'ORDER BY frequency_rank IS NULL, frequency_rank LIMIT 1',
+      [foldEs(q), language],
     );
-    return byFold.isEmpty ? null : byFold.first;
+    return folded.isEmpty ? null : folded.first;
   }
 
   /// The conjugation row whose inflected form is [form] — `hablo` -> `hablar`.
@@ -128,32 +229,246 @@ class BundledDictionary {
     [lemmaId],
   );
 
-  Map<String, String> _buildFoldedIndex() {
-    final index = <String, String>{};
-    for (final row in db.select('SELECT text FROM lemma')) {
-      final text = row['text'] as String;
-      // First writing wins, so the folded key stays stable across launches.
-      index.putIfAbsent(foldAccents(text), () => text);
+  /// Every example of every sense of [lemmaId], ready to be grouped in Dart.
+  ///
+  /// One query per word card rather than one per sense: a six-sense verb would
+  /// otherwise cost six round trips to render a screen that shows all of them.
+  ResultSet examplesForLemma(String lemmaId) => db.select(
+    'SELECT * FROM example WHERE lemma_id = ? ORDER BY sense_id, order_index',
+    [lemmaId],
+  );
+
+  ResultSet examplesFor(String senseId) => db.select(
+    'SELECT * FROM example WHERE sense_id = ? ORDER BY order_index',
+    [senseId],
+  );
+
+  /// The slice of the seed the first-run import copies into the user database.
+  ///
+  /// `(fromRankExclusive, toRankInclusive]` so a user who took the 500-word
+  /// slice and later wants everything asks for `(500, 2920]` and gets exactly
+  /// the words they do not have. Verified against the shipped bundle: all 2920
+  /// lemmas carry `in_seed = 1` and ranks 1..2920, with no gaps.
+  ///
+  /// Exactly three queries regardless of slice size. The import runs inside
+  /// `computeWithDatabase`, where a per-lemma round trip would turn a 2920-word
+  /// import into 8760 statements.
+  SeedSlice seedSlice({
+    required int fromRankExclusive,
+    required int toRankInclusive,
+  }) {
+    const range = 'in_seed = 1 AND frequency_rank > ? AND frequency_rank <= ?';
+    final bounds = [fromRankExclusive, toRankInclusive];
+
+    final senses = <String, List<Row>>{};
+    for (final row in db.select(
+      'SELECT s.* FROM sense s JOIN lemma l ON l.id = s.lemma_id '
+      'WHERE $range ORDER BY s.lemma_id, s.order_index',
+      bounds,
+    )) {
+      (senses[row['lemma_id'] as String] ??= []).add(row);
     }
-    return index;
+
+    final conjugations = <String, List<Row>>{};
+    for (final row in db.select(
+      'SELECT c.* FROM conjugation c JOIN lemma l ON l.id = c.lemma_id '
+      "WHERE $range ORDER BY c.lemma_id, "
+      "CASE c.number WHEN 'sg' THEN 0 ELSE 1 END, c.person",
+      bounds,
+    )) {
+      (conjugations[row['lemma_id'] as String] ??= []).add(row);
+    }
+
+    final lemmas = <Row>[];
+    for (final row in db.select(
+      'SELECT * FROM lemma WHERE $range ORDER BY frequency_rank',
+      bounds,
+    )) {
+      // A lemma the app has no question for is not importable. 122 senses ship
+      // with an unusable gloss and each is its lemma's only sense, so importing
+      // them would put words in the Inbox that no exercise can ever ask about.
+      // Judged with `GlossText.isEmpty`, not `gloss.isEmpty`: one of the 122 is
+      // the Wiktionary artifact `[[]]`, and others are bare register labels.
+      final usable = senses[row['id'] as String] ?? const <Row>[];
+      if (usable.any((s) => !GlossText.isEmpty(s['gloss'] as String))) {
+        lemmas.add(row);
+      }
+    }
+
+    return SeedSlice(
+      lemmas: lemmas,
+      sensesByLemma: senses,
+      conjugationsByLemma: conjugations,
+    );
   }
+
+  /// A page of headwords for the bundle browser.
+  ///
+  /// The caller over-fetches and filters out already-captured lemmas in memory:
+  /// the bundle and the user database are two separate SQLite handles with no
+  /// ATTACH between them, so the exclusion cannot be a join. See
+  /// `VocabularyRepository.excludedLemmaKeys`.
+  ResultSet browse({
+    int offset = 0,
+    int limit = 50,
+    BundleBrowseOrder orderBy = BundleBrowseOrder.frequency,
+  }) => db.select(
+    'SELECT * FROM lemma ORDER BY ${orderBy._sql} LIMIT ? OFFSET ?',
+    [limit, offset],
+  );
+
+  /// Headwords starting with [prefix], for the browser's search field.
+  ///
+  /// An indexed range scan, never `LIKE 'q%'`: SQLite will not use
+  /// `idx_lemma_text` for LIKE unless the column is `COLLATE NOCASE` and
+  /// `case_sensitive_like` is off, so a per-keystroke LIKE is a full scan of
+  /// 2920 rows on the UI thread.
+  ///
+  /// The accent-folded pass only runs when the indexed one came up short, for
+  /// the same reason [findLemma] orders its attempts that way — "cafe" must find
+  /// "café", but not at the cost of scanning the table on every keystroke that
+  /// did not need it.
+  ResultSet searchLemmas(String prefix, {int limit = 50}) {
+    final q = prefix.trim();
+    if (q.isEmpty) return db.select('SELECT * FROM lemma WHERE 0');
+
+    const order = 'ORDER BY frequency_rank IS NULL, frequency_rank LIMIT ?';
+    final upper = _prefixUpperBound(q);
+    final exact = upper == null
+        ? db.select('SELECT * FROM lemma WHERE text >= ? $order', [q, limit])
+        : db.select('SELECT * FROM lemma WHERE text >= ? AND text < ? $order', [
+            q,
+            upper,
+            limit,
+          ]);
+    if (exact.length >= limit) return exact;
+
+    final folded = foldEs(q);
+    final foldedUpper = _prefixUpperBound(folded);
+    return foldedUpper == null
+        ? exact
+        : db.select(
+            'SELECT * FROM lemma WHERE fold_es(text) >= ? AND fold_es(text) < ? '
+            '$order',
+            [folded, foldedUpper, limit],
+          );
+  }
+
+  /// Senses whose Russian gloss contains [ruQuery], most frequent lemma first.
+  ///
+  /// Returns *candidates*, not answers: ranking a reverse hit means splitting a
+  /// gloss into its translation variants, which is `GlossText`'s job in the
+  /// domain layer. `LocalDictionaryProvider.reverseLookup` does that and applies
+  /// the user-visible limit; [limit] here only bounds how much crosses into
+  /// Dart, and ordering by frequency means the cut falls on the words a learner
+  /// is least likely to have meant.
+  ///
+  /// `fold_ru` on the column side is doing real work: SQLite's own `lower()` is
+  /// ASCII-only, so 129 of the 5272 glosses — the proper nouns, «Мадрид»,
+  /// «Испания» — would be permanently unfindable without it.
+  ///
+  /// The default [limit] clears the widest realistic query: measured against the
+  /// shipped bundle, «во» matches 591 senses and every three-letter prefix stays
+  /// under 220. Only a one-letter query truncates, and truncating that to the
+  /// 600 most frequent lemmas is the right answer to a question with none.
+  ResultSet searchGlosses(String ruQuery, {int limit = 600}) {
+    final needle = foldRu(ruQuery.trim());
+    if (needle.isEmpty) return db.select('SELECT * FROM sense WHERE 0');
+
+    return db.select(
+      'SELECT s.gloss AS gloss, s.order_index AS order_index, '
+      'l.text AS text, l.part_of_speech AS part_of_speech, '
+      'l.gender AS gender, l.ipa AS ipa, l.frequency_rank AS frequency_rank '
+      'FROM sense s JOIN lemma l ON l.id = s.lemma_id '
+      'WHERE instr(fold_ru(s.gloss), ?) > 0 '
+      'ORDER BY l.frequency_rank IS NULL, l.frequency_rank LIMIT ?',
+      [needle, limit],
+    );
+  }
+
+  /// The [n] most frequent headwords in the bundle.
+  ResultSet topByFrequency(int n) => db.select(
+    'SELECT * FROM lemma WHERE frequency_rank IS NOT NULL '
+    'ORDER BY frequency_rank LIMIT ?',
+    [n],
+  );
 
   void dispose() => db.close();
 
   /// Lowercases and strips Spanish accents.
   ///
-  /// `ñ` is deliberately preserved: folding it to `n` would merge genuinely
-  /// different words (`año` / `ano`).
-  static String foldAccents(String s) {
-    // Lowercase-only: the input is already lowercased below.
-    const from = 'áéíóúü';
-    const to = 'aeiouu';
-    final buffer = StringBuffer();
-    for (final rune in s.toLowerCase().runes) {
-      final char = String.fromCharCode(rune);
-      final i = from.indexOf(char);
-      buffer.write(i == -1 ? char : to[i]);
+  /// Delegates to [foldEs] — the single definition of folding in the app. Kept
+  /// as a name here because callers of the dictionary already reach for it, not
+  /// because it is a second implementation.
+  static String foldAccents(String s) => foldEs(s);
+
+  /// The smallest string strictly greater than every string starting with
+  /// [prefix], so `text >= prefix AND text < bound` is an exact prefix match.
+  ///
+  /// Null when no such bound exists (empty prefix, or one ending at the top of
+  /// the code space) — the caller then drops the upper bound rather than
+  /// silently matching nothing.
+  static String? _prefixUpperBound(String prefix) {
+    if (prefix.isEmpty) return null;
+    final runes = prefix.runes.toList();
+    var last = runes.removeLast() + 1;
+    if (last > 0x10FFFF) return null;
+    // Never land inside the surrogate range: `String.fromCharCodes` cannot
+    // encode a lone surrogate, and the result would not be a valid comparison
+    // key even if it could.
+    if (last >= 0xD800 && last <= 0xDFFF) last = 0xE000;
+    return String.fromCharCodes([...runes, last]);
+  }
+}
+
+/// How [BundledDictionary.browse] orders its page.
+///
+/// An enum rather than the raw `orderBy` string the design sketched: an ORDER BY
+/// clause arriving from UI code is a typo away from a runtime SQL error on a
+/// screen, and there are exactly two orders this browser will ever offer.
+enum BundleBrowseOrder {
+  /// Most frequent in the A1–A2 textbooks first — the useful default.
+  frequency('frequency_rank IS NULL, frequency_rank'),
+
+  /// Dictionary order, for looking something specific up.
+  alphabetical('text');
+
+  const BundleBrowseOrder(this._sql);
+
+  final String _sql;
+}
+
+/// One bulk read of the seed, grouped by lemma.
+///
+/// Raw [Row]s rather than domain objects: the importer copies these straight
+/// into the user database and never renders them, so mapping 2920 lemmas
+/// through `LemmaEnrichment` would allocate an intermediate model nothing looks
+/// at — inside an isolate whose whole job is to be fast.
+class SeedSlice {
+  const SeedSlice({
+    required this.lemmas,
+    required this.sensesByLemma,
+    required this.conjugationsByLemma,
+  });
+
+  /// Importable lemmas, most frequent first. Lemmas whose every sense gloss is
+  /// unusable have already been dropped.
+  final List<Row> lemmas;
+
+  /// Every sense of each lemma, in `order_index` order — including the unusable
+  /// ones, which still belong on the word's reference card even though they
+  /// cannot become a learning unit.
+  final Map<String, List<Row>> sensesByLemma;
+
+  /// Presente forms of each verb, `yo` through `ellos`.
+  final Map<String, List<Row>> conjugationsByLemma;
+
+  /// The sense a learning unit should be built on: the first with a usable
+  /// gloss, which is not always the first overall.
+  Row? firstUsableSense(String lemmaId) {
+    for (final sense in sensesByLemma[lemmaId] ?? const <Row>[]) {
+      if (!GlossText.isEmpty(sense['gloss'] as String)) return sense;
     }
-    return buffer.toString();
+    return null;
   }
 }

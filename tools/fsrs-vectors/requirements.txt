@@ -1,0 +1,8 @@
+# Pinned exactly. The vendored Dart port in app/lib/src/domain/srs/fsrs/ is
+# patched to match THIS version's behaviour and THIS version's retuned FSRS-6
+# weights; a floating range would silently redefine what "conformant" means the
+# next time anyone regenerates the vectors.
+#
+# Needs Python 3.10+ (py-fsrs 6.x uses `match`). Dev-time only — see
+# generate_vectors.py. Nothing here enters the app.
+fsrs==6.3.2
