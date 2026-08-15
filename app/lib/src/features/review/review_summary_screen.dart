@@ -91,10 +91,13 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
         children: [
           Text(
             // A session that asked nothing gets the same sentence «Сегодня»
-            // shows when nothing is due, rather than «вы вернулись к 0 словам».
-            summary.reviewed == 0
-                ? l10n.reviewNothingDueEver
-                : l10n.reviewSummaryReturnedLine(summary.reviewed),
+            // shows when nothing is due, rather than «вы вернулись к 0 словам»
+            // — EXCEPT when it asked nothing because of the pinned mode. Then
+            // «На сегодня всё» is a plain falsehood: the words are still due,
+            // «Сегодня» is still offering them, and the user who just watched a
+            // session open and close in one frame has no way to tell that the
+            // chip they tapped is the reason.
+            _headline(l10n, summary),
             style: PalabraTypography.gloss,
           ),
 
@@ -136,11 +139,13 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
             ),
           ],
 
-          if (summary.excludedByMode > 0) ...[
+          // Said out loud, because a mode that silently serves a third of the
+          // queue looks broken while one that says how much it skipped looks
+          // deliberate. Suppressed when the mode served NOTHING: the headline
+          // above has already said exactly that, and «2 пропущено» under «ничего
+          // не подошло» is the same sentence twice.
+          if (summary.excludedByMode > 0 && summary.reviewed > 0) ...[
             const SizedBox(height: PalabraSpacing.sm),
-            // Said out loud, because a mode that silently serves a third of the
-            // queue looks broken while one that says how much it skipped looks
-            // deliberate.
             Text(
               l10n.reviewSummaryExcluded(summary.excludedByMode),
               style: PalabraTypography.label,
@@ -158,6 +163,22 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
         ],
       ),
     );
+  }
+
+  /// The one sentence at the top: what this session was.
+  ///
+  /// Three cases, and the middle one is the one that was missing. A session
+  /// that graded nothing is either a day with nothing due (say so) or a MODE
+  /// with nothing to ask (say that instead) — and the difference matters,
+  /// because in the second case «Сегодня» is still holding every one of those
+  /// words and one tap on another chip will serve them.
+  String _headline(AppLocalizations l10n, SessionSummary summary) {
+    if (summary.reviewed > 0) {
+      return l10n.reviewSummaryReturnedLine(summary.reviewed);
+    }
+    return summary.excludedByMode > 0
+        ? l10n.reviewSummaryModeEmpty
+        : l10n.reviewNothingDueEver;
   }
 
   /// Opens the word card, when the row resolved to a lemma.

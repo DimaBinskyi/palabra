@@ -243,6 +243,10 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get inboxGestureHint =>
+      'Смахните вправо — в словарь, влево — убрать. Долгое нажатие — выбрать несколько.';
+
+  @override
   String get inboxEmptyTitle => 'Инбокс пуст.';
 
   @override
@@ -292,12 +296,28 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String inboxExtraSenses(int count) {
-    return '+$count значения';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count значения',
+      many: '+$count значений',
+      few: '+$count значения',
+      one: '+$count значение',
+    );
+    return '$_temp0';
   }
 
   @override
   String inboxExtraForms(int count) {
-    return '+$count форм';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count формы',
+      many: '+$count форм',
+      few: '+$count формы',
+      one: '+$count форма',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -395,6 +415,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dictionaryCatchThisWord => 'Поймать это слово';
+
+  @override
+  String get dictionaryFilterEmpty => 'В этом отборе ничего нет.';
 
   @override
   String get dictionaryFilterAll => 'Все';
@@ -531,7 +554,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get dictionarySortTooltip => 'Сортировка';
 
   @override
-  String get bundleSearchHint => 'поиск по испанским словам';
+  String get bundleSearchHint => 'поиск по словам и переводам';
 
   @override
   String get bundleBrowseAllSeen =>
@@ -770,6 +793,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String reviewSummaryExcluded(int count) {
     return '$count пропущено — они не подходят выбранному режиму';
   }
+
+  @override
+  String get reviewSummaryModeEmpty =>
+      'Выбранному режиму сегодня ничего не подошло. Слова ждут — смените режим на «Сегодня».';
 
   @override
   String get reviewSummaryTitle => 'Итог подхода';
@@ -1088,6 +1115,36 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get backupProblemMigration =>
       'Не удалось прочитать данные из копии. Ваши данные не тронуты.';
+
+  @override
+  String get backupSafetySection => 'ЕСЛИ ВОССТАНОВИЛИ НЕ ТО';
+
+  @override
+  String get backupSafetyExplain =>
+      'Перед каждой заменой приложение само откладывает копию того, что было. Вернуться можно к любой из них.';
+
+  @override
+  String get backupSafetyEmpty =>
+      'Копий пока нет — они появляются сами, когда вы что-то восстанавливаете.';
+
+  @override
+  String get backupSafetyRestore => 'Вернуться к ней';
+
+  @override
+  String get settingsErrorLog => 'Журнал ошибок';
+
+  @override
+  String get settingsErrorLogEmpty => 'Пока ничего не сломалось.';
+
+  @override
+  String get settingsErrorLogClear => 'Очистить журнал';
+
+  @override
+  String get settingsErrorLogCleared => 'Журнал очищен';
+
+  @override
+  String get settingsErrorLogExplain =>
+      'Это всё, что приложение записало о своих сбоях. Никуда не отправляется, пока вы сами не отправите.';
 
   @override
   String get onboardingTitle => 'С чего начать';

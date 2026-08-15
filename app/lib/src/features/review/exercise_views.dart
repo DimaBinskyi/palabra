@@ -157,20 +157,51 @@ class TypedExerciseView extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return _ExerciseLayout(
       label: l10n.reviewPromptProduction,
-      prompt: _GlossPrompt(exercise.glossPrompt, meta: _grammarMeta(exercise)),
+      prompt: _GlossPrompt(
+        exercise.glossPrompt,
+        meta: grammarMeta(
+          l10n,
+          partOfSpeech: exercise.partOfSpeech,
+          gender: exercise.gender,
+        ),
+      ),
       answer: _TypedAnswer(exercise: exercise),
     );
   }
+}
 
-  /// «сущ., ж. р.» — a disambiguator, never a hint. It narrows «дом»/«здание»
-  /// without giving away a letter.
-  static String? _grammarMeta(TypedProductionExercise exercise) {
-    final parts = <String>[
-      if (exercise.partOfSpeech != null) exercise.partOfSpeech!,
-      if (exercise.gender != null) exercise.gender!,
-    ];
-    return parts.isEmpty ? null : parts.join(' · ');
-  }
+/// The internal placeholder a word the bundle never knew carries.
+///
+/// It is a database value, not a fact about the word, and «unknown» in the
+/// middle of a Russian sentence is the app showing its own schema to somebody
+/// who typed in their own translation.
+const _unknownPartOfSpeech = 'unknown';
+
+/// «noun · женский род» — a disambiguator, never a hint.
+///
+/// It narrows «дом»/«здание» without giving away a letter, and it is built the
+/// way the word card and the Инбокс build theirs: the international part-of-
+/// speech tag verbatim (`adj|noun` reads as `adj · noun`), the placeholder tag
+/// dropped, and the GENDER in Russian — `m` and `f` are columns in a database,
+/// not something a Russian sentence says out loud.
+@visibleForTesting
+String? grammarMeta(
+  AppLocalizations l10n, {
+  String? partOfSpeech,
+  String? gender,
+}) {
+  final tags = [
+    for (final tag in (partOfSpeech ?? '').split('|'))
+      if (tag.isNotEmpty && tag != _unknownPartOfSpeech) tag,
+  ];
+  final parts = <String>[
+    ...tags,
+    if (gender != null && gender.isNotEmpty) l10n.wordCardGender(gender),
+  ];
+  // `wordCardGender` returns an empty string for a gender it has no word for,
+  // which must not become a dangling separator.
+  parts.removeWhere((part) => part.trim().isEmpty);
+  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 /// A real sentence with every occurrence of the target blanked out.
@@ -323,10 +354,14 @@ class _SpanishPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final meta = <String>[
-      if (ipa != null && ipa!.isNotEmpty) ipa!,
-      if (gender != null && gender!.isNotEmpty) gender!,
-    ];
+    // In Russian, exactly as the word card says it. A bare `f` under a headword
+    // is a column name, and the gender of a Spanish noun is one of the densest
+    // error classes there is for a Russian speaker — it is worth a word.
+    final genderSaid = grammarMeta(
+      AppLocalizations.of(context),
+      gender: gender,
+    );
+    final meta = <String>[if (ipa != null && ipa!.isNotEmpty) ipa!, ?genderSaid];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

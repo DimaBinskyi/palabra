@@ -42,6 +42,10 @@ class ReverseHits extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return ListView.builder(
+      // The capture field holds focus while these candidates are on screen, so
+      // the software keyboard is covering the tab bar. Dragging the list is the
+      // gesture that gets it back — see `CaptureScreen._dismissKeyboard`.
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding:
           padding ??
           const EdgeInsets.fromLTRB(

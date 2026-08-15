@@ -116,7 +116,35 @@ class ErrorLog {
     return buffer.toString();
   }
 
-  /// Drops both files. Offered next to the log in Settings.
+  /// The marker [_format] opens every entry with. Also how [splitEntries]
+  /// finds the boundaries, which is why it is a constant rather than a literal
+  /// in two places.
+  static const entryMarker = '--- ';
+
+  /// Splits a log into one string per recorded failure, oldest first.
+  ///
+  /// A stack trace is many lines and a single failure is what a reader acts on,
+  /// so the viewer needs entries and not lines. Anything before the first
+  /// marker — a file truncated by rotation halfway through an entry — is kept
+  /// as its own entry rather than dropped: a partial trace is still evidence.
+  static List<String> splitEntries(String text) {
+    final entries = <String>[];
+    final buffer = StringBuffer();
+
+    for (final line in const LineSplitter().convert(text)) {
+      if (line.startsWith(entryMarker) && buffer.isNotEmpty) {
+        entries.add(buffer.toString().trimRight());
+        buffer.clear();
+      }
+      buffer.writeln(line);
+    }
+    if (buffer.toString().trim().isNotEmpty) {
+      entries.add(buffer.toString().trimRight());
+    }
+    return entries;
+  }
+
+  /// Drops both files. Offered next to the log in «Журнал ошибок».
   Future<void> clear() async {
     final dir = await (_directory ??= _directoryOf());
     for (final name in const [previousFileName, fileName]) {
@@ -148,7 +176,7 @@ class ErrorLog {
     final buffer = StringBuffer()
       // UTC, because the owner may well be reading a log written in another
       // timezone from the one the phone is in now.
-      ..writeln('--- ${_clock.nowUtc().toIso8601String()}')
+      ..writeln('$entryMarker${_clock.nowUtc().toIso8601String()}')
       ..writeln(context == null ? '$error' : '$context: $error');
 
     if (stack != null) {

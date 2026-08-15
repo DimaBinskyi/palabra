@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart' show openFile;
@@ -53,6 +54,29 @@ class _BackupScreenState extends State<BackupScreen> {
   /// finish. The data on disk is untouched; the running app is not.
   String? _deadEnd;
 
+  /// The automatic pre-restore copies on disk, newest first.
+  ///
+  /// Read once when the screen opens and again after a restore takes a new one.
+  /// Each entry costs one read-only sqlite open (for the word count), and there
+  /// are at most `ArchiveService.safetyCopiesKept` of them.
+  List<SafetyCopy> _safetyCopies = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    unawaited(_loadSafetyCopies());
+  }
+
+  Future<void> _loadSafetyCopies() async {
+    try {
+      final copies = await AppScope.of(context).archive.safetyCopies();
+      if (!mounted) return;
+      setState(() => _safetyCopies = copies);
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'safety copies');
+    }
+  }
+
   Future<void> _export() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -77,24 +101,67 @@ class _BackupScreenState extends State<BackupScreen> {
     final file = await picker();
     if (file == null || !mounted) return;
 
-    setState(() => _busy = true);
-    try {
+    final archive = AppScope.of(context).archive;
+    await _replace(
+      logContext: 'archive import',
       // Non-destructive: this only decodes the zip and parses the manifest, so
       // a wrong file fails here with the user's own archive untouched.
-      final manifest = await AppScope.of(context).archive.inspect(file);
+      summarise: (l10n) async {
+        final manifest = await archive.inspect(file);
+        return _summary(
+          l10n,
+          DateTime.tryParse(manifest.exportedAt),
+          manifest.unitCount,
+        );
+      },
+      replace: () => archive.import(file),
+    );
+  }
+
+  /// «Вернуться к ней» — the undo for a restore that replaced the wrong thing.
+  ///
+  /// Behind the SAME typed confirmation as restoring a file, because it is the
+  /// same destructive act with the same consequence: whatever is in the app now
+  /// is gone. That it is the app's own automatic copy makes it no less final.
+  Future<void> _restoreSafetyCopy(SafetyCopy copy) async {
+    if (_busy) return;
+
+    final archive = AppScope.of(context).archive;
+    await _replace(
+      logContext: 'safety copy restore',
+      summarise: (l10n) async =>
+          _summary(l10n, copy.takenAt, copy.unitCount),
+      replace: () => archive.restoreFromDatabase(copy.file),
+    );
+  }
+
+  /// Confirm, then replace, then stop. Shared by both sources.
+  ///
+  /// One implementation because the guarantees have to be identical: the same
+  /// typed word, the same named failures, and the same refusal to carry on
+  /// after the point of no return. Two copies of this would drift, and the half
+  /// that drifted would be the half nobody exercises until the day it matters.
+  Future<void> _replace({
+    required Future<String> Function(AppLocalizations l10n) summarise,
+    required Future<RestoreReport> Function() replace,
+    required String logContext,
+  }) async {
+    setState(() => _busy = true);
+    try {
+      final summary = await summarise(AppLocalizations.of(context));
       if (!mounted) return;
 
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (context) => _ReplaceConfirmation(manifest: manifest),
+        builder: (context) => _ReplaceConfirmation(summary: summary),
       );
       if (confirmed != true || !mounted) return;
 
-      final report = await AppScope.of(context).archive.import(file);
+      final report = await replace();
       if (!mounted) return;
       setState(() => _restored = report);
     } on ArchiveException catch (error, stack) {
-      ErrorLog.installed?.record(error, stack, context: 'archive import');
+      ErrorLog.installed?.record(error, stack, context: logContext);
       if (!mounted) return;
       final message = backupProblemMessage(
         AppLocalizations.of(context),
@@ -110,13 +177,24 @@ class _BackupScreenState extends State<BackupScreen> {
         PalabraMessenger.show(context, message);
       }
     } catch (error, stack) {
-      ErrorLog.installed?.record(error, stack, context: 'archive import');
+      ErrorLog.installed?.record(error, stack, context: logContext);
       if (!mounted) return;
       PalabraMessenger.show(context, AppLocalizations.of(context).errorTitle);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// «копия от 14 августа 2026 г. · 812 слов».
+  ///
+  /// The date is dropped rather than the whole line when it cannot be read: a
+  /// copy with an unreadable stamp is still restorable — the reader is
+  /// deliberately lenient about everything except the schema version — so the
+  /// word count stands alone rather than blocking it.
+  static String _summary(AppLocalizations l10n, DateTime? at, int units) =>
+      at == null
+      ? l10n.wordsCount(units)
+      : l10n.backupArchiveSummary(at.toLocal(), l10n.wordsCount(units));
 
   /// The system document picker, with no type filter at all.
   ///
@@ -179,6 +257,43 @@ class _BackupScreenState extends State<BackupScreen> {
           ),
           const SizedBox(height: PalabraSpacing.sm),
           Text(l10n.backupImportSafetyCopy, style: PalabraTypography.label),
+
+          const SizedBox(height: PalabraSpacing.xxl),
+          const Divider(),
+          const SizedBox(height: PalabraSpacing.lg),
+
+          // The section is shown even when it is empty. The sentence above the
+          // import button promises a copy; a user deciding whether to type
+          // «заменить» needs to see WHERE that copy will appear before they
+          // find out whether they needed it.
+          PalabraSectionLabel(l10n.backupSafetySection),
+          Text(l10n.backupSafetyExplain, style: PalabraTypography.gloss),
+          const SizedBox(height: PalabraSpacing.md),
+          if (_safetyCopies.isEmpty)
+            Text(l10n.backupSafetyEmpty, style: PalabraTypography.label)
+          else
+            for (final copy in _safetyCopies)
+              Padding(
+                padding: const EdgeInsets.only(bottom: PalabraSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _summary(l10n, copy.takenAt, copy.unitCount),
+                      style: PalabraTypography.numeric,
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton(
+                        onPressed: _busy
+                            ? null
+                            : () => unawaited(_restoreSafetyCopy(copy)),
+                        child: Text(l10n.backupSafetyRestore),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
         ],
       ),
     );
@@ -239,12 +354,18 @@ String backupProblemMessage(AppLocalizations l10n, ArchiveProblem problem) =>
 /// A word to TYPE rather than a second «Вы уверены?»: a confirm dialog is
 /// dismissed by muscle memory, and this is the one action in the product that
 /// cannot be undone from inside the app. What the user is replacing is stated
-/// above the field — the archive's own date and word count — so the sentence
-/// they are agreeing to is about their data and not about a filename.
+/// above the field — the date and word count of whatever they picked — so the
+/// sentence they are agreeing to is about their data and not about a filename.
 class _ReplaceConfirmation extends StatefulWidget {
-  const _ReplaceConfirmation({required this.manifest});
+  const _ReplaceConfirmation({required this.summary});
 
-  final ArchiveManifest manifest;
+  /// «копия от 14 августа 2026 г. · 812 слов», built by the caller.
+  ///
+  /// A finished sentence rather than a manifest, because the two sources this
+  /// dialog now serves describe themselves differently — an exported archive
+  /// through its manifest, an automatic pre-restore copy through its filename
+  /// stamp and a `COUNT(*)` — and the dialog's job is the same either way.
+  final String summary;
 
   @override
   State<_ReplaceConfirmation> createState() => _ReplaceConfirmationState();
@@ -273,24 +394,22 @@ class _ReplaceConfirmationState extends State<_ReplaceConfirmation> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final exportedAt = DateTime.tryParse(widget.manifest.exportedAt);
 
     return AlertDialog(
+      // Scrollable, because this dialog holds four paragraphs and a text field
+      // and it is the one place in the app where a keyboard is open on top of a
+      // dialog. Without it, an accessibility text size or a short screen pushes
+      // the field and the «Заменить» button off the bottom of an AlertDialog
+      // that does not scroll — leaving the user unable to confirm OR to read
+      // what they are confirming.
+      scrollable: true,
       title: Text(l10n.backupImportAction),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            // A manifest with an unreadable date is still restorable — the
-            // reader is deliberately lenient about everything except the schema
-            // version — so the word count stands alone rather than blocking it.
-            exportedAt == null
-                ? l10n.wordsCount(widget.manifest.unitCount)
-                : l10n.backupArchiveSummary(
-                    exportedAt.toLocal(),
-                    l10n.wordsCount(widget.manifest.unitCount),
-                  ),
+            widget.summary,
             style: PalabraTypography.numeric,
           ),
           const SizedBox(height: PalabraSpacing.md),

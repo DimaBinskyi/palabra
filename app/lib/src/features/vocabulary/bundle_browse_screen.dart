@@ -7,6 +7,8 @@ import '../../data/db/tables.dart';
 import '../../data/dictionary/bundled_dictionary.dart';
 import '../../data/queries.dart';
 import '../../diagnostics/error_log.dart';
+import '../../domain/enrichment/enrichment_provider.dart';
+import '../../domain/enrichment/local_dictionary_provider.dart';
 import '../../domain/text/gloss_text.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/palabra_spacing.dart';
@@ -15,7 +17,7 @@ import '../../ui/palabra_empty_state.dart';
 import '../../ui/palabra_messenger.dart';
 import '../../ui/palabra_scaffold.dart';
 import '../../ui/spanish_text.dart';
-import 'word_card_screen.dart' show showGlossPrompt;
+import 'word_card_screen.dart' show partOfSpeechLabel, showGlossPrompt;
 
 /// «Словарь учебника» as a pushed route.
 ///
@@ -51,6 +53,13 @@ class BundleBrowseScreen extends StatelessWidget {
 /// is loaded once when the browser opens, updated on every add and every
 /// dismissal, and the bundle query OVER-FETCHES — asking for 50 rows to fill a
 /// page of 30 — so that a page never comes back short and paging never skips.
+///
+/// **Search runs from both sides**, Spanish headword by prefix and then the
+/// Russian gloss. Not a nicety: a Russian speaker's phone sits in the Cyrillic
+/// layout, «Словарь» has one search field across both of its segments, and the
+/// Spanish-only version answered «Ничего не нашлось» for words that are in the
+/// file — which made this list, the permanent path to everything the seed
+/// import did not take, reachable only by someone who could already spell it.
 class BundleBrowseBody extends StatefulWidget {
   const BundleBrowseBody({this.query = '', this.showSearch = false, super.key});
 
@@ -96,6 +105,14 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
   bool _exhausted = false;
   bool _loading = false;
   String _query = '';
+
+  /// Monotonic token per reload.
+  ///
+  /// Both loads await — the exclusion set is a query over every learning unit,
+  /// and a Russian search is a scan of 5272 glosses — while the browser's own
+  /// field resets on every keystroke with no debounce. Without a token the late
+  /// load appends rows for a query the user has already replaced.
+  int _generation = 0;
 
   @override
   void initState() {
@@ -147,6 +164,7 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
     final services = _services;
     if (services == null) return;
 
+    final token = ++_generation;
     setState(() {
       _rows = const [];
       _bundleOffset = 0;
@@ -156,20 +174,26 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
 
     try {
       final excluded = await services.vocabulary.excludedLemmaKeys();
-      if (!mounted) return;
+      if (!mounted || token != _generation) return;
       _excluded = excluded;
-      await _loadMore();
+      // Forced past the `_loading` guard: that guard exists to stop the scroll
+      // listener asking for the same page twice, and applying it here would let
+      // a load for the PREVIOUS query cancel the one for the query on screen —
+      // which leaves a list that matches, empty.
+      await _loadMore(force: true);
     } catch (error, stack) {
       ErrorLog.installed?.record(error, stack, context: 'bundle browse');
     }
   }
 
   /// Appends one page, over-fetching until [_pageSize] rows survive.
-  Future<void> _loadMore() async {
+  Future<void> _loadMore({bool force = false}) async {
     final services = _services;
     final excluded = _excluded;
-    if (services == null || excluded == null || _loading || _exhausted) return;
+    if (services == null || excluded == null || _exhausted) return;
+    if (_loading && !force) return;
 
+    final token = _generation;
     setState(() => _loading = true);
     try {
       final dictionary = services.dictionary;
@@ -180,12 +204,29 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
         // with its own limit, and paging a query the user is still typing would
         // spend reads on results they are about to invalidate.
         _exhausted = true;
-        for (final row in dictionary.searchLemmas(
-          _query,
-          limit: _searchLimit,
-        )) {
+        final headwords = dictionary.searchLemmas(_query, limit: _searchLimit);
+        for (final row in headwords) {
           final entry = _entryOf(dictionary, row);
           if (!excluded.contains(entry.key)) added.add(entry);
+        }
+
+        // No headword in the bundle STARTS with what was typed — which is what
+        // a Russian query always produces, since a Cyrillic string can never
+        // prefix a Spanish word.
+        //
+        // The bundle is searchable from both sides and the capture field
+        // already searches it that way; here it was not, so 2920 words were
+        // reachable only by someone who could already spell the Spanish — and
+        // «Словарь» has ONE search field across both segments, so a Russian
+        // query typed against the user's own collection followed them into this
+        // one and was answered «Ничего не нашлось» about a word sitting in the
+        // file. Tried only after the indexed scan misses, so the common case
+        // still costs one range scan.
+        if (headwords.isEmpty) {
+          for (final hit in await _reverseLookup(services, _query)) {
+            final entry = _entryOfHit(hit, dictionary.lang);
+            if (!excluded.contains(entry.key)) added.add(entry);
+          }
         }
       } else {
         while (added.length < _pageSize && !_exhausted) {
@@ -204,10 +245,10 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
         }
       }
 
-      if (!mounted) return;
+      if (!mounted || token != _generation) return;
       setState(() => _rows = [..._rows, ...added]);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && token == _generation) setState(() => _loading = false);
     }
   }
 
@@ -324,6 +365,42 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
       ];
     });
   }
+
+  /// Spanish words whose Russian gloss matches [query], best match first.
+  ///
+  /// `PalabraServices.enrichment` is typed as the one-directional
+  /// [EnrichmentProvider] seam, and reverse lookup is a property of having the
+  /// whole bundle on disk rather than of that seam — so it is asked for, not
+  /// assumed, exactly as the capture screen asks.
+  Future<List<ReverseHit>> _reverseLookup(
+    PalabraServices services,
+    String query,
+  ) async {
+    final provider = services.enrichment;
+    if (provider is! LocalDictionaryProvider) return const [];
+    return provider.reverseLookup(query, limit: _searchLimit);
+  }
+
+  /// One reverse hit as a browser row.
+  ///
+  /// Carries the MATCHING sense only. `reverseLookup` has already picked the
+  /// best sense of the word for this query — «дом» must land on `casa`'s first
+  /// meaning, not on the one that merely mentions домино — and listing the rest
+  /// here would bury the meaning the user typed.
+  _BundleEntry _entryOfHit(ReverseHit hit, String language) => _BundleEntry(
+    key: lemmaKeyOf(
+      language: language,
+      text: hit.word,
+      partOfSpeech: hit.partOfSpeech,
+    ),
+    word: hit.word,
+    language: language,
+    partOfSpeech: hit.partOfSpeech,
+    gender: hit.gender,
+    ipa: hit.ipa,
+    frequencyRank: hit.frequencyRank,
+    glosses: GlossText.isEmpty(hit.gloss) ? const [] : [hit.gloss],
+  );
 
   _BundleEntry _entryOf(
     BundledDictionary dictionary,
@@ -489,7 +566,8 @@ class _BundleRow extends StatelessWidget {
             // Inter with the IPA fallback chain, never the serif: Literata is
             // missing 22 of the characters the bundle's IPA strings use.
             Text(ipa, style: PalabraTypography.ipa),
-          Text(_meta(l10n), style: PalabraTypography.label),
+          if (_meta(l10n) case final meta when meta.isNotEmpty)
+            Text(meta, style: PalabraTypography.label),
           Wrap(
             spacing: PalabraSpacing.sm,
             children: [
@@ -507,7 +585,9 @@ class _BundleRow extends StatelessWidget {
   }
 
   String _meta(AppLocalizations l10n) => [
-    entry.partOfSpeech.replaceAll('|', ' · '),
+    // Four bundle lemmas are tagged `unknown`, which is a placeholder rather
+    // than a part of speech. See `partOfSpeechLabel`.
+    partOfSpeechLabel(entry.partOfSpeech),
     if (entry.gender case final gender?) l10n.wordCardGender(gender),
     if (entry.frequencyRank case final rank?) l10n.wordCardRank(rank),
   ].where((part) => part.isNotEmpty).join('   ');

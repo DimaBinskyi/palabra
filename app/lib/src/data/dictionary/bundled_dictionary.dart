@@ -66,17 +66,40 @@ class BundledDictionary {
     if (!file.existsSync() ||
         !stamp.existsSync() ||
         stamp.readAsStringSync() != want) {
-      final bytes = await rootBundle.load(assetPath);
-      await file.writeAsBytes(
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-        flush: true,
-      );
-      // Stamped last, so a copy interrupted mid-write is retried next launch
-      // rather than recorded as complete.
-      await stamp.writeAsString(want);
+      await _extract(file, stamp, want);
     }
 
-    return BundledDictionary._(_openVerified(file.path), file.path);
+    try {
+      return BundledDictionary._(_openVerified(file.path), file.path);
+    } catch (_) {
+      // The copy is present and stamped current, and still unreadable: a
+      // truncated write, a bad sector, a developer copy from another schema.
+      // The stamp says "current", so nothing above would ever replace it — and
+      // that made this the one failure the app could not survive. Boot has no
+      // service graph without the bundle, so every launch showed the failure
+      // screen, «Попробовать снова» re-ran a boot that read the same broken
+      // bytes, and the only other advice on that screen — reinstall — deletes
+      // the user's archive along with it, because there is no server and the
+      // phone holds the only copy.
+      //
+      // The asset inside the app package is the authority and it cannot rot, so
+      // replace the copy and try once more. A second failure is a genuinely
+      // unreadable asset and is thrown for `BootFailureScreen` to show verbatim.
+      await _extract(file, stamp, want);
+      return BundledDictionary._(_openVerified(file.path), file.path);
+    }
+  }
+
+  /// Writes the packaged asset over the on-disk copy and stamps it.
+  static Future<void> _extract(File file, File stamp, String version) async {
+    final bytes = await rootBundle.load(assetPath);
+    await file.writeAsBytes(
+      bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+      flush: true,
+    );
+    // Stamped last, so a copy interrupted mid-write is retried next launch
+    // rather than recorded as complete.
+    await stamp.writeAsString(version);
   }
 
   /// Opens a dictionary file directly, bypassing the asset copy.

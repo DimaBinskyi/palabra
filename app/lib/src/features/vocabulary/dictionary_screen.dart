@@ -93,9 +93,10 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
       ],
       bottom: _DictionaryBar(
         controller: _searchController,
-        // The two segments search different things and must not promise the
-        // same: the collection is searchable from BOTH sides, while the bundle
-        // browser is an indexed prefix scan over Spanish headwords.
+        // The two segments search different CORPORA — the user's collection and
+        // the 2920-word bundle — but both are now searchable from both sides,
+        // so both hints promise the same thing. They stay two keys because the
+        // bundle browser is also a pushed route with a field of its own.
         hint: _segment == 0 ? l10n.dictionarySearchHint : l10n.bundleSearchHint,
         onChanged: _onQueryChanged,
         segment: _segment,
@@ -332,30 +333,32 @@ class _CollectionListState extends State<_CollectionList> {
 
     return PalabraAsync<_Collection>(
       stream: _feed!.stream,
-      isEmpty: (page) => page.entries.isEmpty,
-      empty: widget.query.isEmpty
-          ? PalabraEmptyState(
-              title: l10n.dictionaryEmptyTitle,
-              body: l10n.dictionaryEmptyBody,
-              actionLabel: l10n.bundleBrowseTitle,
-              onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
-            )
-          : PalabraEmptyState(
-              title: l10n.dictionaryNothingFound,
-              actionLabel: l10n.dictionaryCatchThisWord,
-              // Straight into the capture field with the query already in it —
-              // the same seam a Share Sheet or a Siri shortcut will arrive
-              // through. A search miss in your own dictionary is the single
-              // most likely moment you want to catch a word.
-              onAction: () =>
-                  HomeShellScope.maybeOf(context)?.captureText(widget.query),
-            ),
+      // ONLY a genuinely empty archive replaces the whole screen.
+      //
+      // Every other empty result keeps the header, and that is not a matter of
+      // taste: the filter chips and the sort menu live IN the header, so
+      // replacing the list with a message deleted the only control that could
+      // undo the filter that produced it. Tapping «Отложенные» on a fresh
+      // 496-word collection left the user on a dead page that also told them
+      // «В словаре пока пусто» — a false statement about their archive — with
+      // no way back except leaving the tab.
+      isEmpty: (page) =>
+          page.entries.isEmpty && page.wordCount == 0 && widget.query.isEmpty,
+      empty: PalabraEmptyState(
+        title: l10n.dictionaryEmptyTitle,
+        body: l10n.dictionaryEmptyBody,
+        actionLabel: l10n.bundleBrowseTitle,
+        onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
+      ),
       builder: (context, page) => ListView.builder(
         controller: _scroll,
         padding: const EdgeInsets.only(bottom: PalabraSpacing.xxl),
-        itemCount: page.entries.length + 1,
+        // Row 0 is always the header. An empty result becomes ONE row under it
+        // rather than taking the screen over.
+        itemCount: (page.entries.isEmpty ? 1 : page.entries.length) + 1,
         itemBuilder: (context, index) {
           if (index == 0) return _header(context, page);
+          if (page.entries.isEmpty) return _nothingHere(context);
           final entry = page.entries[index - 1];
           return _CollectionRow(
             entry: entry,
@@ -367,6 +370,31 @@ class _CollectionListState extends State<_CollectionList> {
           );
         },
       ),
+    );
+  }
+
+  /// The list came back empty while the archive did not.
+  ///
+  /// Two different facts that must not share a sentence. A query that missed is
+  /// answered by catching the word; a filter that matched nothing is answered
+  /// by the chips directly above this line, which is the whole reason the
+  /// header is still on screen — so this branch offers no action at all rather
+  /// than inventing a second way to do what «Все» already does.
+  Widget _nothingHere(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    if (widget.query.isEmpty) {
+      return PalabraEmptyState(title: l10n.dictionaryFilterEmpty);
+    }
+    return PalabraEmptyState(
+      title: l10n.dictionaryNothingFound,
+      actionLabel: l10n.dictionaryCatchThisWord,
+      // Straight into the capture field with the query already in it — the same
+      // seam a Share Sheet or a Siri shortcut will arrive through. A search miss
+      // in your own dictionary is the single most likely moment you want to
+      // catch a word.
+      onAction: () =>
+          HomeShellScope.maybeOf(context)?.captureText(widget.query),
     );
   }
 

@@ -554,8 +554,13 @@ class _Header extends StatelessWidget {
             // Literata is missing 22 of the characters they use, so 37% of
             // these strings would render as tofu. See PalabraTypography.ipa.
             Text(ipa, style: PalabraTypography.ipa),
-          const SizedBox(height: PalabraSpacing.xs),
-          Text(_meta(l10n), style: PalabraTypography.label),
+          // Nothing at all when there is nothing to say. A word the user caught
+          // themselves has no part of speech, no gender and no rank, and an
+          // empty `Text` there is a blank line the eye still stops on.
+          if (_meta(l10n) case final meta when meta.isNotEmpty) ...[
+            const SizedBox(height: PalabraSpacing.xs),
+            Text(meta, style: PalabraTypography.label),
+          ],
         ],
       ),
     );
@@ -564,15 +569,40 @@ class _Header extends StatelessWidget {
   String _meta(AppLocalizations l10n) {
     final lemma = card.lemma;
     return [
-      // `adj|noun` is real in the bundle: part of speech is Wiktionary's own
-      // open-ended tagging, not an enum.
-      lemma.partOfSpeech.replaceAll('|', ' · '),
+      partOfSpeechLabel(lemma.partOfSpeech),
       if (lemma.gender case final gender?) l10n.wordCardGender(gender),
       if (lemma.frequencyRank case final rank?) l10n.wordCardRank(rank),
       if (lemma.dataSource == DataSource.aiFilled) l10n.wordCardAiFilledMarker,
     ].where((part) => part.isNotEmpty).join('   ');
   }
 }
+
+/// The part of speech `CaptureRepository.captureManual` files a word the bundle
+/// has never heard of under — and the tag four bundle lemmas carry themselves.
+///
+/// A placeholder, not a fact about the word, and an English one: rendered raw it
+/// put «unknown» on the card of every word the user caught themselves, in a
+/// Russian UI. `InboxRow` already drops it; the word card and the bundle browser
+/// were the two surfaces that still showed it.
+const partOfSpeechPlaceholder = 'unknown';
+
+/// `adj|noun` -> «adj · noun», with [partOfSpeechPlaceholder] dropped.
+///
+/// Part of speech is Wiktionary's own open-ended tagging rather than an enum, so
+/// the real tags are passed through as they are — but a tag that means "we do
+/// not know" is not one of them, and printing it states a fact the app does not
+/// have. Filtered per tag rather than on the whole string, because the tagging
+/// is pipe-delimited and a future `noun|unknown` must lose only the half that
+/// says nothing.
+///
+/// Dropped at DISPLAY rather than at capture: the string is half of the
+/// `(language, text, part_of_speech)` dedupe key that the bundle, the `lemmas`
+/// unique index and `DismissedLemmas` all share, and changing it at the source
+/// would fork every word already stored.
+String partOfSpeechLabel(String partOfSpeech) => partOfSpeech
+    .split('|')
+    .where((tag) => tag.isNotEmpty && tag != partOfSpeechPlaceholder)
+    .join(' · ');
 
 /// Asks for one line of Russian, and returns it trimmed, or null.
 ///

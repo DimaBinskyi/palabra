@@ -20,6 +20,12 @@ import '../../ui/palabra_messenger.dart';
 import '../../ui/palabra_scaffold.dart';
 import '../../ui/spanish_text.dart';
 import '../shell/home_shell.dart';
+// One import across features, for one shared display rule. `partOfSpeechLabel`
+// is where this product decides that the placeholder tag `unknown` is not a
+// part of speech; the bundle browser reaches for it the same way, and a second
+// copy of that rule here is how three of the four surfaces that render the tag
+// came to disagree in the first place.
+import '../vocabulary/word_card_screen.dart' show partOfSpeechLabel;
 import 'widgets/reverse_hits.dart';
 
 /// The capture screen — the benchmark is that adding a word is faster than
@@ -73,6 +79,17 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// The last completed lookup, or null for "the field is empty", which is what
   /// puts the recent list back on screen.
   _Found? _found;
+
+  /// The word the two draft fields under the query — the translation and «где /
+  /// от кого» — were written about.
+  ///
+  /// Held because those drafts used to outlive the word they belonged to. Type
+  /// «chapuza», write «халтура», change your mind and look up «guiri» instead,
+  /// and «guiri» was filed as «халтура»: silent, wrong data in the one screen
+  /// whose whole job is to be trusted with a word the user cannot check yet.
+  /// Null when nothing on screen has drafts — an empty field, or a Cyrillic
+  /// query, which offers no draft fields at all.
+  String? _draftSubject;
 
   bool _busy = false;
 
@@ -178,7 +195,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
     final services = _services ?? AppScope.of(context);
 
     if (query.isEmpty) {
-      if (mounted) setState(() => _found = null);
+      if (mounted) setState(() => _show(null));
       return;
     }
 
@@ -187,7 +204,30 @@ class _CaptureScreenState extends State<CaptureScreen> {
         : await _forwardLookup(services, query);
 
     if (!mounted || token != _lookupToken) return;
-    setState(() => _found = found);
+    setState(() => _show(found));
+  }
+
+  /// Puts [found] on screen, dropping any drafts that were about another word.
+  ///
+  /// Call inside `setState`. The translation and «где / от кого» fields are
+  /// notes about ONE word, so they live exactly as long as it is on screen:
+  /// changing the query to a different headword — or emptying the field — takes
+  /// them with it. Re-running the same lookup (a reverse hit tapped back into
+  /// the field, a re-submit) keeps them, because that is still the same word.
+  void _show(_Found? found) {
+    _found = found;
+
+    final subject = switch (found) {
+      _Hit(:final enrichment) => enrichment.text,
+      _Miss(:final query) => query,
+      // A Cyrillic query shows candidates, never draft fields.
+      _ => null,
+    };
+    if (subject == _draftSubject) return;
+
+    _draftSubject = subject;
+    _glossController.clear();
+    _contextController.clear();
   }
 
   Future<_Found> _forwardLookup(PalabraServices services, String query) async {
@@ -247,13 +287,28 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// The window is then hydrated the same way the Инбокс does it, because a
   /// watched three-way join over 2920 rows would re-deserialise the whole queue
   /// on the UI isolate every time one word is caught.
+  ///
+  /// It also carries the two numbers the body needs in order not to LIE when the
+  /// queue is empty: how many words the archive holds, and how far into the
+  /// bundle the seed import has got. Both are single aggregate reads on a stream
+  /// that already does a query and a hydration per event.
   Stream<_Recent> _watchRecent(PalabraServices services) =>
       services.triage.watchCounts().asyncMap((counts) async {
         final ids = await services.triage.inboxIds();
         final entries = await services.triage.hydrate(
           ids.take(_recentLimit).toList(),
         );
-        return _Recent(total: counts.total, entries: entries);
+        // Read live rather than from `initialSettings`: importing the rest of
+        // the bundle happens while this screen is alive in the shell's
+        // `IndexedStack`, and the boot-time value would keep offering words the
+        // user already has.
+        final settings = await services.settings.read();
+        return _Recent(
+          total: counts.total,
+          entries: entries,
+          archiveWords: await services.vocabulary.wordCount(),
+          seedImportedRank: settings.seedImportedRank,
+        );
       });
 
   // --- writes ---------------------------------------------------------------
@@ -296,6 +351,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
     // `word` comes from the query the lookup was run on, so it is empty only if
     // this were called with no query on screen — which no build path does.
     if (_busy || word.isEmpty) return;
+    final gloss = _glossController.text.trim();
     setState(() => _busy = true);
 
     final services = AppScope.of(context);
@@ -303,9 +359,17 @@ class _CaptureScreenState extends State<CaptureScreen> {
     try {
       final result = await services.capture.captureManual(
         word: word,
-        gloss: _glossController.text.trim(),
+        gloss: gloss,
         language: services.dictionary.lang,
       );
+      // `captureManual` stores the translation only when it CREATES the sense.
+      // The word this screen invites you to file untranslated — «уточните его
+      // потом» — already has one, so typing the meaning in on a second capture
+      // used to be answered with «уже был» and thrown away. Applying it here is
+      // what [_captureBundled] already does for the same reason.
+      if (gloss.isNotEmpty) {
+        await services.editing.editGloss(senseId: result.senseId, gloss: gloss);
+      }
       await _attachSource(services, result);
       if (!mounted) return;
       _announce(l10n, word, result);
@@ -397,10 +461,12 @@ class _CaptureScreenState extends State<CaptureScreen> {
     // type their next word into.
     _lookupToken++;
     _queryController.clear();
-    _glossController.clear();
-    _contextController.clear();
     if (!mounted) return;
-    setState(() => _found = null);
+    // `_show(null)` is what clears the two draft fields, so they are cleared
+    // here in exactly the same place and by exactly the same rule as when the
+    // user retypes the query — one definition of "these notes are about that
+    // word", not two.
+    setState(() => _show(null));
     _focus.requestFocus();
   }
 
@@ -493,39 +559,61 @@ class _CaptureScreenState extends State<CaptureScreen> {
     };
   }
 
+  /// The body when nothing has been typed: the queue, or a sentence about why
+  /// there is no queue.
+  ///
+  /// The empty branch is chosen on the ARCHIVE, not on the queue, and that
+  /// distinction is the whole point. An empty Инбокс is the NORMAL resting state
+  /// of a user who keeps up with their triage — it is what «Разобрать всё» on
+  /// the first morning produces — and this screen used to answer it with «Тихий
+  /// архив слов, с которыми вы живёте. Начните с любого», on the launch screen,
+  /// to somebody holding five hundred words. Two different facts had been folded
+  /// into one empty slot: "you have caught nothing yet" and "you have nothing
+  /// left to sort".
   Widget _buildRecent(AppLocalizations l10n) {
     return PalabraAsync<_Recent>(
       stream: _recent!,
-      isEmpty: (recent) => recent.entries.isEmpty,
-      empty: _scrollable(_buildEmpty(l10n)),
-      builder: (context, recent) => ListView.separated(
-        padding: const EdgeInsets.fromLTRB(
-          PalabraSpacing.gutter,
-          PalabraSpacing.lg,
-          PalabraSpacing.gutter,
-          PalabraSpacing.xxl,
-        ),
-        itemCount: recent.entries.length + 1,
-        separatorBuilder: (_, _) => const SizedBox(height: PalabraSpacing.lg),
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return PalabraSectionLabel(l10n.inboxHeader(recent.total));
-          }
-          final entry = recent.entries[index - 1];
-          return _RecentRow(
-            entry: entry,
-            onTap: entry.lemmaId == null
-                ? null
-                : () => unawaited(
-                    PalabraRoutes.wordCard(
-                      context,
-                      lemmaId: entry.lemmaId!,
-                      highlightUnitId: entry.unitId,
-                    ),
-                  ),
+      // No `empty` slot: which sentence an empty queue deserves depends on data
+      // only the builder has.
+      builder: (context, recent) {
+        if (recent.entries.isEmpty) {
+          return _scrollable(
+            recent.archiveWords == 0
+                ? _buildEmpty(l10n, recent)
+                : _buildTriaged(l10n, recent),
           );
-        },
-      ),
+        }
+
+        return ListView.separated(
+          keyboardDismissBehavior: _dismissKeyboard,
+          padding: const EdgeInsets.fromLTRB(
+            PalabraSpacing.gutter,
+            PalabraSpacing.lg,
+            PalabraSpacing.gutter,
+            PalabraSpacing.xxl,
+          ),
+          itemCount: recent.entries.length + 1,
+          separatorBuilder: (_, _) => const SizedBox(height: PalabraSpacing.lg),
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return PalabraSectionLabel(l10n.inboxHeader(recent.total));
+            }
+            final entry = recent.entries[index - 1];
+            return _RecentRow(
+              entry: entry,
+              onTap: entry.lemmaId == null
+                  ? null
+                  : () => unawaited(
+                      PalabraRoutes.wordCard(
+                        context,
+                        lemmaId: entry.lemmaId!,
+                        highlightUnitId: entry.unitId,
+                      ),
+                    ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -533,22 +621,78 @@ class _CaptureScreenState extends State<CaptureScreen> {
   ///
   /// A sentence still has to scroll: at 3x text scale «Тихий архив слов…» is
   /// thirteen lines tall on a phone, and a `Column` that cannot scroll clips it
-  /// — taking the one action on the page with it.
-  Widget _scrollable(Widget child) => SingleChildScrollView(child: child);
+  /// — taking the one action on the page with it. It also has to scroll to be
+  /// draggable at all, which is what [_dismissKeyboard] rides on; iOS bouncing
+  /// physics accept a drag even when there is nothing to scroll.
+  Widget _scrollable(Widget child) => SingleChildScrollView(
+    keyboardDismissBehavior: _dismissKeyboard,
+    child: child,
+  );
 
-  Widget _buildEmpty(AppLocalizations l10n) {
+  /// Drag anywhere on this screen's body and the keyboard goes away.
+  ///
+  /// This is the only thing that makes the rest of the app reachable. The field
+  /// takes focus on arrival — that IS the product's launch promise — so the
+  /// software keyboard is up from the first frame, and Flutter's `Scaffold`
+  /// leaves `bottomNavigationBar` at the bottom of the screen, behind it.
+  /// Measured on an iPhone 17 Pro: the keyboard covers everything below y=566
+  /// and the tab bar lives at 810–874, so «Сегодня», «Инбокс» and «Словарь» are
+  /// invisible and untappable from the launch screen. Nothing else in the app
+  /// dismissed the keyboard: not tapping the page, not scrolling the list — so
+  /// a first run that chose «Начну со своих слов» had NO way out of this screen
+  /// at all, and every widget test passed because a test taps a `NavigationBar`
+  /// the OS keyboard is only covering on a real device.
+  ///
+  /// `onDrag` rather than a tap-to-dismiss overlay: it is the gesture iOS itself
+  /// uses in Messages and Mail, it costs no widget and no hit-test area, and it
+  /// cannot fight the field for the taps that belong to it.
+  static const _dismissKeyboard = ScrollViewKeyboardDismissBehavior.onDrag;
+
+  /// How many bundle words the seed import has NOT taken yet.
+  ///
+  /// The same arithmetic the Инбокс's empty state uses, and it has to be the
+  /// same: this screen offered «Ещё 2920 слов из учебника →» to a user who had
+  /// already imported all 2920, which is the app inviting somebody to do a thing
+  /// it has already done.
+  int _bundleRemaining(_Recent recent) {
+    final words = int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
+    final remaining = words - recent.seedImportedRank;
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  /// Nothing caught, ever. The screen's own voice on an archive that is empty.
+  Widget _buildEmpty(AppLocalizations l10n, _Recent recent) {
     // One line into the bundle browser, and nothing else. A grid of starter
     // chips was cut here (correction B5): four separate surfaces for "get more
     // words in" is three too many, and the browser is the permanent one.
-    final words = int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
-    final hasBundle = words > 0;
+    final remaining = _bundleRemaining(recent);
 
     return PalabraEmptyState(
       // The two sentences are one thought and read as one paragraph — this is
       // the screen's own voice on an empty archive, not a list's empty slot.
       title: '${l10n.captureEmptyTitle}\n${l10n.captureEmptyBody}',
-      actionLabel: hasBundle ? l10n.captureBundleLink(words) : null,
-      onAction: hasBundle
+      actionLabel: remaining > 0 ? l10n.captureBundleLink(remaining) : null,
+      onAction: remaining > 0
+          ? () => unawaited(PalabraRoutes.bundleBrowse(context))
+          : null,
+    );
+  }
+
+  /// The queue is empty and the archive is not: everything caught is sorted.
+  ///
+  /// The two Инбокс strings verbatim, because this list IS the Инбокс preview —
+  /// its header is `inboxHeader` — and «Слова появятся здесь, когда вы их
+  /// поймаете» is precisely what the field above this sentence is for. Saying it
+  /// here rather than inventing a third sentence also keeps the two screens from
+  /// drifting apart in the one state a user in good standing lives in.
+  Widget _buildTriaged(AppLocalizations l10n, _Recent recent) {
+    final remaining = _bundleRemaining(recent);
+
+    return PalabraEmptyState(
+      title: l10n.inboxEmptyTitle,
+      body: l10n.inboxEmptyBody,
+      actionLabel: remaining > 0 ? l10n.captureBundleLink(remaining) : null,
+      onAction: remaining > 0
           ? () => unawaited(PalabraRoutes.bundleBrowse(context))
           : null,
     );
@@ -565,6 +709,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
     ];
 
     return ListView(
+      keyboardDismissBehavior: _dismissKeyboard,
       padding: const EdgeInsets.fromLTRB(
         PalabraSpacing.gutter,
         PalabraSpacing.lg,
@@ -621,6 +766,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
   Widget _buildMiss(AppLocalizations l10n, String query) {
     return ListView(
+      keyboardDismissBehavior: _dismissKeyboard,
       padding: const EdgeInsets.fromLTRB(
         PalabraSpacing.gutter,
         PalabraSpacing.lg,
@@ -723,11 +869,18 @@ class _CaptureScreenState extends State<CaptureScreen> {
   String _metaLine(AppLocalizations l10n, LemmaEnrichment result) {
     final rank = result.frequencyRank;
     return [
-      // Free text, and legitimately multi-valued: `adj|noun`.
-      result.partOfSpeech.replaceAll('|', ' · '),
+      // Free text, and legitimately multi-valued: `adj|noun`. Four bundle
+      // lemmas — `conmigo`, `tomo`, `dorar` and `galleta` — carry the
+      // PLACEHOLDER tag instead, which put the English word «unknown» under the
+      // headword on the app's launch screen for a word as ordinary as
+      // «galleta». `partOfSpeechLabel` is the one rule for that, shared with the
+      // word card, the bundle browser, the Инбокс row and the review prompt.
+      partOfSpeechLabel(result.partOfSpeech),
       if (rank != null) l10n.captureRankInTextbooks(rank),
       if (result.dataSource == DataSource.aiFilled) l10n.captureAiFilledMark,
-    ].join(' · ');
+      // Filtered after the fact, because dropping the placeholder can leave the
+      // first element empty and a bare join would open the line with « · ».
+    ].where((part) => part.isNotEmpty).join(' · ');
   }
 }
 
@@ -765,10 +918,23 @@ class _Miss extends _Found {
 /// One frame of the Инбокс preview: the window that is rendered, and the true
 /// size of the queue it is a window onto.
 class _Recent {
-  const _Recent({required this.total, required this.entries});
+  const _Recent({
+    required this.total,
+    required this.entries,
+    required this.archiveWords,
+    required this.seedImportedRank,
+  });
 
   final int total;
   final List<InboxEntry> entries;
+
+  /// Words in «Словарь», one row per lemma. What tells an archive nobody has
+  /// started from an Инбокс somebody has finished.
+  final int archiveWords;
+
+  /// Highest bundle rank already imported, so the link into the bundle browser
+  /// offers what is left rather than the whole file.
+  final int seedImportedRank;
 }
 
 /// A headword and its pronunciation.

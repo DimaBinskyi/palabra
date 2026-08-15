@@ -284,12 +284,25 @@ class ReviewRepository {
   /// Time-dependent, so a plain drift `.watch()` is not enough — see
   /// [mergeWithPulse]. The subscription must be cancelled on
   /// `AppLifecycleState.paused`.
+  ///
+  /// **`app_settings` is one of the three tables watched**, and it has to be:
+  /// [overview] reads `dailyNewUnitLimit` and [ReviewQueue.build] reads both
+  /// pacing limits, so a session size computed here is a function of that row
+  /// as much as of the units. Without it, changing «Новых слов в день» in
+  /// Settings and walking back to «Сегодня» left the screen promising the old
+  /// number for up to a whole [pulse] — measured on a device: the screen said
+  /// «10 слов ждут возвращения» after the limit had been cut to five, which is
+  /// the app quoting a figure it will not honour.
   Stream<ReviewOverview> watchOverview({
     Duration pulse = const Duration(seconds: 60),
   }) => mergeWithPulse(
     updates: _db
         .tableUpdates(
-          TableUpdateQuery.onAllTables([_db.learningUnits, _db.reviewLogs]),
+          TableUpdateQuery.onAllTables([
+            _db.learningUnits,
+            _db.reviewLogs,
+            _db.appSettings,
+          ]),
         )
         .map<void>((_) {}),
     pulse: pulse,

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:archive/archive.dart' as zip;
 import 'package:drift/drift.dart';
@@ -89,6 +90,9 @@ class ArchiveService {
   /// Directory the pre-import copies live in, under Documents.
   static const safetyDirectoryName = 'restore-backups';
 
+  /// The prefix every pre-import copy's filename starts with.
+  static const safetyCopyPrefix = 'palabra-before-restore-';
+
   /// Tables that have existed since schema v1.
   ///
   /// The check that an imported file is actually a Palabra database, and it
@@ -170,20 +174,16 @@ class ArchiveService {
       license: ArchiveAttribution.license,
     );
 
-    final content = zip.Archive()
+    final file = File(p.join(scratch.path, archiveName(clock.nowLocal())));
+    await _zipArchive(
       // Pretty-printed: this file exists to be read by a human who has found a
       // `.palabra` on a hard drive years from now and wants to know what it is.
-      ..add(
-        zip.ArchiveFile.string(
-          manifestEntry,
-          const JsonEncoder.withIndent('  ').convert(manifest.toJson()),
-        ),
-      )
-      ..add(zip.ArchiveFile.bytes(databaseEntry, await snapshot.readAsBytes()))
-      ..add(zip.ArchiveFile.directory(mediaEntry));
-
-    final file = File(p.join(scratch.path, archiveName(clock.nowLocal())));
-    await file.writeAsBytes(zip.ZipEncoder().encodeBytes(content), flush: true);
+      manifestJson: const JsonEncoder.withIndent('  ').convert(
+        manifest.toJson(),
+      ),
+      databasePath: snapshot.path,
+      targetPath: file.path,
+    );
     // The loose copy would otherwise double the archive's footprint in a
     // directory nothing ever cleans but this method.
     await snapshot.delete();
@@ -193,6 +193,45 @@ class ArchiveService {
       manifest: manifest,
       shared: await sharer.share(file),
     );
+  }
+
+  /// Deflates the archive on a background isolate.
+  ///
+  /// `ZipEncoder` is pure Dart and entirely synchronous, and it is handed the
+  /// whole database: on a full 2920-word import that is about 5 MB in and
+  /// 1.7 MB out. Measured on an iPhone simulator, a tap on «Экспорт данных»
+  /// took 5.4 seconds to reach the share sheet with the app painting nothing in
+  /// between — the button greys out and the product looks dead, on the one
+  /// screen whose whole job is to make the user trust it. `VACUUM INTO` was
+  /// never the problem: drift already runs statements off this isolate.
+  ///
+  /// The closure crosses in a body that can see NOTHING else, for exactly the
+  /// reason `SeedImportRunner._isolateBody` spells out: Dart closures share one
+  /// context object per enclosing function, so a closure written inside
+  /// [export] would capture that method's context — `this`, and through it the
+  /// live `AppDatabase` and its broadcast streams — and `Isolate.run` would
+  /// refuse it with «Illegal argument in isolate message: object is
+  /// unsendable». Three strings is all that may cross.
+  static Future<void> _zipArchive({
+    required String manifestJson,
+    required String databasePath,
+    required String targetPath,
+  }) {
+    return Isolate.run(() async {
+      final content = zip.Archive()
+        ..add(zip.ArchiveFile.string(manifestEntry, manifestJson))
+        ..add(
+          zip.ArchiveFile.bytes(
+            databaseEntry,
+            await File(databasePath).readAsBytes(),
+          ),
+        )
+        ..add(zip.ArchiveFile.directory(mediaEntry));
+
+      await File(
+        targetPath,
+      ).writeAsBytes(zip.ZipEncoder().encodeBytes(content), flush: true);
+    });
   }
 
   /// Reads an archive's manifest without touching anything.
@@ -281,6 +320,139 @@ class ArchiveService {
       safetyCopy: safetyCopy,
       migratedFrom: migratedFrom,
     );
+  }
+
+  /// Every pre-import copy still on disk, newest first.
+  ///
+  /// **This is the half that was missing, and without it the promise the backup
+  /// screen makes — «Перед заменой сделана копия текущих данных» — was not
+  /// true in the only sense that matters.** The copies live in the app's own
+  /// `Documents/`, which iOS does not expose to the Files app unless
+  /// `UIFileSharingEnabled` is set (it is not, and setting it would also put
+  /// the live database and the diagnostics log in front of the user), so the
+  /// document picker behind «Восстановить из файла» could never reach them —
+  /// and a bare `.sqlite` is not a zip, so [import] would have refused it even
+  /// if it could. The one destructive action in the product therefore
+  /// advertised an undo that did not exist. This method, and
+  /// [restoreFromDatabase] below, are that undo.
+  ///
+  /// A copy this service cannot open is skipped rather than listed: offering to
+  /// restore a file that will fail at the point of no return is worse than not
+  /// offering it at all.
+  Future<List<SafetyCopy>> safetyCopies() async {
+    final dir = await _safetyDirectory();
+    if (!dir.existsSync()) return const [];
+
+    final copies = <SafetyCopy>[];
+    for (final file in dir.listSync().whereType<File>()) {
+      final takenAt = safetyCopyTakenAt(p.basename(file.path));
+      if (takenAt == null) continue;
+      try {
+        copies.add(
+          SafetyCopy(
+            file: file,
+            takenAt: takenAt,
+            unitCount: _databaseFacts(file).liveUnits,
+          ),
+        );
+      } on ArchiveException {
+        continue;
+      }
+    }
+
+    copies.sort((a, b) => b.takenAt.compareTo(a.takenAt));
+    return copies;
+  }
+
+  /// Replaces the live database with a bare `.sqlite` — a [SafetyCopy].
+  ///
+  /// Everything [import] does from step 3 onwards, minus the zip and the
+  /// manifest: verify it is really a Palabra database, take a fresh pre-restore
+  /// copy (so undoing an undo is possible too), close, migrate forward if it is
+  /// older, swap. The source is copied into staging BEFORE that fresh copy is
+  /// taken, which is what stops [_pruneSafetyCopies] from deleting the very
+  /// file being restored when three copies already exist.
+  ///
+  /// **The caller must rebuild everything, success or failure** — see [import].
+  Future<RestoreReport> restoreFromDatabase(File source) async {
+    if (!source.existsSync()) {
+      throw ArchiveException(
+        ArchiveProblem.databaseMissing,
+        'no file at ${source.path}',
+      );
+    }
+
+    final scratch = await _scratch('restore');
+    final staged = File(p.join(scratch.path, databaseEntry));
+    await source.copy(staged.path);
+
+    final facts = _databaseFacts(staged);
+    if (facts.version > _db.schemaVersion) {
+      throw ArchiveException(
+        ArchiveProblem.fromNewerVersion,
+        '${p.basename(source.path)} is schema v${facts.version}, this build '
+        'reads up to v${_db.schemaVersion} — update the app first',
+      );
+    }
+
+    final safetyCopy = await _safetyCopy();
+    await _db.close();
+
+    final migratedFrom = facts.version < _db.schemaVersion
+        ? facts.version
+        : null;
+    if (migratedFrom != null) await _migrateStaged(staged);
+
+    await _replaceLiveDatabase(staged);
+    scratch.deleteSync(recursive: true);
+
+    return RestoreReport(
+      // Synthesised rather than null, so the restored-from summary reads the
+      // same whichever of the two sources it came from. Every field is a fact
+      // about the file that was just swapped in.
+      manifest: ArchiveManifest(
+        schemaVersion: facts.version,
+        bundleVersion: bundleVersion,
+        appVersion: appVersion,
+        exportedAt:
+            (safetyCopyTakenAt(p.basename(source.path)) ?? clock.nowLocal())
+                .toUtc()
+                .toIso8601String(),
+        unitCount: facts.liveUnits,
+        attribution: ArchiveAttribution.attribution,
+        license: ArchiveAttribution.license,
+      ),
+      safetyCopy: safetyCopy,
+      migratedFrom: migratedFrom,
+    );
+  }
+
+  /// `palabra-before-restore-20260814-214748.sqlite` -> local `DateTime`.
+  ///
+  /// Null for any other name. The stamp is the ONLY record of when a copy was
+  /// taken — mtime is touched by file managers, platform restores and iCloud —
+  /// so a file whose name cannot be read is not a copy this service wrote.
+  static DateTime? safetyCopyTakenAt(String fileName) {
+    if (!fileName.startsWith(safetyCopyPrefix)) return null;
+    final stamp = fileName.substring(safetyCopyPrefix.length).split('.').first;
+    if (stamp.length != 15 || stamp[8] != '-') return null;
+
+    int? part(int start, int end) => int.tryParse(stamp.substring(start, end));
+    final year = part(0, 4);
+    final month = part(4, 6);
+    final day = part(6, 8);
+    final hour = part(9, 11);
+    final minute = part(11, 13);
+    final second = part(13, 15);
+    if (year == null ||
+        month == null ||
+        day == null ||
+        hour == null ||
+        minute == null ||
+        second == null) {
+      return null;
+    }
+    return DateTime(year, month, day, hour, minute, second);
   }
 
   /// `palabra-archive-2026-08-13.palabra`.
@@ -398,7 +570,15 @@ class ArchiveService {
   }
 
   /// Confirms [file] is a Palabra database and returns its schema version.
-  int _verifyDatabase(File file) {
+  int _verifyDatabase(File file) => _databaseFacts(file).version;
+
+  /// Confirms [file] is a Palabra database and reads what the UI has to state
+  /// about it before the user agrees to become it.
+  ///
+  /// The count is read here, off the FILE, rather than taken from a manifest: a
+  /// pre-import copy has no manifest, and a manifest is a text document anybody
+  /// can edit while the rows are the thing actually being restored.
+  ({int version, int liveUnits}) _databaseFacts(File file) {
     sql.Database? db;
     try {
       db = sql.sqlite3.open(file.path, mode: sql.OpenMode.readOnly);
@@ -418,7 +598,13 @@ class ArchiveService {
         );
       }
 
-      return db.select('PRAGMA user_version').first['user_version'] as int;
+      final units = db.select(
+        'SELECT COUNT(*) AS n FROM learning_units WHERE deleted_at IS NULL',
+      );
+      return (
+        version: db.select('PRAGMA user_version').first['user_version'] as int,
+        liveUnits: units.first['n'] as int,
+      );
     } on sql.SqliteException catch (error) {
       throw ArchiveException(
         ArchiveProblem.databaseUnreadable,
@@ -505,7 +691,7 @@ class ArchiveService {
         '${pad(at.hour)}${pad(at.minute)}${pad(at.second)}';
 
     final copy = File(
-      p.join(dir.path, 'palabra-before-restore-$stamp.sqlite'),
+      p.join(dir.path, '$safetyCopyPrefix$stamp.sqlite'),
     );
     await _snapshotDatabase(copy);
     _pruneSafetyCopies(dir);
@@ -523,7 +709,7 @@ class ArchiveService {
         dir
             .listSync()
             .whereType<File>()
-            .where((f) => p.basename(f.path).startsWith('palabra-before-'))
+            .where((f) => p.basename(f.path).startsWith(safetyCopyPrefix))
             .toList()
           ..sort((a, b) => b.path.compareTo(a.path));
 
@@ -677,6 +863,31 @@ class ArchiveExport {
   /// was picked, not whether it finished, so this gates «Копия готова» and
   /// nothing more consequential.
   final bool shared;
+}
+
+/// One automatic pre-restore copy of the live database.
+///
+/// The archive the user exports is theirs to keep; THIS is the one the app
+/// keeps for them, taken a moment before every replace without being asked. It
+/// is a bare `.sqlite` rather than a `.palabra` on purpose — it never leaves the
+/// device and never needs a manifest to describe it — which is exactly why it
+/// has to be restorable from inside the app: no picker can see it and
+/// [ArchiveService.import] would refuse it.
+class SafetyCopy {
+  const SafetyCopy({
+    required this.file,
+    required this.takenAt,
+    required this.unitCount,
+  });
+
+  final File file;
+
+  /// Local time, read from the filename stamp. See
+  /// [ArchiveService.safetyCopyTakenAt].
+  final DateTime takenAt;
+
+  /// Live learning units inside it — what «812 слов» in the confirmation counts.
+  final int unitCount;
 }
 
 /// The outcome of [ArchiveService.import].

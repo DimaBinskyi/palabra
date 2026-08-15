@@ -43,6 +43,16 @@ class InboxRow extends StatelessWidget {
   static const _glossVariants = 3;
   static const _glossChars = 96;
 
+  /// The part of speech `CaptureRepository.captureManual` files a word the
+  /// bundle has never heard of under.
+  ///
+  /// It is a placeholder, not a fact about the word — and it is an English one,
+  /// so every word the user caught THEMSELVES used to carry «unknown» under it
+  /// in a Russian UI. Dropped here rather than at capture, because that string
+  /// is half of the `(language, text, part_of_speech)` dedupe key and changing
+  /// it would fork every word already stored.
+  static const _unknownPartOfSpeech = 'unknown';
+
   final InboxEntry entry;
 
   /// Multi-select is on somewhere in the list. Changes what a tap MEANS, which
@@ -58,11 +68,21 @@ class InboxRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final gloss = GlossText.display(
-      entry.gloss,
-      maxVariants: _glossVariants,
-      maxChars: _glossChars,
-    );
+
+    // The absence of a translation is a FACT about this row, not a line to
+    // leave out. `GlossText.isEmpty` is the same test `ExerciseEligibility`
+    // uses to refuse to ask about a unit, so a row that quietly closed up was
+    // hiding the one thing that decides what promoting it will do: nothing.
+    // The capture screen already promises this word will be «нужен перевод»
+    // here — until now the Инбокс simply did not keep that promise.
+    final needsGloss = GlossText.isEmpty(entry.gloss);
+    final gloss = needsGloss
+        ? ''
+        : GlossText.display(
+            entry.gloss,
+            maxVariants: _glossVariants,
+            maxChars: _glossChars,
+          );
     final meta = _meta(l10n);
 
     return ListTile(
@@ -86,10 +106,14 @@ class InboxRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 122 senses in the shipped bundle have no usable gloss at all. An
-          // empty line for them would be a hole in the list, so the row simply
-          // closes up — the word card is where that gets fixed.
-          if (gloss.isNotEmpty)
+          // 122 senses in the shipped bundle have no usable gloss at all, and a
+          // word caught on the Слово tab can be saved without one on purpose.
+          // Both read as «нужен перевод» rather than as a blank line: the word
+          // card is where it gets fixed, and nothing can ask about the unit
+          // until it is.
+          if (needsGloss)
+            Text(l10n.captureNeedsGloss, style: PalabraTypography.label)
+          else if (gloss.isNotEmpty)
             Text(
               gloss,
               style: PalabraTypography.gloss,
@@ -103,7 +127,7 @@ class InboxRow extends StatelessWidget {
             ),
         ],
       ),
-      isThreeLine: gloss.isNotEmpty && meta.isNotEmpty,
+      isThreeLine: (needsGloss || gloss.isNotEmpty) && meta.isNotEmpty,
       selected: selected,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -118,9 +142,15 @@ class InboxRow extends StatelessWidget {
   /// permanent source of «?» for tags nobody predicted, and the tags themselves
   /// are the international lexicographic ones a language learner already reads.
   String _meta(AppLocalizations l10n) {
+    // Multi-valued and free text, so the placeholder is filtered out of the
+    // LIST rather than compared against the whole string.
+    final partOfSpeech = [
+      for (final tag in entry.partOfSpeech.split('|'))
+        if (tag.isNotEmpty && tag != _unknownPartOfSpeech) tag,
+    ].join('/');
+
     final parts = <String>[
-      if (entry.partOfSpeech.isNotEmpty)
-        entry.partOfSpeech.replaceAll('|', '/'),
+      if (partOfSpeech.isNotEmpty) partOfSpeech,
       if (entry.frequencyRank case final rank?) '#$rank',
       if (entry.otherSenseCount > 0)
         l10n.inboxExtraSenses(entry.otherSenseCount),

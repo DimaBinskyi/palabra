@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' hide Column, Table;
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../app.dart';
 import '../../data/backup/archive_service.dart';
@@ -22,6 +21,7 @@ import '../../ui/palabra_messenger.dart';
 import '../../ui/palabra_scaffold.dart';
 import '../../ui/spanish_text.dart';
 import 'backup_screen.dart';
+import 'error_log_screen.dart';
 
 /// Settings, opening with the trade-off said out loud.
 ///
@@ -191,6 +191,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final rebalance = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        // One sentence, deliberately NOT `scrollable` the way [_showHowItWorks]
+        // had to become: measured at 3x on a 375pt screen it is four lines and
+        // both answers stay on the phone, and T8 fails if that ever stops being
+        // true.
         content: Text(l10n.settingsRebalanceOffer),
         actions: [
           TextButton(
@@ -262,37 +266,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // --- diagnostics ----------------------------------------------------------
 
-  /// Hands the on-device error log to the share sheet.
-  ///
-  /// There is no crash reporting in this product — no Sentry, no Firebase, no
-  /// endpoint of any kind — so this file is the ENTIRE channel by which a
-  /// failure can leave the device, and it leaves only when the user decides to
-  /// send it. The share sheet does the transfer; the app opens no connection.
-  Future<void> _sendReport() async {
-    final log = ErrorLog.installed;
-    final l10n = AppLocalizations.of(context);
-    if (log == null) return;
-
-    try {
-      // Writes are queued, so a failure recorded a moment ago would otherwise
-      // be missing from the very report that is about to be sent.
-      await log.flush();
-      final text = await log.read();
-      if (!mounted) return;
-      if (text.trim().isEmpty) {
-        PalabraMessenger.show(context, l10n.settingsReportEmpty);
-        return;
-      }
-      await SharePlus.instance.share(
-        ShareParams(text: text, subject: l10n.settingsSendReport),
-      );
-    } catch (error, stack) {
-      ErrorLog.installed?.record(error, stack, context: 'send report');
-      if (!mounted) return;
-      PalabraMessenger.show(context, l10n.errorTitle);
-    }
-  }
-
   /// The loop, restated. Same four lines the first-run screen shows.
   ///
   /// Deliberately the SAME strings rather than a second explanation: a product
@@ -303,6 +276,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
+        // Scrollable, because this dialog holds four full sentences and an
+        // `AlertDialog` does NOT scroll its content by default. Measured on an
+        // iPhone SE at the largest accessibility text size iOS offers: the
+        // `Column` overflowed its box by 643 and then by 1882 pixels, and the
+        // last line — the one that states the offline promise — ended 1697pt
+        // below the bottom of a 667pt screen with no scrollable anywhere to
+        // bring it back. The user could still close the dialog and could never
+        // read it. Same fix, same reason, as `_ReplaceConfirmation` in
+        // `backup_screen.dart`; T8 in `settings_flow_test.dart` measures it.
+        scrollable: true,
         title: Text(l10n.settingsHowItWorks),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -461,22 +444,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
 
         // Hidden entirely — not disabled — when the phone has no Spanish voice.
+        //
+        // A stacked Column and NOT a `ListTile` with a `trailing` button.
+        // `ListTile` lays its title and its trailing out side by side on one
+        // line whatever the text scale is, and at the accessibility sizes iOS
+        // actually offers, «Проверить голос» alone is wider than the phone —
+        // at which point `_RenderListTile` leaves the tile unsized and the
+        // WHOLE settings screen fails to lay out, paint and build semantics,
+        // on every frame. Measured at 3x on a 375pt screen: 22 exceptions and
+        // a page the user cannot read. The same rule holds for every row on
+        // this screen: the label sits above its control, never beside it.
         if (_ttsAvailable)
-          ListTile(
-            title: Text(l10n.settingsTts),
-            subtitle: services.tts.language == null
-                ? null
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              PalabraSpacing.gutter,
+              PalabraSpacing.md,
+              PalabraSpacing.gutter,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.settingsTts,
+                  style: PalabraTypography.textTheme.titleMedium,
+                ),
                 // The resolved tag, verbatim: "es-MX" is the difference between
                 // thinking the feature is broken and knowing which voice the
                 // phone chose. Not a translated string — a language tag.
-                : Text(
+                if (services.tts.language != null)
+                  Text(
                     services.tts.language!,
                     style: PalabraTypography.numeric,
                   ),
-            trailing: TextButton(
-              onPressed: () =>
-                  unawaited(services.tts.speak(l10n.settingsTtsSample)),
-              child: Text(l10n.settingsTtsTest),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () =>
+                        unawaited(services.tts.speak(l10n.settingsTtsSample)),
+                    child: Text(l10n.settingsTtsTest),
+                  ),
+                ),
+              ],
             ),
           ),
       ],
@@ -603,6 +612,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => unawaited(_showHowItWorks()),
         ),
+        // A screen, not a bare «Отправить отчёт» button. The log is the only
+        // file this app will ever ask the user to send anywhere, and asking
+        // them to send it unread — from the product whose loudest promise is
+        // that nothing leaves the device — is the wrong order. It also puts
+        // «Очистить журнал» somewhere: `ErrorLog.clear` existed and nothing
+        // called it.
+        ListTile(
+          title: Text(l10n.settingsErrorLog),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(context, const ErrorLogScreen()),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             PalabraSpacing.gutter,
@@ -622,14 +642,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   '${BundledDictionary.bundleVersion}',
                 ),
                 style: PalabraTypography.label,
-              ),
-              const SizedBox(height: PalabraSpacing.sm),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => unawaited(_sendReport()),
-                  child: Text(l10n.settingsSendReport),
-                ),
               ),
             ],
           ),
@@ -894,24 +906,81 @@ class _RemovedWordsScreenState extends State<_RemovedWordsScreen> {
               itemCount: _words.length,
               itemBuilder: (context, index) {
                 final word = _words[index];
-                return ListTile(
-                  title: SpanishText(
-                    word.headword,
-                    size: SpanishTextSize.inline,
-                  ),
-                  subtitle: word.gloss.isEmpty
-                      ? null
-                      : Text(
-                          GlossText.display(word.gloss),
-                          style: PalabraTypography.gloss,
-                        ),
-                  trailing: TextButton(
-                    onPressed: () => unawaited(_restore(word)),
-                    child: Text(l10n.settingsRestoreWord),
-                  ),
+                return _RestorableRow(
+                  headword: word.headword,
+                  gloss: word.gloss,
+                  onRestore: () => unawaited(_restore(word)),
                 );
               },
             ),
+    );
+  }
+}
+
+/// One word with the control that brings it back, in both restore lists.
+///
+/// Deliberately a `Row` of BOUNDED children rather than a `ListTile` with a
+/// `trailing` button. `ListTile` gives its trailing widget its natural width and
+/// the title whatever is left — which goes negative at the text sizes iOS
+/// actually offers, and a `ListTile` that cannot fit does not clip: it leaves
+/// itself unsized and every ancestor up to the `Scaffold` then throws
+/// `RenderBox was not laid out` on layout, on paint and again while building
+/// semantics, every frame. Two `Expanded`s cannot produce that state at any
+/// scale: the word wraps, the button's label wraps, and the row grows taller.
+class _RestorableRow extends StatelessWidget {
+  const _RestorableRow({
+    required this.headword,
+    required this.onRestore,
+    this.gloss,
+  });
+
+  final String headword;
+
+  /// Absent on «Слова, которые я знаю»: those rows name a bundle lemma that was
+  /// never copied into this database, so there is no gloss to join against.
+  final String? gloss;
+
+  final VoidCallback onRestore;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final gloss = this.gloss;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: PalabraSpacing.gutter,
+        vertical: PalabraSpacing.xs,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SpanishText(headword, size: SpanishTextSize.inline),
+                if (gloss != null && gloss.isNotEmpty)
+                  Text(
+                    GlossText.display(gloss),
+                    style: PalabraTypography.gloss,
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: onRestore,
+                child: Text(l10n.settingsRestoreWord),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1008,15 +1077,9 @@ class _KnownWordsScreenState extends State<_KnownWordsScreen> {
               itemBuilder: (context, index) {
                 final key = _keys[index];
                 final parts = key.split('|');
-                return ListTile(
-                  title: SpanishText(
-                    parts.length > 1 ? parts[1] : key,
-                    size: SpanishTextSize.inline,
-                  ),
-                  trailing: TextButton(
-                    onPressed: () => unawaited(_restore(key)),
-                    child: Text(l10n.settingsRestoreWord),
-                  ),
+                return _RestorableRow(
+                  headword: parts.length > 1 ? parts[1] : key,
+                  onRestore: () => unawaited(_restore(key)),
                 );
               },
             ),

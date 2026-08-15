@@ -382,6 +382,12 @@ abstract class AppLocalizations {
   /// **'осталось {count}'**
   String inboxRemaining(int count);
 
+  /// The only place in the product where the triage gestures are named. Until it existed the Инбокс was 496 rows with no visible way to move one of them anywhere: a swipe has no affordance, so a first run imported 500 words and the review tab stayed empty forever. Shown above the list while the user has not triaged anything in this visit, and replaced by «осталось N» the moment they have.
+  ///
+  /// In ru, this message translates to:
+  /// **'Смахните вправо — в словарь, влево — убрать. Долгое нажатие — выбрать несколько.'**
+  String get inboxGestureHint;
+
   /// No description provided for @inboxEmptyTitle.
   ///
   /// In ru, this message translates to:
@@ -466,16 +472,16 @@ abstract class AppLocalizations {
   /// **'Убрать ({count})'**
   String inboxDismissSelected(int count);
 
-  /// No description provided for @inboxExtraSenses.
+  /// Russian counts three ways, and this line sits on most rows of a 496-row list: «+1 значения» and «+5 значения» were both ungrammatical on the first screen of the app.
   ///
   /// In ru, this message translates to:
-  /// **'+{count} значения'**
+  /// **'{count, plural, one{+{count} значение} few{+{count} значения} many{+{count} значений} other{+{count} значения}}'**
   String inboxExtraSenses(int count);
 
-  /// No description provided for @inboxExtraForms.
+  /// Six is the usual cascade, but a verb the bundle shipped short must not read «+2 форм».
   ///
   /// In ru, this message translates to:
-  /// **'+{count} форм'**
+  /// **'{count, plural, one{+{count} форма} few{+{count} формы} many{+{count} форм} other{+{count} формы}}'**
   String inboxExtraForms(int count);
 
   /// A silent desync would show phantom rows that reappear on next launch, so a failed write is announced.
@@ -591,6 +597,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Поймать это слово'**
   String get dictionaryCatchThisWord;
+
+  /// Shown under the filter chips when a chip matches nothing. Says the SELECTION is empty, never the dictionary: the archive still holds every word, and the chips that produced this state are still on screen right above it.
+  ///
+  /// In ru, this message translates to:
+  /// **'В этом отборе ничего нет.'**
+  String get dictionaryFilterEmpty;
 
   /// No description provided for @dictionaryFilterAll.
   ///
@@ -826,10 +838,10 @@ abstract class AppLocalizations {
   /// **'Сортировка'**
   String get dictionarySortTooltip;
 
-  /// The bundle browser searches headwords by prefix only — it is a reference list, not the user's collection.
+  /// The bundle browser matches Spanish headwords by prefix and falls back to the Russian gloss when nothing starts with what was typed, so the hint must not promise Spanish only — «Словарь» has ONE field across both segments, and the old wording described a dead end that no longer exists.
   ///
   /// In ru, this message translates to:
-  /// **'поиск по испанским словам'**
+  /// **'поиск по словам и переводам'**
   String get bundleSearchHint;
 
   /// No description provided for @bundleBrowseAllSeen.
@@ -1155,6 +1167,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{count} пропущено — они не подходят выбранному режиму'**
   String reviewSummaryExcluded(int count);
+
+  /// Shown instead of «На сегодня всё.» when a pinned exercise type could ask nothing at all. Saying the day was done there is simply false — the words are still due, and one tap on another chip serves them — and a session that opens and closes with «всё» is how a working app reads as broken.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбранному режиму сегодня ничего не подошло. Слова ждут — смените режим на «Сегодня».'**
+  String get reviewSummaryModeEmpty;
 
   /// Title of the summary screen. Deliberately flat: no score, no accuracy, no celebration — a perfect session gets the same words an imperfect one gets.
   ///
@@ -1695,6 +1713,60 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось прочитать данные из копии. Ваши данные не тронуты.'**
   String get backupProblemMigration;
+
+  /// Section label above the list of automatic pre-restore copies. The undo for the one action in the product that cannot otherwise be undone.
+  ///
+  /// In ru, this message translates to:
+  /// **'ЕСЛИ ВОССТАНОВИЛИ НЕ ТО'**
+  String get backupSafetySection;
+
+  /// Sits directly above the list, so the sentence «Перед заменой сделана копия» finally points at something the user can act on.
+  ///
+  /// In ru, this message translates to:
+  /// **'Перед каждой заменой приложение само откладывает копию того, что было. Вернуться можно к любой из них.'**
+  String get backupSafetyExplain;
+
+  /// The normal case. Stated rather than hiding the section, so the user knows the mechanism exists before they need it.
+  ///
+  /// In ru, this message translates to:
+  /// **'Копий пока нет — они появляются сами, когда вы что-то восстанавливаете.'**
+  String get backupSafetyEmpty;
+
+  /// Per-copy action. Goes through the same typed «заменить» confirmation as restoring a file.
+  ///
+  /// In ru, this message translates to:
+  /// **'Вернуться к ней'**
+  String get backupSafetyRestore;
+
+  /// Opens the on-device error log. There is no crash reporting in this product, so this file is the whole of it.
+  ///
+  /// In ru, this message translates to:
+  /// **'Журнал ошибок'**
+  String get settingsErrorLog;
+
+  /// No description provided for @settingsErrorLogEmpty.
+  ///
+  /// In ru, this message translates to:
+  /// **'Пока ничего не сломалось.'**
+  String get settingsErrorLogEmpty;
+
+  /// No description provided for @settingsErrorLogClear.
+  ///
+  /// In ru, this message translates to:
+  /// **'Очистить журнал'**
+  String get settingsErrorLogClear;
+
+  /// Confirmation after clearing. The log is the only thing on the device the user cannot see the inside of otherwise, so they must be able to empty it too.
+  ///
+  /// In ru, this message translates to:
+  /// **'Журнал очищен'**
+  String get settingsErrorLogCleared;
+
+  /// No description provided for @settingsErrorLogExplain.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это всё, что приложение записало о своих сбоях. Никуда не отправляется, пока вы сами не отправите.'**
+  String get settingsErrorLogExplain;
 
   /// No description provided for @onboardingTitle.
   ///

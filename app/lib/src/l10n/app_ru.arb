@@ -166,6 +166,10 @@
       "count": {"type": "int"}
     }
   },
+  "inboxGestureHint": "Смахните вправо — в словарь, влево — убрать. Долгое нажатие — выбрать несколько.",
+  "@inboxGestureHint": {
+    "description": "The only place in the product where the triage gestures are named. Until it existed the Инбокс was 496 rows with no visible way to move one of them anywhere: a swipe has no affordance, so a first run imported 500 words and the review tab stayed empty forever. Shown above the list while the user has not triaged anything in this visit, and replaced by «осталось N» the moment they have."
+  },
   "inboxEmptyTitle": "Инбокс пуст.",
   "inboxEmptyBody": "Слова появятся здесь, когда вы их поймаете.",
   "inboxSeedRemaining": "В учебнике осталось ещё {count} — открыть словарь учебника",
@@ -195,14 +199,16 @@
       "count": {"type": "int"}
     }
   },
-  "inboxExtraSenses": "+{count} значения",
+  "inboxExtraSenses": "{count, plural, one{+{count} значение} few{+{count} значения} many{+{count} значений} other{+{count} значения}}",
   "@inboxExtraSenses": {
+    "description": "Russian counts three ways, and this line sits on most rows of a 496-row list: «+1 значения» and «+5 значения» were both ungrammatical on the first screen of the app.",
     "placeholders": {
       "count": {"type": "int"}
     }
   },
-  "inboxExtraForms": "+{count} форм",
+  "inboxExtraForms": "{count, plural, one{+{count} форма} few{+{count} формы} many{+{count} форм} other{+{count} формы}}",
   "@inboxExtraForms": {
+    "description": "Six is the usual cascade, but a verb the bundle shipped short must not read «+2 форм».",
     "placeholders": {
       "count": {"type": "int"}
     }
@@ -293,6 +299,10 @@
   "dictionarySearchHint": "поиск по словам и переводам",
   "dictionaryNothingFound": "Ничего не нашлось",
   "dictionaryCatchThisWord": "Поймать это слово",
+  "dictionaryFilterEmpty": "В этом отборе ничего нет.",
+  "@dictionaryFilterEmpty": {
+    "description": "Shown under the filter chips when a chip matches nothing. Says the SELECTION is empty, never the dictionary: the archive still holds every word, and the chips that produced this state are still on screen right above it."
+  },
   "dictionaryFilterAll": "Все",
   "dictionaryFilterVerbs": "Глаголы",
   "dictionaryFilterPostponed": "Отложенные",
@@ -374,9 +384,9 @@
   "dictionaryEmptyBody": "Слова попадают сюда из инбокса — или из словаря учебника.",
   "dictionarySortTooltip": "Сортировка",
 
-  "bundleSearchHint": "поиск по испанским словам",
+  "bundleSearchHint": "поиск по словам и переводам",
   "@bundleSearchHint": {
-    "description": "The bundle browser searches headwords by prefix only — it is a reference list, not the user's collection."
+    "description": "The bundle browser matches Spanish headwords by prefix and falls back to the Russian gloss when nothing starts with what was typed, so the hint must not promise Spanish only — «Словарь» has ONE field across both segments, and the old wording described a dead end that no longer exists."
   },
   "bundleBrowseAllSeen": "Все слова из учебника уже у вас или отмечены как известные.",
   "bundleDismissed": "«{word}» — вы это уже знаете",
@@ -542,6 +552,10 @@
     "placeholders": {
       "count": {"type": "int"}
     }
+  },
+  "reviewSummaryModeEmpty": "Выбранному режиму сегодня ничего не подошло. Слова ждут — смените режим на «Сегодня».",
+  "@reviewSummaryModeEmpty": {
+    "description": "Shown instead of «На сегодня всё.» when a pinned exercise type could ask nothing at all. Saying the day was done there is simply false — the words are still due, and one tap on another chip serves them — and a session that opens and closes with «всё» is how a working app reads as broken."
   },
   "reviewSummaryTitle": "Итог подхода",
   "@reviewSummaryTitle": {
@@ -742,6 +756,34 @@
   "@backupProblemMigration": {
     "description": "Every step before the pre-import safety copy is non-destructive, so this really is true."
   },
+  "backupSafetySection": "ЕСЛИ ВОССТАНОВИЛИ НЕ ТО",
+  "@backupSafetySection": {
+    "description": "Section label above the list of automatic pre-restore copies. The undo for the one action in the product that cannot otherwise be undone."
+  },
+  "backupSafetyExplain": "Перед каждой заменой приложение само откладывает копию того, что было. Вернуться можно к любой из них.",
+  "@backupSafetyExplain": {
+    "description": "Sits directly above the list, so the sentence «Перед заменой сделана копия» finally points at something the user can act on."
+  },
+  "backupSafetyEmpty": "Копий пока нет — они появляются сами, когда вы что-то восстанавливаете.",
+  "@backupSafetyEmpty": {
+    "description": "The normal case. Stated rather than hiding the section, so the user knows the mechanism exists before they need it."
+  },
+  "backupSafetyRestore": "Вернуться к ней",
+  "@backupSafetyRestore": {
+    "description": "Per-copy action. Goes through the same typed «заменить» confirmation as restoring a file."
+  },
+
+  "settingsErrorLog": "Журнал ошибок",
+  "@settingsErrorLog": {
+    "description": "Opens the on-device error log. There is no crash reporting in this product, so this file is the whole of it."
+  },
+  "settingsErrorLogEmpty": "Пока ничего не сломалось.",
+  "settingsErrorLogClear": "Очистить журнал",
+  "settingsErrorLogCleared": "Журнал очищен",
+  "@settingsErrorLogCleared": {
+    "description": "Confirmation after clearing. The log is the only thing on the device the user cannot see the inside of otherwise, so they must be able to empty it too."
+  },
+  "settingsErrorLogExplain": "Это всё, что приложение записало о своих сбоях. Никуда не отправляется, пока вы сами не отправите.",
 
   "onboardingTitle": "С чего начать",
   "onboardingBody": "В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2. Начать можно с них или сразу со своих слов — это равные пути.",

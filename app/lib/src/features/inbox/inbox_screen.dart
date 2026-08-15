@@ -78,13 +78,32 @@ class InboxScreenState extends State<InboxScreen> {
   /// The Инбокс count, watched only as an INVALIDATION SIGNAL.
   ///
   /// The screen's list is deliberately not a stream — see the class doc — but it
-  /// still has to notice words captured on the Слово tab while it sits alive in
-  /// the shell's `IndexedStack`. A count that GREW can only mean rows arrived
-  /// from somewhere else, and that is the one case worth a re-fetch; a count
-  /// that fell is this screen's own writes, where re-fetching would undo the
-  /// optimistic removal it just made.
+  /// still has to notice rows that arrived or left while it sat alive in the
+  /// shell's `IndexedStack`, and it lives there for the whole app session.
+  ///
+  /// A count that GREW is unambiguous: something else captured or restored a
+  /// word. A count that FELL used to be assumed to be this screen's own
+  /// optimistic removal — and that assumption is how the Инбокс came to lie.
+  /// The word card is reachable by tapping a row and can promote, postpone or
+  /// remove that very unit; the count falls, this screen ignores it, and the
+  /// row stays listed as untriaged for the rest of the session, with «ИНБОКС —
+  /// 496» over a queue that holds 495. Swiping the ghost then does nothing and
+  /// says nothing, because the promotion guard rejects a unit that is already
+  /// active.
+  ///
+  /// So a fall is compared against [_selfRemoved] — what this screen has taken
+  /// off the list itself and is still waiting for the count to confirm — and
+  /// only the unexplained remainder forces a re-fetch.
   StreamSubscription<InboxCounts>? _counts;
   int _knownTotal = -1;
+
+  /// Units removed optimistically whose fall the count has not yet reported.
+  ///
+  /// A COUNTER and not a set: the counts query is a single `COUNT(*)` and drift
+  /// may coalesce several writes into one event, so all this has to survive is
+  /// arithmetic. Reset by [_load], after which the list matches the database and
+  /// nothing is owed.
+  int _selfRemoved = 0;
 
   InboxFilter _filter = const InboxFilter();
 
@@ -133,6 +152,14 @@ class InboxScreenState extends State<InboxScreen> {
   @visibleForTesting
   int get hydratedCount => _hydrated.length;
 
+  /// Rows still awaiting a decision — what «осталось N» claims.
+  ///
+  /// Exposed so an integration test can hold the header's arithmetic against
+  /// the list the user is actually looking at, rather than against a number it
+  /// parsed back out of the sentence that renders it.
+  @visibleForTesting
+  int get pendingCount => _ids.length;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -160,7 +187,19 @@ class InboxScreenState extends State<InboxScreen> {
   void _onCounts(InboxCounts counts) {
     final previous = _knownTotal;
     _knownTotal = counts.total;
-    if (previous >= 0 && counts.total > previous) unawaited(_load());
+    // The first event after a load is only a baseline: the list was just read
+    // from the same database, so there is nothing this count can add.
+    if (previous < 0) return;
+
+    if (counts.total > previous) {
+      unawaited(_load());
+      return;
+    }
+
+    final fell = previous - counts.total;
+    final unexplained = fell - _selfRemoved;
+    _selfRemoved = math.max(0, _selfRemoved - fell);
+    if (unexplained > 0) unawaited(_load());
   }
 
   /// Re-fetches the ordered id list. Also the resync after a failure or an undo.
@@ -188,6 +227,14 @@ class InboxScreenState extends State<InboxScreen> {
         _loading = false;
         _selected.removeWhere((id) => !live.contains(id));
         if (_selected.isEmpty) _exitSelectionState();
+        // The list is now exactly what the database holds, so nothing is owed:
+        // an optimistic removal that this reload has just put back would
+        // otherwise stay on the books and mask one later removal made
+        // elsewhere. [_knownTotal] is deliberately NOT reset — it is the last
+        // count actually observed, and blanking it would make the very next
+        // event a baseline, which is how a word captured on another tab in the
+        // same instant would go unnoticed.
+        _selfRemoved = 0;
       });
     } catch (error, stack) {
       // A read that fails leaves the last good list on screen rather than
@@ -260,6 +307,9 @@ class InboxScreenState extends State<InboxScreen> {
         for (final id in _ids)
           if (!gone.contains(id)) id,
       ];
+      // Owed to [_onCounts]: this many rows are about to leave the count, and
+      // that fall is this screen's own doing rather than a reason to re-fetch.
+      _selfRemoved += gone.length;
       _selected.removeAll(gone);
       if (_selected.isEmpty) _exitSelectionState();
     });
@@ -382,13 +432,28 @@ class InboxScreenState extends State<InboxScreen> {
     // A phrase with no head lemma has no word card to open — the card is keyed
     // on the lemma, not on the unit.
     if (entry.lemmaId == null) return;
-    unawaited(
-      PalabraRoutes.wordCard(
-        context,
-        lemmaId: entry.lemmaId!,
-        highlightUnitId: entry.unitId,
-      ),
+    unawaited(_openWordCard(entry));
+  }
+
+  /// Opens the row's word card and re-reads the row when it closes.
+  ///
+  /// Awaited, not fired and forgotten, because the card is an EDITOR for the
+  /// thing that was tapped: it can promote the unit, postpone it, remove it, and
+  /// — the reason the Инбокс now sends people there — write the translation a
+  /// row is missing. Both halves of this screen's state go stale on that trip.
+  /// The id list is resynced by [_load]; the row's own contents are cached by
+  /// unit id and would otherwise keep showing «нужен перевод» over a word the
+  /// user has just translated, which is the one instruction the Инбокс gives.
+  Future<void> _openWordCard(InboxEntry entry) async {
+    await PalabraRoutes.wordCard(
+      context,
+      lemmaId: entry.lemmaId!,
+      highlightUnitId: entry.unitId,
     );
+    if (!mounted) return;
+    _hydrated.remove(entry.unitId);
+    _requested.remove(entry.unitId);
+    await _load();
   }
 
   Future<void> _onRowLongPress(
@@ -605,26 +670,63 @@ class InboxScreenState extends State<InboxScreen> {
     );
   }
 
-  Widget _header(AppLocalizations l10n) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      PalabraSpacing.gutter,
-      PalabraSpacing.sm,
-      PalabraSpacing.gutter,
-      0,
-    ),
-    child: PalabraSectionLabel(
-      l10n.inboxHeader(_loadedCount),
-      // Two different facts: how big this batch was, and how much of it is
-      // still here. Identical numbers would be noise, so the second only
-      // appears once the first swipe has made it true.
-      trailing: _ids.length == _loadedCount
-          ? null
-          : Text(
-              l10n.inboxRemaining(_ids.length),
-              style: PalabraTypography.label,
+  /// The one line of the product that says what a row can be DONE to.
+  ///
+  /// Everything on this screen at rest is a noun: 496 words, four filter chips
+  /// and a sort order. The two verbs live in a `Dismissible` and a long press,
+  /// neither of which draws anything until it is already happening — so a
+  /// first-time user could import five hundred words and have no way to learn
+  /// that any of them can be moved. That is not a nitpick about affordances: a
+  /// word only becomes reviewable by being promoted, so an Инбокс nobody can
+  /// operate leaves «Сегодня» permanently empty, which is exactly what the
+  /// first walkthrough of this app found and could not explain.
+  ///
+  /// It is shown while nothing has been triaged in this visit and replaced by
+  /// «осталось N» as soon as something has: one signal at a time, and the
+  /// instruction stops the moment the user has demonstrated they do not need
+  /// it. No stored "seen" flag — the state that decides this is the list
+  /// itself.
+  Widget _header(AppLocalizations l10n) {
+    final untouched = _ids.length == _loadedCount;
+    // Not while selecting: swiping is off in that mode, so half the sentence
+    // would be describing a gesture the screen is currently refusing.
+    final hint = untouched && !_selecting;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        PalabraSpacing.gutter,
+        PalabraSpacing.sm,
+        PalabraSpacing.gutter,
+        0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          PalabraSectionLabel(
+            l10n.inboxHeader(_loadedCount),
+            // Two different facts: how big this batch was, and how much of it
+            // is still here. Identical numbers would be noise, so the second
+            // only appears once the first swipe has made it true.
+            trailing: untouched
+                ? null
+                : Text(
+                    l10n.inboxRemaining(_ids.length),
+                    style: PalabraTypography.label,
+                  ),
+          ),
+          if (hint)
+            Padding(
+              padding: const EdgeInsets.only(bottom: PalabraSpacing.sm),
+              child: Text(
+                l10n.inboxGestureHint,
+                style: PalabraTypography.label,
+              ),
             ),
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _row(int index) {
     final id = _ids[index];
