@@ -79,7 +79,11 @@ B2 ~2500 · C1 ~2000 · C2 ~1000+.
 - Data gates (build fails otherwise): no lemma without a level; no sense-less lemma marked
   `in_seed`; no empty glosses among importable lemmas; every new verb has a paradigm;
   example sentences parse as (es, ru) pairs.
-- Estimated bundle size: 1.35 MB → ~4 MB. Acceptable.
+- `BundledDictionary.supportedSchemaVersion` / `bundleVersion` gates bump to 3
+  (`app/lib/src/data/dictionary/bundled_dictionary.dart:50,57`).
+- Size: the shipped bundle is **8.4 MB** today (the 58 471-row conjugation table dominates:
+  477 verbs × 122 forms). Tripling lemmas roughly triples verbs, so expect ~20–25 MB.
+  Acceptable for an offline app, but the number is read from the artifact, not promised.
 
 ## Section 2 — App schema and UX
 
@@ -88,23 +92,32 @@ B2 ~2500 · C1 ~2000 · C2 ~1000+.
 - `LocalDictionaryProvider` learns to read `level`, `freq_global`, topics, examples for the
   new lemmas. Read-only, no behavioural change for capture lookup.
 
-### User DB (Drift, schema v2 → v3)
+### User DB (Drift, schema v3 → v4)
+
+The user DB is already at drift `schemaVersion => 3` (`app/lib/src/data/db/app_database.dart:57`);
+this work bumps it to 4, ships `drift_schemas/drift_schema_v4.json` and a `test/migration_test.dart`
+case — mandatory here because there is no sync: a bad migration destroys the user's only copy.
 
 - New settings state: the set of enabled levels (empty by default).
 - New per-level import cursor: highest `freq_global` already introduced from that level
   (the level-scoped analogue of `seed_imported_rank`, which stays as legacy).
 - **`LevelImportService`:** when a level is enabled (or the queue runs dry), it pulls the
   next importable lemmas — `level IN (enabled) AND freq_global > cursor`, skipping lemmas
-  already present in the user DB — and creates `LearningUnit(status: active)` scheduled by
-  the existing `IntroductionScheduler` (so the daily-new-unit limit and the conjugation
-  cascade keep working unchanged). Source kind: catalog.
+  already present in the user DB **and lemmas in `DismissedLemmas`** — and creates
+  `LearningUnit(status: active)` scheduled by the existing `IntroductionScheduler` (so the
+  daily-new-unit limit and the conjugation cascade keep working unchanged). Source kind:
+  catalog (the seed importer's `sourceNote` 'Nuevo español en marcha A1–A2' does not apply).
+- **`ReviewQueue` fresh tier:** tier-2 ordering switches its key from `frequency_rank` to
+  `freq_global`, unranked last (`app/lib/src/data/review_queue.dart:806-836`) — this is what
+  makes "most frequent first across all enabled levels" true in the actual session.
 - Bypassing the Inbox is a deliberate exception to "nothing enters SRS without a decision":
   the decision is enabling the level. Captured words keep the Inbox flow.
 
 ### UX
 
 - **Levels screen:** six level cards with checkboxes and progress ("learned X of Y"),
-  toggleable at any time. Disabling a level stops new introductions from it; units already
+  toggleable at any time. Progress counts live on this screen only — «Мои слова» keeps its
+  documented no-mastery-bars rule (`dictionary_screen.dart:33`). Disabling a level stops new introductions from it; units already
   introduced keep their FSRS state and keep being reviewed.
 - **First launch:** replaces «500 самых частых / Все 2920 / Пока ничего» with level
   selection (+ «пока ничего»).
@@ -113,7 +126,15 @@ B2 ~2500 · C1 ~2000 · C2 ~1000+.
 
 ## Section 3 — Migration, testing, work plan
 
-### Migration (user DB v2 → v3)
+### Copy truthfulness
+
+The app enforces honest copy with `test/copy_truthfulness_test.dart`: every string must say
+«в учебниках A1–A2», never «самых частых слов испанского» (because `pizza` sits at ~rank
+1500 in the textbook corpus). Real per-word levels and a real global-frequency corpus change
+what is truthful: ARB strings and that test are updated together, and the new copy must
+state the actual provenance (subtitle-corpus frequency; AI-assigned CEFR levels).
+
+### Migration (user DB v3 → v4)
 
 - Existing `LearningUnit`s keep FSRS state; their level comes from the bundle by lemma id.
 - Level import skips lemmas that already have a unit — no duplicates, progress preserved.
@@ -125,8 +146,9 @@ B2 ~2500 · C1 ~2000 · C2 ~1000+.
 
 - Bundle: level present on every lemma, distribution sanity, no empty importable glosses,
   new-verb paradigms, example integrity, `meta` counts match reality.
-- App: v2→v3 migration, `LevelImportService` pacing + dedupe + multi-level interleaving by
-  `freq_global`, level disable semantics, first-launch flow, browser filters.
+- App: v3→v4 migration, `LevelImportService` pacing + dedupe + dismissed-lemma skip +
+  multi-level interleaving by `freq_global`, level disable semantics, first-launch flow,
+  browser filters, updated copy-truthfulness strings.
 
 ### Work plan (orchestrated)
 
