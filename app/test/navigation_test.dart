@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:palabra/src/app.dart';
 import 'package:palabra/src/data/capture_repository.dart';
 import 'package:palabra/src/data/db/app_database.dart';
+import 'package:palabra/src/data/db/tables.dart' show FsrsState;
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/seed/seed_importer.dart';
 import 'package:palabra/src/features/capture/capture_screen.dart';
@@ -240,12 +241,23 @@ void main() {
     ) async {
       final unit = await capture('casa');
       await services.promotion.promote([unit.learningUnitId]);
-      // Parked on tomorrow's introduction slot. This is the LAST write in the
-      // test: everything after it is time passing.
+      // A LEARNED word scheduled for tomorrow — not a fresh one parked on
+      // tomorrow's introduction slot. A fresh unit's `due_at` is a queue
+      // POSITION and `ReviewQueue.freshAhead` will pull it into today's session
+      // whenever the day's introduction budget is unspent, which it is here; a
+      // `review` unit is due by day and genuinely belongs to tomorrow, which is
+      // what this test needs to hold still while the clock moves.
+      //
+      // This is the LAST write in the test: everything after it is time passing.
       await (db.update(
         db.learningUnits,
       )..where((u) => u.id.equals(unit.learningUnitId))).write(
         LearningUnitsCompanion(
+          fsrsState: const Value(FsrsState.review),
+          fsrsStability: const Value(5),
+          fsrsDifficulty: const Value(5),
+          reps: const Value(1),
+          lastReviewedAt: Value(clock.nowMs()),
           dueAt: Value(clock.nowMs() + const Duration(days: 1).inMilliseconds),
         ),
       );

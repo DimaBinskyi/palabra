@@ -264,6 +264,35 @@ class AppScope extends InheritedWidget {
   bool updateShouldNotify(AppScope oldWidget) => oldWidget.services != services;
 }
 
+/// Rebuilds the service graph from disk, and every screen standing on it.
+///
+/// Exactly one caller: the backup screen, after a restore. `ArchiveService`
+/// closes the live `AppDatabase` before it swaps the file, so from that moment
+/// every repository in [PalabraServices] is dead — and so is every pushed route,
+/// because `PalabraRoutes._carryScope` captured the graph at push time and hands
+/// each route its own copy. Until this existed the only way out was for the user
+/// to force-quit the app: on iOS a swipe up and a second swipe up in the app
+/// switcher, which is not a gesture the person restoring their only backup can
+/// be assumed to know.
+///
+/// Calling [restart] puts a pending future back under the `FutureBuilder` below,
+/// which drops `AppScope` for a frame — and dropping it unmounts the whole
+/// `MaterialApp`, including every route holding a dead graph. That is the point,
+/// not a side effect: a new scope alone would not reach those routes.
+class AppRestart extends InheritedWidget {
+  const AppRestart({required this.restart, required super.child, super.key});
+
+  final VoidCallback restart;
+
+  /// Null only when the tree was mounted without [PalabraApp] — a widget test
+  /// that pumped one screen. Callers show a fallback rather than a dead button.
+  static VoidCallback? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppRestart>()?.restart;
+
+  @override
+  bool updateShouldNotify(AppRestart oldWidget) => oldWidget.restart != restart;
+}
+
 class PalabraApp extends StatefulWidget {
   const PalabraApp({this.bootstrap, super.key});
 
@@ -284,11 +313,13 @@ class _PalabraAppState extends State<PalabraApp> {
   Future<PalabraServices> _start() =>
       (widget.bootstrap ?? PalabraServices.boot)();
 
-  /// Re-runs boot, for «Попробовать снова» on the failure screen.
+  /// Re-runs boot. «Попробовать снова» on the failure screen, and [AppRestart].
   ///
   /// A retry is worth having because the two realistic failures here — a
   /// half-written dictionary copy from a launch that was killed mid-write, and
   /// a transient filesystem error — both clear themselves on a second attempt.
+  /// The second caller is a finished restore, where the database on disk has
+  /// been replaced underneath a service graph that is already closed.
   void _retry() {
     // A block body, not an arrow: an arrow would make the closure RETURN the
     // future it assigns, and `setState` asserts against exactly that (a
@@ -301,6 +332,15 @@ class _PalabraAppState extends State<PalabraApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Above the `FutureBuilder`, so a restart survives the frame in which
+    // `AppScope` and the whole `MaterialApp` under it are gone.
+    return AppRestart(
+      restart: _retry,
+      child: _bootGate(),
+    );
+  }
+
+  Widget _bootGate() {
     return FutureBuilder<PalabraServices>(
       future: _boot,
       builder: (context, snapshot) {

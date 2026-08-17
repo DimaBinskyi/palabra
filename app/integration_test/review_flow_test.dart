@@ -19,6 +19,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:palabra/src/app.dart';
 import 'package:palabra/src/data/db/app_database.dart';
+import 'package:palabra/src/data/db/tables.dart' show FsrsState;
+import 'package:palabra/src/features/inbox/inbox_row.dart';
 import 'package:palabra/src/features/review/review_session_controller.dart';
 import 'package:palabra/src/features/review/review_session_scope.dart';
 
@@ -84,17 +86,32 @@ void main() {
   /// asserted 1. All three failed — on a suite whose whole point is that it
   /// creates its preconditions instead of hoping for them.
   ///
-  /// A week out rather than null, and only for units that already carry a
-  /// position: a fresh unit's `due_at` IS a queue position and moving it is what
-  /// `IntroductionScheduler.rebalance` does for real, and a unit still waiting
-  /// in the Инбокс has no position to move.
+  /// A week out AND already LEARNED, which is what this used to get wrong.
+  ///
+  /// Pushing a fresh unit's `due_at` into next week does not take it out of
+  /// today's session and must not: that column is a queue POSITION, and
+  /// `ReviewQueue.freshAhead` pulls the head of the introduction queue forward
+  /// whenever the day's introduction budget is unspent. Parking alone therefore
+  /// left every earlier case's words in the session — «Ввод» asked about
+  /// `comer` in the case that needs `café`. A `review`-state unit is due BY DAY,
+  /// so next week means next week for it, and that is the only shape of row
+  /// that is honestly not part of today.
   Future<void> emptyTheDay(PalabraServices services) async {
     final db = services.db;
-    final week =
-        services.clock.nowMs() + const Duration(days: 7).inMilliseconds;
+    final now = services.clock.nowMs();
+    final week = now + const Duration(days: 7).inMilliseconds;
 
     await (db.update(db.learningUnits)..where((u) => u.dueAt.isNotNull()))
-        .write(LearningUnitsCompanion(dueAt: Value(week)));
+        .write(
+          LearningUnitsCompanion(
+            fsrsState: const Value(FsrsState.review),
+            fsrsStability: const Value(20),
+            fsrsDifficulty: const Value(5),
+            reps: const Value(1),
+            lastReviewedAt: Value(now),
+            dueAt: Value(week),
+          ),
+        );
     // The introduction budget and every «сегодня» number are derived from this
     // table, so a day with no answers in it is the only way to start one.
     await db.delete(db.reviewLogs).go();
@@ -161,6 +178,76 @@ void main() {
     await settle(tester, frames: 20);
   }
 
+  /// Taps a tab on the `NavigationBar` itself.
+  ///
+  /// Not `find.text('Инбокс').first`: «Инбокс» is also the heading of the screen
+  /// behind that tab, so a bare text finder taps a title and the case passes
+  /// while the tab bar is broken.
+  Future<void> openTab(WidgetTester tester, String label) async {
+    final tab = find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text(label),
+    );
+    expect(tab, findsOneWidget, reason: 'no «$label» tab on the tab bar');
+    await tester.tap(tab, warnIfMissed: false);
+    await settle(tester, frames: 25);
+  }
+
+  /// Puts the device back to a FIRST MORNING: no archive, no history, and the
+  /// product's own default pace.
+  ///
+  /// The two cases below are about what the first promotions of a fresh install
+  /// are offered, and neither can be shown on a device already carrying another
+  /// case's sixty promoted words — the introduction queue is laid out from a
+  /// live count of what is already waiting, so the state of the device IS the
+  /// input. The alternative was `markTestSkipped`, which is how this suite
+  /// stayed green while the first morning of the product served two cards.
+  ///
+  /// Child-first, because these tables really do have foreign keys, and the
+  /// settings row is UPDATED rather than deleted: `SettingsRepository` treats it
+  /// as a singleton that always exists.
+  Future<void> firstMorning(PalabraServices services) async {
+    for (final table in const [
+      'review_logs',
+      'sources',
+      'learning_units',
+      'example_sentences',
+      'senses',
+      'conjugation_forms',
+      'phrases',
+      'lemmas',
+      'dismissed_lemmas',
+    ]) {
+      await services.db.customStatement('DELETE FROM $table');
+    }
+    await services.settings.setSeedImportedRank(0);
+    await services.settings.setDailyNewUnitLimit(10);
+    await services.settings.setDailyReviewLimit(40);
+    await services.settings.setReviewExerciseType(null);
+  }
+
+  /// Swipes [count] rows out of the Инбокс and into «Словарь», ONE AT A TIME.
+  ///
+  /// The product's real promotion gesture, and the one that reproduces the
+  /// defect: each swipe is its own promotion, and a verb's swipe reserves seven
+  /// introduction slots for a sense plus six presente forms it then defers to
+  /// tomorrow. Returns the words that left, in the order they left.
+  Future<List<String>> promoteBySwipe(WidgetTester tester, int count) async {
+    final promoted = <String>[];
+    for (var i = 0; i < count; i++) {
+      final rows = find.byType(InboxRow);
+      expect(
+        rows,
+        findsWidgets,
+        reason: 'the Инбокс ran out of rows after ${promoted.length} swipes',
+      );
+      promoted.add(tester.widget<InboxRow>(rows.first).entry.headword);
+      await tester.drag(rows.first, const Offset(600, 0));
+      await settle(tester, frames: 24);
+    }
+    return promoted;
+  }
+
   /// Pins a mode chip and starts the session behind «Начать».
   Future<void> startSession(WidgetTester tester, String mode) async {
     await openToday(tester);
@@ -192,6 +279,48 @@ void main() {
       await tester.tap(find.text('Проверить').first, warnIfMissed: false);
     }
     await settle(tester, frames: 12);
+  }
+
+  /// Plays the session behind «Начать» to its summary, answering correctly.
+  ///
+  /// Returns the Spanish headwords it was asked about, so a case can claim the
+  /// words it promoted are the words it was shown. Bounded, because a card
+  /// answered right at step 0 legitimately returns inside the same session.
+  Future<List<String>> playToSummary(WidgetTester tester) async {
+    final asked = <String>[];
+    for (var card = 0; card < 90; card++) {
+      if (find.text('Итог подхода').evaluate().isNotEmpty) break;
+      if (find.text('Дальше').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Дальше').first, warnIfMissed: false);
+        await settle(tester, frames: 10);
+        continue;
+      }
+      expect(
+        find.byType(ReviewSessionScope),
+        findsWidgets,
+        reason: 'the session route disappeared without a summary',
+      );
+      if (sessionOf(tester).current == null) {
+        await settle(tester, frames: 10);
+        continue;
+      }
+      final candidate = sessionOf(tester).currentCandidate;
+      final word = candidate?.targetSurface;
+      if (word != null) asked.add(word);
+      // Waits first, and that is not politeness: an answer under
+      // `misTapFloorMs` is deliberately not a review at all, so a loop that
+      // tapped instantly would grade nothing and never reach the summary.
+      await settle(tester, frames: 10);
+      await answerCorrectly(tester);
+    }
+    expect(
+      find.text('Итог подхода'),
+      findsOneWidget,
+      reason: 'answering every card correctly never reached the summary',
+    );
+    await tester.tap(find.text('Готово').first, warnIfMissed: false);
+    await settle(tester, frames: 40);
+    return asked;
   }
 
   /// A small phone with the software keyboard over the bottom third.
@@ -582,6 +711,127 @@ void main() {
       find.text('почти — не хватает ударения'),
       findsOneWidget,
       reason: 'a tolerated miss did not say WHY it was graded the way it was',
+    );
+  });
+
+  testWidgets('every word promoted this morning is offered this morning', (
+    tester,
+  ) async {
+    final services = await boot(tester);
+    await firstMorning(services);
+    // Enough of the textbook slice to reach the Инбокс with real rows. The five
+    // most frequent are ir, tener, hacer, gustar and mucho — four verbs, which
+    // is what makes this the sequence that broke: every verb swipe reserves
+    // seven introduction slots and then defers six of them to tomorrow, so the
+    // day's budget of ten is spent laying out two cards.
+    await services.importSeed(fromRankExclusive: 0, toRankInclusive: 30);
+    await settle(tester, frames: 25);
+
+    await openTab(tester, 'Инбокс');
+    final promoted = await promoteBySwipe(tester, 5);
+    expect(promoted, hasLength(5));
+
+    await openToday(tester);
+    final overview = await services.review.overview();
+    expect(
+      overview.freshDue,
+      promoted.length,
+      reason:
+          'five words were swiped into «Словарь» ($promoted) with a limit of '
+          'ten new units a day, and «Сегодня» offers ${overview.freshDue} of '
+          'them — the rest were laid out on days the budget had already paid '
+          'for. $overview',
+    );
+    expect(
+      find.text('${promoted.length} слов ждут возвращения'),
+      findsOneWidget,
+      reason: '«Сегодня» does not say what the queue holds. On screen: '
+          '${textsOf(tester).join(' | ')}',
+    );
+
+    // And it is really playable: every word that was swiped is asked about.
+    await tester.tap(find.text('Начать').first, warnIfMissed: false);
+    await settle(tester, frames: 30);
+    final asked = await playToSummary(tester);
+    for (final word in promoted) {
+      expect(
+        asked,
+        contains(word),
+        reason: '«$word» was swiped into «Словарь» this morning and the '
+            'session never asked about it. Asked: $asked',
+      );
+    }
+
+    // A verb met minutes ago must NOT have its six presente forms served in the
+    // same day — that is a spelling drill, not a memory one, and it is the one
+    // rule the deferred introduction slots exist to keep.
+    final after = await services.review.overview();
+    expect(
+      after.freshDue,
+      0,
+      reason: 'the forms of a verb introduced minutes ago were offered the '
+          'same day — $after',
+    );
+    expect(
+      find.textContaining('На сегодня всё'),
+      findsWidgets,
+      reason: 'the morning is done and «Сегодня» does not say so. On screen: '
+          '${textsOf(tester).join(' | ')}',
+    );
+  });
+
+  testWidgets('a word promoted after a session is reachable the same day', (
+    tester,
+  ) async {
+    final services = await boot(tester);
+    await firstMorning(services);
+    await services.importSeed(fromRankExclusive: 0, toRankInclusive: 30);
+    await settle(tester, frames: 25);
+
+    await openTab(tester, 'Инбокс');
+    await promoteBySwipe(tester, 3);
+    await openToday(tester);
+    expect(
+      find.text('Начать'),
+      findsOneWidget,
+      reason: 'three swiped words gave «Сегодня» nothing to start',
+    );
+    await tester.tap(find.text('Начать').first, warnIfMissed: false);
+    await settle(tester, frames: 30);
+    await playToSummary(tester);
+
+    // The exact complaint: the morning's session is done, three more words are
+    // put into «Словарь», and the day's introduction budget is nowhere near
+    // spent — so «Сегодня» must have something to say about them.
+    await openTab(tester, 'Инбокс');
+    final later = await promoteBySwipe(tester, 3);
+    await openToday(tester);
+
+    final overview = await services.review.overview();
+    expect(
+      overview.remainingNewToday,
+      greaterThanOrEqualTo(later.length),
+      reason: 'this case only means anything while the day still has room for '
+          'new words — $overview',
+    );
+    expect(
+      overview.freshDue,
+      later.length,
+      reason: '$later were promoted after the session, the day still had '
+          '${overview.remainingNewToday} new words in it, and «Сегодня» offers '
+          '${overview.freshDue}. $overview',
+    );
+    expect(
+      find.text('Начать'),
+      findsOneWidget,
+      reason: '«Сегодня» offers no way to reach the words just promoted '
+          '($later). On screen: ${textsOf(tester).join(' | ')}',
+    );
+    expect(
+      find.textContaining('На сегодня всё'),
+      findsNothing,
+      reason: '«Сегодня» said the day was done about words promoted a moment '
+          'ago. On screen: ${textsOf(tester).join(' | ')}',
     );
   });
 }

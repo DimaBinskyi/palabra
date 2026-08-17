@@ -446,12 +446,21 @@ class _ReplaceConfirmationState extends State<_ReplaceConfirmation> {
 ///
 /// `ArchiveService.import` closes the live `AppDatabase` before it swaps the
 /// file, so from that moment every repository in the running service graph is
-/// dead — including on failure. There is no in-app way to rebuild the graph
-/// (`PalabraServices` is constructed once, at boot, above this route), so the
-/// only honest thing this screen can do is stop: no back button, no navigation,
-/// one sentence saying what happened and one saying what to do.
+/// dead — including on failure. Back is therefore refused: it would return to a
+/// Settings screen whose repositories are closed.
 ///
-/// It does NOT call `SystemNavigator.pop()`. An app that closes itself is
+/// **The one control on it re-runs boot.** This screen used to end in the
+/// sentence «Закройте приложение и откройте снова» and NOTHING else — measured
+/// on a device: zero buttons, zero back arrows, the app unusable until the
+/// person performed the iOS force-quit gesture (swipe up, then swipe the card
+/// up again in the app switcher). That is not a gesture the user restoring
+/// their only backup can be assumed to know, and a user who merely pressed Home
+/// and came back found the same dead screen, because backgrounding does not
+/// restart the Dart isolate. [AppRestart] rebuilds the graph from the file that
+/// was just swapped in and drops every route standing on the old one, which is
+/// the same thing a relaunch does and is one tap.
+///
+/// It still does NOT call `SystemNavigator.pop()`. An app that closes itself is
 /// against Apple's guidelines and reads as a crash on both platforms, which is
 /// the last impression to leave after a successful restore of somebody's only
 /// archive.
@@ -467,6 +476,9 @@ class _Restored extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Null only in a widget test that pumped this screen without `PalabraApp`.
+    // There the old instruction is still the honest one.
+    final restart = AppRestart.maybeOf(context);
 
     return PopScope(
       // Back would return to a Settings screen whose repositories are closed.
@@ -490,7 +502,22 @@ class _Restored extends StatelessWidget {
               Text(l10n.backupImportSafetyCopy, style: PalabraTypography.gloss),
               const SizedBox(height: PalabraSpacing.md),
             ],
-            Text(l10n.backupRestartRequired, style: PalabraTypography.gloss),
+            Text(
+              restart == null
+                  ? l10n.backupRestartRequired
+                  : l10n.backupRestartExplain,
+              style: PalabraTypography.gloss,
+            ),
+            if (restart != null) ...[
+              const SizedBox(height: PalabraSpacing.lg),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  onPressed: restart,
+                  child: Text(l10n.backupRestartAction),
+                ),
+              ),
+            ],
           ],
         ),
       ),

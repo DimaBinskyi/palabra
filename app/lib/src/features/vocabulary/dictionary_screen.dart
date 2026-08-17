@@ -17,6 +17,7 @@ import '../../ui/palabra_scaffold.dart';
 import '../../ui/spanish_text.dart';
 import '../shell/home_shell.dart';
 import 'bundle_browse_screen.dart';
+import 'widgets/keyboard_dismiss.dart';
 
 /// «Словарь» — the user's own collection, and the door to the bundled one.
 ///
@@ -344,14 +345,26 @@ class _CollectionListState extends State<_CollectionList> {
       // no way back except leaving the tab.
       isEmpty: (page) =>
           page.entries.isEmpty && page.wordCount == 0 && widget.query.isEmpty,
-      empty: PalabraEmptyState(
-        title: l10n.dictionaryEmptyTitle,
-        body: l10n.dictionaryEmptyBody,
-        actionLabel: l10n.bundleBrowseTitle,
-        onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
+      // Scrollable even with one sentence in it, for the reason spelled out on
+      // [dismissKeyboardOnDrag]: this branch is still reachable with the
+      // keyboard up, and a page with nothing to drag is a page with no way back
+      // to the tab bar.
+      empty: ListView(
+        keyboardDismissBehavior: dismissKeyboardOnDrag,
+        physics: alwaysDraggable,
+        children: [
+          PalabraEmptyState(
+            title: l10n.dictionaryEmptyTitle,
+            body: l10n.dictionaryEmptyBody,
+            actionLabel: l10n.bundleBrowseTitle,
+            onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
+          ),
+        ],
       ),
       builder: (context, page) => ListView.builder(
         controller: _scroll,
+        keyboardDismissBehavior: dismissKeyboardOnDrag,
+        physics: alwaysDraggable,
         padding: const EdgeInsets.only(bottom: PalabraSpacing.xxl),
         // Row 0 is always the header. An empty result becomes ONE row under it
         // rather than taking the screen over.

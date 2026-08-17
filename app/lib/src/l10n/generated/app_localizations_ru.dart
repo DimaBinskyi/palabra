@@ -1099,6 +1099,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Закройте приложение и откройте снова — оно откроется с восстановленными словами.';
 
   @override
+  String get backupRestartExplain =>
+      'Приложение откроется заново с восстановленными словами.';
+
+  @override
+  String get backupRestartAction => 'Открыть заново';
+
+  @override
   String get backupProblemUnreadable => 'Это не файл резервной копии Palabra.';
 
   @override

@@ -81,8 +81,16 @@ class ReviewQueue {
         settings?.dailyNewUnitLimit ??
         defaultDailyNewUnitLimit;
 
-    final entries = await dueEntries();
+    final entries = [...await dueEntries()];
     final freshBudget = math.max(0, newLimit - await introducedToday());
+
+    // THE DAY'S BUDGET IS THE PACE; A QUEUE POSITION IS ONLY AN ORDER.
+    //
+    // Anything the day-layout failed to place on today is pulled forward, up to
+    // the budget and never past it — see [freshAhead] for why the layout is
+    // routinely short.
+    final shortfall = freshBudget - entries.where((e) => e.isFresh).length;
+    if (shortfall > 0) entries.addAll(await freshAhead(shortfall));
 
     return spaceSiblings(
       interleaveFresh(
@@ -189,6 +197,119 @@ class ReviewQueue {
     }
     return entries;
   }
+
+  /// The next [limit] units from the INTRODUCTION QUEUE, pulled forward.
+  ///
+  /// A fresh unit's `due_at` is a QUEUE POSITION, not a schedule — that is the
+  /// whole premise of `IntroductionScheduler`, and it means a position that
+  /// lands on a later day may ORDER a unit but must never GATE it. Reading it
+  /// as a gate is what emptied the first morning of the product: promoting one
+  /// verb reserves SEVEN introduction slots — the sense plus its six presente
+  /// forms — and the cascade then spends six of them and vacates them again by
+  /// pushing the forms to «the day after their sense». Promote five words one
+  /// at a time and today is laid out with two units on it while eleven hundred
+  /// wait; promote three more after a session and «Сегодня» answers «На сегодня
+  /// всё» about words the user added a minute ago.
+  ///
+  /// The pace does not move. This only fills what the layout left unspent of
+  /// `dailyNewUnitLimit`, in queue-position order, and [applyFreshLimit] still
+  /// caps the total: the day serves at most the number the app quotes, and now
+  /// also at least as many as it can honestly find.
+  ///
+  /// ONE rule survives the pull-forward, because it is the whole reason the
+  /// cascade defers at all: **a verb's presente forms wait until the meaning
+  /// they are forms of has had a night to settle.** `hablo` on the same screen
+  /// as «hablar — говорить» is a spelling exercise, not a memory one. So a form
+  /// whose lemma still has a sense unit the user has not met — or met earlier
+  /// today — is skipped here and arrives in its own position tomorrow, which is
+  /// exactly where `PromotionService` put it.
+  Future<List<QueueEntry>> freshAhead(int limit) async {
+    if (limit <= 0) return const [];
+
+    final u = _db.learningUnits;
+    final s = _db.senses;
+    final f = _db.conjugationForms;
+    final p = _db.phrases;
+    final l = _db.lemmas;
+
+    final now = scheduler.clock.nowUtc();
+    final today = ReviewDay.of(now, cutoffHour: scheduler.dayCutoffHour);
+    final lemmaKey = coalesce([s.lemmaId, f.lemmaId, p.headLemmaId]);
+
+    // Lemmas whose MEANING the user has not met, or met today. Deliberately NOT
+    // correlated: it is one small set — the words promoted and not yet settled
+    // — read once, rather than a subquery re-run for every candidate row.
+    final pendingUnit = u.createAlias('pending_unit');
+    final pendingSense = s.createAlias('pending_sense');
+    final lemmasAwaitingTheirSense = _db.selectOnly(pendingUnit)
+      ..addColumns([pendingSense.lemmaId])
+      ..join([
+        innerJoin(
+          pendingSense,
+          pendingSense.id.equalsExp(pendingUnit.senseId) & alive(pendingSense),
+        ),
+      ])
+      ..where(
+        inDictionary(pendingUnit) &
+            (pendingUnit.fsrsState.equalsValue(FsrsState.fresh) |
+                pendingUnit.lastReviewedAt.isBiggerOrEqualValue(
+                  today.startMs,
+                )),
+      );
+
+    final query =
+        _db.select(u).join([
+            leftOuterJoin(s, s.id.equalsExp(u.senseId) & alive(s)),
+            leftOuterJoin(f, f.id.equalsExp(u.conjugationFormId) & alive(f)),
+            leftOuterJoin(p, p.id.equalsExp(u.phraseId) & alive(p)),
+            leftOuterJoin(l, l.id.equalsExp(lemmaKey) & alive(l)),
+          ])
+          ..addColumns([lemmaKey])
+          ..where(
+            _targetIsLive() &
+                inDictionary(u) &
+                u.fsrsState.equalsValue(FsrsState.fresh) &
+                // Strictly AFTER today's bound, so this can never return a unit
+                // `dueEntries` already handed over — no de-duplication needed,
+                // and none that could rot.
+                u.dueAt.isBiggerThanValue(scheduler.dayDueBoundMs(at: now)) &
+                (u.conjugationFormId.isNull() |
+                    f.lemmaId.isNotInQuery(lemmasAwaitingTheirSense)),
+          )
+          ..orderBy([
+            // Queue position first: the introduction order the user's own
+            // promotions and the textbook's frequency already agreed on.
+            OrderingTerm.asc(u.dueAt),
+            OrderingTerm.asc(coalesce([l.frequencyRank, _unrankedLast])),
+            OrderingTerm.asc(u.id),
+          ])
+          ..limit(limit);
+
+    final entries = <QueueEntry>[];
+    for (final row in await query.get()) {
+      final unit = row.readTable(u);
+      final dueAt = unit.dueAt;
+      if (dueAt == null) continue;
+
+      entries.add(
+        QueueEntry(
+          unitId: unit.id,
+          state: unit.fsrsState,
+          dueAt: dueAt,
+          siblingKey: row.read(lemmaKey),
+          frequencyRank: row.readTableOrNull(l)?.frequencyRank,
+          // Fresh by definition: nothing has been learned, so there is no
+          // memory to decay and `retrievability` is 0.
+        ),
+      );
+    }
+    return entries;
+  }
+
+  /// Sorts after every real rank, so an unranked word falls to the BOTTOM of a
+  /// frequency tie instead of to the top, which is what a raw NULL would do in
+  /// SQLite's ordering. Mirrors the `unranked` sentinel in [orderTiers].
+  static const _unrankedLast = Constant(1 << 30);
 
   /// How many units were introduced today — CLOSED-LOOP INTRODUCTION PACING.
   ///

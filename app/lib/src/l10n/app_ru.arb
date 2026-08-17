@@ -746,7 +746,15 @@
   },
   "backupRestartRequired": "Закройте приложение и откройте снова — оно откроется с восстановленными словами.",
   "@backupRestartRequired": {
-    "description": "A restore closes the live database, so every repository behind this screen is dead. There is no in-app way to rebuild the service graph, and pretending otherwise would show a working app over a closed connection."
+    "description": "The fallback, shown only when the screen was mounted without PalabraApp above it and there is therefore nothing to call. A restore closes the live database, so every repository behind this screen is dead."
+  },
+  "backupRestartExplain": "Приложение откроется заново с восстановленными словами.",
+  "@backupRestartExplain": {
+    "description": "Replaces backupRestartRequired when the app can rebuild its own service graph. Measured on a device: the old screen had no controls at all, and the only way on was the iOS force-quit gesture."
+  },
+  "backupRestartAction": "Открыть заново",
+  "@backupRestartAction": {
+    "description": "The one control on the post-restore screen. Re-runs boot over the database that was just swapped in."
   },
   "backupProblemUnreadable": "Это не файл резервной копии Palabra.",
   "backupProblemManifest": "Файл повреждён: в нём нет описания копии.",

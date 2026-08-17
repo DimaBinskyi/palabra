@@ -1,5 +1,9 @@
 import 'dart:async';
 
+// `show`n, because drift also exports a `Column` and this file draws them.
+import 'package:drift/drift.dart' show TableUpdateQuery;
+// `widgets.dart` re-exports only part of `foundation`, and not this.
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
@@ -17,6 +21,7 @@ import '../../ui/palabra_empty_state.dart';
 import '../../ui/palabra_messenger.dart';
 import '../../ui/palabra_scaffold.dart';
 import '../../ui/spanish_text.dart';
+import 'widgets/keyboard_dismiss.dart';
 import 'word_card_screen.dart' show partOfSpeechLabel, showGlossPrompt;
 
 /// «Словарь учебника» as a pushed route.
@@ -114,6 +119,16 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
   /// load appends rows for a query the user has already replaced.
   int _generation = 0;
 
+  /// Fires when anything that could change [_excluded] is written.
+  ///
+  /// Without it the exclusion set was loaded exactly once — when the browser
+  /// first opened — and never again for the life of the tab. «Словарь» keeps
+  /// both of its segments alive on purpose, so «Все слова» went on offering «В
+  /// инбокс» for words the user had caught in the «Слово» tab ten seconds
+  /// earlier, and went on hiding words they had just removed. Reproduced: catch
+  /// `pareja` on the capture screen, come back, and the browser still lists it.
+  StreamSubscription<void>? _ownership;
+
   @override
   void initState() {
     super.initState();
@@ -138,14 +153,71 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
     final services = AppScope.of(context);
     if (identical(services, _services)) return;
     _services = services;
+
+    unawaited(_ownership?.cancel());
+    // The three tables `excludedLemmaKeys` is built from. Drift re-emits on any
+    // write to them, which is how a capture on another tab, a removal from a
+    // word card and a restore from Settings all reach this list with no refresh
+    // call anywhere — the same wiring the collection list uses.
+    _ownership = services.db
+        .tableUpdates(
+          TableUpdateQuery.onAllTables([
+            services.db.learningUnits,
+            services.db.lemmas,
+            services.db.dismissedLemmas,
+          ]),
+        )
+        .listen((_) => unawaited(_syncExclusions()));
+
     unawaited(_reset());
   }
 
   @override
   void dispose() {
+    unawaited(_ownership?.cancel());
     _scroll.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Re-reads the exclusion set and drops rows the user has since taken.
+  ///
+  /// Deliberately NOT [_reset]: a full reload would throw away the user's place
+  /// in a 2920-row list every time anything anywhere wrote to the database —
+  /// including every answer of a review session. This edits the page in place
+  /// and only rebuilds when the answer actually changed.
+  Future<void> _syncExclusions() async {
+    final services = _services;
+    if (services == null || _excluded == null) return;
+
+    final token = _generation;
+    final excluded = await services.vocabulary.excludedLemmaKeys();
+    if (!mounted || token != _generation) return;
+    if (setEquals(excluded, _excluded)) return;
+
+    // Something the user HAD is now free again — «Убрать» on a word card, or a
+    // restore from Settings. That row belongs back in the bundle's own
+    // frequency order, which is a position this list no longer knows: `casa` is
+    // rank 6 and the page on screen may start at rank 900. Splicing is not
+    // available, so this is the one case that re-reads — the same reasoning
+    // [_undismiss] already uses.
+    if (_excluded!.difference(excluded).isNotEmpty) {
+      await _reset();
+      return;
+    }
+
+    final rows = [
+      for (final row in _rows)
+        if (!excluded.contains(row.key)) row,
+    ];
+    setState(() {
+      _excluded = excluded;
+      _rows = rows;
+    });
+
+    // A page that just lost every row must not settle on «Все слова из учебника
+    // уже у вас» while 2400 unread words sit behind it.
+    if (rows.length < _pageSize && !_exhausted) unawaited(_loadMore());
   }
 
   void _onScroll() {
@@ -476,13 +548,24 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
           child: _rows.isEmpty
               ? (_loading || _excluded == null
                     ? const SizedBox.shrink()
-                    : PalabraEmptyState(
-                        title: _query.isEmpty
-                            ? l10n.bundleBrowseAllSeen
-                            : l10n.dictionaryNothingFound,
+                    // Scrollable, so the drag that hands the keyboard back
+                    // still exists on the screen a search miss produces. See
+                    // [dismissKeyboardOnDrag].
+                    : ListView(
+                        keyboardDismissBehavior: dismissKeyboardOnDrag,
+                        physics: alwaysDraggable,
+                        children: [
+                          PalabraEmptyState(
+                            title: _query.isEmpty
+                                ? l10n.bundleBrowseAllSeen
+                                : l10n.dictionaryNothingFound,
+                          ),
+                        ],
                       ))
               : ListView.builder(
                   controller: _scroll,
+                  keyboardDismissBehavior: dismissKeyboardOnDrag,
+                  physics: alwaysDraggable,
                   padding: const EdgeInsets.only(bottom: PalabraSpacing.xxl),
                   itemCount: _rows.length,
                   itemBuilder: (context, index) => _BundleRow(

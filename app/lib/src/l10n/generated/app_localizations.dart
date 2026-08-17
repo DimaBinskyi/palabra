@@ -1678,11 +1678,23 @@ abstract class AppLocalizations {
   /// **'копия от {date} · {words}'**
   String backupArchiveSummary(DateTime date, String words);
 
-  /// A restore closes the live database, so every repository behind this screen is dead. There is no in-app way to rebuild the service graph, and pretending otherwise would show a working app over a closed connection.
+  /// The fallback, shown only when the screen was mounted without PalabraApp above it and there is therefore nothing to call. A restore closes the live database, so every repository behind this screen is dead.
   ///
   /// In ru, this message translates to:
   /// **'Закройте приложение и откройте снова — оно откроется с восстановленными словами.'**
   String get backupRestartRequired;
+
+  /// Replaces backupRestartRequired when the app can rebuild its own service graph. Measured on a device: the old screen had no controls at all, and the only way on was the iOS force-quit gesture.
+  ///
+  /// In ru, this message translates to:
+  /// **'Приложение откроется заново с восстановленными словами.'**
+  String get backupRestartExplain;
+
+  /// The one control on the post-restore screen. Re-runs boot over the database that was just swapped in.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть заново'**
+  String get backupRestartAction;
 
   /// No description provided for @backupProblemUnreadable.
   ///

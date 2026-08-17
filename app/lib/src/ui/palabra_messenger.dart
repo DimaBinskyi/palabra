@@ -42,6 +42,16 @@ abstract final class PalabraMessenger {
       SnackBar(
         content: Text(message),
         duration: duration,
+        // `SnackBar.persist` defaults to `action != null`, so EVERY «Отменить»
+        // message in this app ignored its own [duration] and stayed on screen
+        // until something else replaced it. Measured on the simulator: the
+        // «496 слов — в словаре» bar from a bulk promotion was still covering
+        // the bottom of the screen 25 seconds later — over the collection list,
+        // over the word card's action row, over «+ ещё одна встреча», and over
+        // a modal dialog. A snackbar is a message, not a permanent chrome
+        // element, and undo lives on for [duration] because that is how long
+        // the app promised to hold the door open.
+        persist: false,
         action: action,
         margin: EdgeInsets.fromLTRB(
           PalabraSpacing.lg,

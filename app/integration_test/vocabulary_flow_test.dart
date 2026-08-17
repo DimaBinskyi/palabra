@@ -56,6 +56,30 @@ void main() {
     await settle(tester);
   }
 
+  /// Taps something on the open word card, scrolling the card to reach it.
+  ///
+  /// The card is as long as the word is interesting: `casa` carries a
+  /// 130-character attested example with its translation and its citation, which
+  /// puts «Убрать» — one of the three actions the screen exists to offer —
+  /// below the fold on a 6.1" phone. A blind tap there lands on empty space and
+  /// reports nothing at all.
+  Future<void> tapOnCard(
+    WidgetTester tester,
+    Finder finder,
+    String what,
+  ) async {
+    final card = find.byType(ListView).last;
+    for (var i = 0; i < 10 && finder.evaluate().isEmpty; i++) {
+      await tester.drag(card, const Offset(0, -320));
+      await settle(tester, frames: 4);
+    }
+    await waitFor(tester, finder, what);
+    await tester.ensureVisible(finder.first);
+    await settle(tester, frames: 4);
+    await tester.tap(finder.first, warnIfMissed: false);
+    await settle(tester);
+  }
+
   /// Taps one of the four filter chips.
   ///
   /// Separate from [tap] because the chip row scrolls horizontally and the four
@@ -79,10 +103,27 @@ void main() {
 
   /// Types into the pinned search field of «Словарь».
   Future<void> search(WidgetTester tester, String query) async {
-    await tester.enterText(find.byType(TextField).first, query);
+    final field = find.byType(TextField).first;
+    // Tapped first rather than typed into blind. `enterText` on a field that has
+    // just LOST focus — which is what a keyboard-dismissing drag does, and what
+    // half the tests below do on purpose — does not reliably deliver on device,
+    // and a query that silently never ran leaves the previous query's results on
+    // screen for the next expectation to pass against.
+    await tester.tap(field, warnIfMissed: false);
+    await settle(tester, frames: 2);
+    await tester.enterText(field, query);
     // Longer than the field's 180ms debounce, plus the query behind it.
     await settle(tester, frames: 12);
   }
+
+  /// The text field the software keyboard is currently up for, if any.
+  ///
+  /// Focus is the honest proxy: iOS raises the keyboard for exactly as long as
+  /// a field holds focus, and `MediaQuery.viewInsets` on a test view does not
+  /// follow the real keyboard.
+  Finder focusedField() => find.byWidgetPredicate(
+    (widget) => widget is EditableText && widget.focusNode.hasFocus,
+  );
 
   void expectNoErrors(WidgetTester tester, String step) {
     expect(
@@ -259,6 +300,100 @@ void main() {
     await tapChip(tester, 'Глаголы');
     await waitFor(tester, inList('7 единиц'), 'a promoted verb');
     await tapChip(tester, 'Все');
+  });
+
+  testWidgets('searching «Словарь» is not a one-way trip', (tester) async {
+    await openDictionary(tester);
+
+    // The search field is pinned in the app bar, so using it raises the
+    // keyboard — 291pt of it on an iPhone 16e, over a `NavigationBar` that
+    // lives in the bottom 64pt. The Russian and Spanish iOS keyboards have no
+    // hide key. So unless SOMETHING on this screen hands the keyboard back, the
+    // tab bar is unreachable and «Словарь» is where the session ends.
+    await search(tester, 'cas');
+    await waitFor(tester, inList('casa'), 'the casa row');
+    expect(
+      focusedField(),
+      findsOneWidget,
+      reason: 'nothing was focused, so this test is not proving anything',
+    );
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -260));
+    await settle(tester, frames: 8);
+    expect(
+      focusedField(),
+      findsNothing,
+      reason:
+          'dragging the collection did not give the keyboard back, and the '
+          'keyboard is sitting on top of the tab bar',
+    );
+
+    // The state a search most often ends in, and the one with nothing obvious
+    // to drag: a miss. The list is still a list — one row under the header —
+    // precisely so this gesture exists here too.
+    await search(tester, 'абракадабра');
+    await waitFor(tester, find.text('Ничего не нашлось'), 'the miss');
+    expect(focusedField(), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -120));
+    await settle(tester, frames: 8);
+    expect(
+      focusedField(),
+      findsNothing,
+      reason: 'a search that found nothing left the user with the keyboard up',
+    );
+
+    // And the same on the other segment, whose empty state is a bare sentence.
+    await tap(tester, find.text('Все слова'), 'the «Все слова» segment');
+    await search(tester, 'абракадабра');
+    await waitFor(tester, find.text('Ничего не нашлось'), 'the bundle miss');
+    expect(focusedField(), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -120));
+    await settle(tester, frames: 8);
+    expect(
+      focusedField(),
+      findsNothing,
+      reason: 'the bundle browser held the keyboard over the tab bar',
+    );
+
+    await search(tester, '');
+    await tap(tester, find.text('Мои слова'), 'back to the collection');
+    expectNoErrors(tester, 'searching «Словарь»');
+  });
+
+  testWidgets('an «Отменить» bar goes away by itself', (tester) async {
+    await openDictionary(tester);
+    await search(tester, 'libro');
+    await tap(tester, find.text('libro'), 'the libro row');
+    await waitFor(tester, find.text('ЗНАЧЕНИЯ'), 'the senses section');
+
+    // Every reversible action in this app answers with a snackbar carrying
+    // «Отменить». `SnackBar.persist` defaults to `action != null`, which made
+    // every one of them ignore its own duration and stay until something else
+    // replaced it — a black bar permanently across the bottom of the app, over
+    // list rows, over «+ ещё одна встреча», over the card's own action row and
+    // over modal dialogs. Measured before the fix: still there after 25s.
+    // The one in the sense row, which is on screen without scrolling; the
+    // screen's own action bar carries the same word and the same call.
+    await tap(tester, find.text('Отложить').first, 'the postpone action');
+    await waitFor(tester, find.text('Отменить'), 'the undo bar');
+    expect(find.textContaining('«libro» отложено'), findsOneWidget);
+
+    // Its own promise is six seconds. Nine is not a race, it is a verdict.
+    await settle(tester, frames: 90);
+    expect(
+      find.text('Отменить'),
+      findsNothing,
+      reason:
+          'the undo bar was still covering the bottom of the word card nine '
+          'seconds after the action it was announcing',
+    );
+    expect(find.textContaining('«libro» отложено'), findsNothing);
+
+    // Put the word back the way the rest of this file expects to find it.
+    await tap(tester, find.text('Вернуть в повторение'), 'the resume action');
+    await waitFor(tester, find.text('Отложить'), 'the resumed sense');
+    await tap(tester, find.byType(BackButton), 'back');
+    expectNoErrors(tester, 'the undo bar');
   });
 
   testWidgets('the word card of a verb shows the presente grid and encounters', (
@@ -537,6 +672,93 @@ void main() {
     // A query that genuinely is not there still says so, from either side.
     await search(tester, 'абракадабра');
     await waitFor(tester, find.text('Ничего не нашлось'), 'the honest miss');
+  });
+
+  testWidgets('the browser notices a word caught on another tab', (
+    tester,
+  ) async {
+    await openDictionary(tester);
+    await tap(tester, find.text('Все слова'), 'the «Все слова» segment');
+    await waitFor(tester, find.text('В инбокс'), 'the browser rows');
+
+    // `pareja` is rank 281 — inside the imported slice, and one of the four
+    // ranks the importer skips because the bundle ships no usable gloss for
+    // them. So it is genuinely not owned, and it sits at the very top of the
+    // browser's frequency order.
+    expect(
+      inList('pareja'),
+      findsOneWidget,
+      reason: 'the browser is not showing the word this test is about',
+    );
+
+    // Catch it the ordinary way, on the capture tab. Both segments of «Словарь»
+    // are kept alive on purpose, so this is the case where the browser is asked
+    // to notice something that happened somewhere else: its exclusion set used
+    // to be read once, when it opened, and never again.
+    await tap(tester, find.text('Слово'), 'the capture tab');
+    await tester.enterText(find.byType(TextField).first, 'pareja');
+    await waitFor(
+      tester,
+      find.text('БЕЗ ПЕРЕВОДА В СЛОВАРЕ — НАПИШИТЕ СВОЙ'),
+      'the manual translation field',
+    );
+    await tester.enterText(find.byType(TextField).at(1), 'пара');
+    await settle(tester, frames: 4);
+    await tap(tester, find.text('Сохранить в инбокс'), 'the save button');
+
+    await tap(tester, find.text('Словарь'), 'the Словарь tab');
+    await waitFor(tester, find.text('В инбокс'), 'the browser again');
+    expect(
+      inList('pareja'),
+      findsNothing,
+      reason:
+          'the browser is still offering «В инбокс» for a word the user '
+          'caught a moment ago on the next tab',
+    );
+    // And it did not answer by going blank: `estilo` is the next skipped rank.
+    expect(inList('estilo'), findsOneWidget);
+    expectNoErrors(tester, 'the browser after a capture elsewhere');
+  });
+
+  testWidgets('a word you remove is offered by the browser again', (
+    tester,
+  ) async {
+    await openDictionary(tester);
+    // Open the browser first, so it is holding a page computed while `casa` was
+    // still owned — which is the state the bug lived in.
+    await tap(tester, find.text('Все слова'), 'the «Все слова» segment');
+    await waitFor(tester, find.text('В инбокс'), 'the browser rows');
+    await tap(tester, find.text('Мои слова'), 'the «Мои слова» segment');
+
+    await search(tester, 'casa');
+    await tap(tester, find.text('casa'), 'the casa row');
+    await waitFor(tester, find.text('ЗНАЧЕНИЯ'), 'the senses section');
+
+    // «Убрать» soft-deletes the units and keeps the reference rows, and
+    // `capturedLemmaKeys` is keyed on a LIVE unit precisely so that a word the
+    // user put down is on offer again — otherwise the only way back to it is to
+    // spell it into the capture field, which is what the browser exists to
+    // spare them.
+    await tapOnCard(tester, find.text('Убрать'), 'the remove action');
+    await waitFor(tester, find.textContaining('«casa» убрано'), 'the removal');
+    await tap(tester, find.byType(BackButton), 'back');
+
+    // Straight back to the browser, with the query untouched — no reload is
+    // triggered by anything the user does here.
+    await tap(tester, find.text('Все слова'), 'the «Все слова» segment');
+    // `inList`, not `find.text`: the query «casa» is still sitting in the search
+    // field, and `find.text` matches an `EditableText` too. Unambiguous because
+    // the only other list on screen is the collection, whose «casa» row is the
+    // one that was just removed — the bundle's `casar`, `casado` and `casi` do
+    // not answer to this finder.
+    await waitFor(
+      tester,
+      inList('casa'),
+      'the removed word back on offer in «Все слова»',
+    );
+    expect(inList('casa'), findsOneWidget);
+    expect(find.text('В инбокс'), findsWidgets);
+    expectNoErrors(tester, 'the browser after a removal');
   });
 
   testWidgets('nothing was written to the on-device error log', (tester) async {
