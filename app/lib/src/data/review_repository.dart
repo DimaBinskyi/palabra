@@ -330,6 +330,12 @@ class ReviewRepository {
 
     return ReviewOverview(
       sessionSize: entries.length,
+      // One more indexed read per pulse, and it buys a button that cannot lie:
+      // «Ещё раз» is offered only when there is actually something to run again,
+      // rather than whenever the day's counters say something happened. A word
+      // answered today and then suspended from the word card is exactly the case
+      // that would otherwise open an empty session.
+      practiceSize: (await queue.practiceEntries()).length,
       learningDue: entries.where((e) => e.isOnStepLadder).length,
       reviewDue: entries.where((e) => e.isReview).length,
       freshDue: entries.where((e) => e.isFresh).length,
@@ -716,10 +722,19 @@ class ReviewOverview {
     required this.introducedToday,
     required this.remainingNewToday,
     required this.activeUnits,
+    this.practiceSize = 0,
   });
 
   /// Cards in today's session: [learningDue] + [reviewDue] + [freshDue].
   final int sessionSize;
+
+  /// Cards a SECOND, unscheduled run at today's words would hold.
+  ///
+  /// Zero before the day's first answer, which is what hides «Ещё раз» until
+  /// there is something to repeat. Not part of [isEmpty]: a day with nothing
+  /// left to review is still «На сегодня всё» — the schedule really is clear —
+  /// and practice is an offer beside that sentence, not a contradiction of it.
+  final int practiceSize;
 
   /// Units on the minute-scale ladder, due by exact instant.
   final int learningDue;
@@ -750,6 +765,7 @@ class ReviewOverview {
       identical(this, other) ||
       other is ReviewOverview &&
           other.sessionSize == sessionSize &&
+          other.practiceSize == practiceSize &&
           other.learningDue == learningDue &&
           other.reviewDue == reviewDue &&
           other.freshDue == freshDue &&
@@ -761,6 +777,7 @@ class ReviewOverview {
   @override
   int get hashCode => Object.hash(
     sessionSize,
+    practiceSize,
     learningDue,
     reviewDue,
     freshDue,

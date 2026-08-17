@@ -31,10 +31,14 @@ import 'widgets/reverse_hits.dart';
 /// The capture screen — the benchmark is that adding a word is faster than
 /// opening Apple Notes and typing it there.
 ///
-/// So: the field is focused on arrival, lookup happens while typing, and saving
-/// is one tap on the meaning you meant. Nothing is confirmed twice. Those four
-/// facts are the product's single best demonstration and none of them may be
-/// traded for a feature.
+/// So: the field is the launch destination, lookup happens while typing, saving
+/// is one tap on the meaning you meant, and a save leaves the field empty and
+/// focused for the next word. Those four facts are the product's single best
+/// demonstration and none of them may be traded for a feature.
+///
+/// Note which of them is NOT «the keyboard is up when the app opens». Being the
+/// destination is what makes capture fast; opening the keyboard over a screen
+/// the user has not looked at yet only makes it loud. See [_syncWithShell].
 ///
 /// What the screen shows below the field is decided by the SCRIPT the user is
 /// typing in, which is the one thing this design got wrong for a long time:
@@ -97,6 +101,15 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// See [_syncWithShell].
   bool _wasSelected = false;
 
+  /// Whether [_syncWithShell] has not run yet — i.e. this is the launch frame.
+  ///
+  /// The edge into the capture tab is normally what takes focus, and on the
+  /// first sync that edge is the app OPENING, which is the one time it is
+  /// unwelcome: the keyboard covers half the screen before the user has
+  /// decided whether they came here to catch a word, check «Сегодня» or read
+  /// the archive. See [_syncWithShell].
+  bool _firstSync = true;
+
   /// The Share-Sheet text already taken from the shell, so a rebuild does not
   /// deliver it twice.
   String? _handledPrefill;
@@ -128,11 +141,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
   /// Focus and the Share-Sheet prefill, both owned by the shell.
   ///
-  /// Focus is taken on the EDGE into this tab and only into an EMPTY field.
-  /// Unconditional autofocus looks identical on launch and is wrong everywhere
-  /// else: the shell drops focus on every tab switch, so a screen that re-focuses
-  /// whenever it is rebuilt yanks the keyboard back up over a half-typed word
-  /// every time the user glances at the Инбокс and returns.
+  /// Focus is taken on the EDGE into this tab, only into an EMPTY field, and
+  /// **never on the launch frame** ([_firstSync]). Each of the three clauses
+  /// answers a different way of getting this wrong. Unconditional autofocus
+  /// yanks the keyboard back up over a half-typed word every time the user
+  /// glances at the Инбокс and returns, because the shell drops focus on every
+  /// tab switch. Focusing a non-empty field does the same thing on the way back
+  /// in. And focusing on launch opens the app behind a keyboard nobody asked
+  /// for — the screen still IS the launch destination, and the field is still
+  /// one tap away, which is the whole of what the capture benchmark needs.
+  ///
+  /// The three paths that DO focus are unaffected, and they are the ones where
+  /// the user has already said what they want: a Share-Sheet prefill
+  /// ([_acceptPrefill]), a finished save ([_reset]) and a tab return.
   void _syncWithShell() {
     final shell = HomeShellScope.maybeOf(context);
     // Outside the shell — a widget test, or any future pushed route — there is
@@ -147,10 +168,14 @@ class _CaptureScreenState extends State<CaptureScreen> {
       _afterFrame(() => _acceptPrefill(shell!, prefill));
     }
 
-    if (selected && !_wasSelected && _queryController.text.isEmpty) {
+    if (!_firstSync &&
+        selected &&
+        !_wasSelected &&
+        _queryController.text.isEmpty) {
       _afterFrame(_focus.requestFocus);
     }
     _wasSelected = selected;
+    _firstSync = false;
   }
 
   /// Takes the string a Share Sheet or a Siri shortcut handed the shell.
@@ -330,6 +355,63 @@ class _CaptureScreenState extends State<CaptureScreen> {
       await _attachSource(services, result);
       if (!mounted) return;
       _announce(l10n, enrichment.text, result);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    _reset();
+  }
+
+  /// Captures EVERY usable sense of the looked-up word, in one action.
+  ///
+  /// «Выберите то, что вы встретили» is the right question for a word met in
+  /// the wild, and the wrong one for a word being taken on deliberately: asked
+  /// for `hacer`, a user who wants the verb wants «делать» AND «создавать», and
+  /// getting them meant looking the same word up three times and picking a
+  /// different line each time. So the choice stays, and this stands beside it.
+  ///
+  /// One unit per sense, which is what [SenseEnrichment] already means to this
+  /// app — «you learn meanings, not words». That has a consequence worth stating
+  /// out loud: taking all of them makes `lemmaHasOtherSenseUnit` true for the
+  /// lemma, which makes es→ru recognition ineligible for every one of those
+  /// units, because shown `hacer` alone the user cannot know which meaning is
+  /// being asked for. The words are still asked — as ru→es, typed and cloze —
+  /// and that is the honest trade rather than a defect.
+  ///
+  /// Sequential rather than concurrent on purpose: each [CaptureRepository.captureSense]
+  /// opens its own transaction and the first one copies the lemma the rest then
+  /// find, so running them together would race on that copy.
+  Future<void> _captureAllSenses(
+    LemmaEnrichment enrichment,
+    List<SenseEnrichment> senses,
+  ) async {
+    if (_busy || senses.isEmpty) return;
+    setState(() => _busy = true);
+
+    final services = AppScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    try {
+      var added = 0;
+      for (final sense in senses) {
+        final result = await services.capture.captureSense(
+          enrichment: enrichment,
+          sense: sense,
+        );
+        // A new encounter with the WORD, recorded once per unit — each sense is
+        // its own unit and its own review history, so each needs its own source
+        // row or the ones the user did not tap would have no provenance at all.
+        await _attachSource(services, result);
+        if (!result.wasAlreadyCaptured) added++;
+      }
+      if (!mounted) return;
+      // The count is what is NEW. Saying «3 значения» about a word that already
+      // had two of them is the screen overstating what it just did, and this
+      // message is the only confirmation the user gets.
+      PalabraMessenger.show(
+        context,
+        added == 0
+            ? l10n.captureAlreadyThere(enrichment.text)
+            : l10n.captureAddedAll(enrichment.text, l10n.sensesCount(added)),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -753,6 +835,24 @@ class _CaptureScreenState extends State<CaptureScreen> {
               enabled: !_busy,
               onTap: () => unawaited(_captureSense(result, sense)),
             ),
+          // Only for a word that HAS several meanings: on a single-sense word
+          // this button and the tile above it would do the same thing, and two
+          // ways to perform one action is how a screen this small stops being
+          // obvious.
+          if (senses.length > 1) ...[
+            const SizedBox(height: PalabraSpacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              // Quiet, and below the list: the tile you tap is still the
+              // primary answer to «что вы встретили».
+              child: TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => unawaited(_captureAllSenses(result, senses)),
+                child: Text(l10n.captureAddAllSenses(senses.length)),
+              ),
+            ),
+          ],
           if (result.isVerb && result.conjugations.isNotEmpty) ...[
             const SizedBox(height: PalabraSpacing.lg),
             Text(l10n.captureVerbHint, style: PalabraTypography.label),

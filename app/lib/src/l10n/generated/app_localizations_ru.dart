@@ -170,6 +170,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get captureChooseSense => 'ЗНАЧЕНИЕ — ВЫБЕРИТЕ ТО, ЧТО ВЫ ВСТРЕТИЛИ';
 
   @override
+  String captureAddAllSenses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Добавить все $count значения',
+      many: 'Добавить все $count значений',
+      few: 'Добавить все $count значения',
+      one: 'Добавить значение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String captureAddedAll(String word, String senses) {
+    return '«$word» — $senses в инбоксе';
+  }
+
+  @override
   String get captureNotInDictionary => 'НЕТ В СЛОВАРЕ — НАПИШИТЕ ПЕРЕВОД САМИ';
 
   @override
@@ -701,6 +719,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reviewOpenInbox => 'Открыть инбокс';
 
   @override
+  String get reviewPracticeAgain => 'Ещё раз';
+
+  @override
+  String get reviewPracticeHint =>
+      'Те же слова ещё раз — расписание не изменится.';
+
+  @override
   String get reviewModeMix => 'Микс по умолчанию';
 
   @override
@@ -777,6 +802,36 @@ class AppLocalizationsRu extends AppLocalizations {
       many: '$count пока не улеглись — они придут завтра.',
       few: '$count пока не улеглись — они придут завтра.',
       one: 'Одно пока не улеглось — оно придёт завтра.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String reviewSummaryPracticedLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Вы прошли $count слова ещё раз.',
+      many: 'Вы прошли $count слов ещё раз.',
+      few: 'Вы прошли $count слова ещё раз.',
+      one: 'Вы прошли $count слово ещё раз.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewSummaryPracticeNoSchedule =>
+      'Это была тренировка — расписание не изменилось.';
+
+  @override
+  String reviewSummaryPracticeShaky(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count дались тяжело.',
+      many: '$count дались тяжело.',
+      few: '$count дались тяжело.',
+      one: 'Одно далось тяжело.',
     );
     return '$_temp0';
   }

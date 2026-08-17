@@ -194,6 +194,8 @@ class DefectiveUnit {
 class SessionSummary {
   const SessionSummary({
     this.reviewed = 0,
+    this.practiced = 0,
+    this.isPractice = false,
     this.solid = 0,
     this.shaky = 0,
     this.forgotten = 0,
@@ -213,6 +215,23 @@ class SessionSummary {
   /// alike. Forced retries are the ones deliberately absent — they write a log
   /// with `newStability: null` because they are evidence, not a schedule.
   final int reviewed;
+
+  /// Answers given in a PRACTICE run — a second pass at words the day had
+  /// already asked.
+  ///
+  /// Counted separately from [reviewed] and never folded into it, because
+  /// [reviewed] reconciles exactly with the `review_logs` rows that carry a
+  /// `new_stability`, and a practice answer deliberately carries none. Keeping
+  /// them apart is what lets the app say «вы прошли 12 слов ещё раз» without
+  /// claiming twelve reviews that FSRS never saw.
+  final int practiced;
+
+  /// Whether this was a practice run rather than the day's session.
+  ///
+  /// Carried so the summary can say that the schedule did not move — which is
+  /// the one thing a user repeating a finished session needs to be told, and the
+  /// one thing they cannot see.
+  final bool isPractice;
 
   /// Graded `good` or `easy`.
   final int solid;
@@ -245,13 +264,13 @@ class SessionSummary {
   final Duration elapsed;
 
   /// True when the session ended without a single question being asked.
-  bool get isEmpty => reviewed == 0 && needsAttention.isEmpty;
+  bool get isEmpty => reviewed == 0 && practiced == 0 && needsAttention.isEmpty;
 
   @override
   String toString() =>
-      'SessionSummary($reviewed reviewed = $solid solid + $shaky shaky + '
-      '$forgotten forgotten, ${needsAttention.length} defective, '
-      '$excludedByMode excluded)';
+      'SessionSummary(${isPractice ? '$practiced practised' : '$reviewed reviewed'} '
+      '= $solid solid + $shaky shaky + $forgotten forgotten, '
+      '${needsAttention.length} defective, $excludedByMode excluded)';
 }
 
 /// One planned exposure of one unit.
@@ -351,6 +370,13 @@ class _UnitState {
 /// «Сегодня» will offer it again — which is honest for a word the user has just
 /// failed three times running, and is the only case in which the summary and
 /// the tab disagree.
+///
+/// **A PRACTICE run is the same loop with the schedule switched off.** See
+/// [practice]: it draws from a different queue (the words today already asked),
+/// writes every answer as evidence rather than as a review, and therefore has no
+/// step returns at all. Everything else — the exercise draw, the requeue after a
+/// failure, the mis-tap guard, the summary — is shared, because a second pass
+/// that behaved differently would be a second product.
 class ReviewSessionController extends ChangeNotifier
     with WidgetsBindingObserver {
   /// Builds a session over already-loaded candidates.
@@ -364,6 +390,7 @@ class ReviewSessionController extends ChangeNotifier
     required ExerciseBuilder builder,
     required List<ReviewCandidate> candidates,
     this.only,
+    this.practice = false,
     int? seed,
     AnswerMatcher? matcher,
     AnswerTimer? timer,
@@ -415,6 +442,23 @@ class ReviewSessionController extends ChangeNotifier
   /// The single type the user pinned in the mode selector, or null for the mix.
   final ExerciseType? only;
 
+  /// A SECOND run at words the day has already asked. Nothing here schedules.
+  ///
+  /// «Сегодня» serves each word once a day — that is what spaced repetition
+  /// means — and for a long time that was also the whole of what a user was
+  /// allowed to do in a day, so a finished session left «На сегодня всё» as a
+  /// dead end. Practice is the way back in, and it is only safe because of what
+  /// it does NOT do: every answer is written with `schedules: false`, so FSRS is
+  /// never called twice for one recall, `due_at` and `stability` do not move, and
+  /// `reps` and the introduction budget — both of which count only scheduled
+  /// rows — cannot be spent by practising.
+  ///
+  /// One consequence is deliberate: a practice run cannot bring a word BACK
+  /// either. There are no step returns (they are computed from the memory a
+  /// scheduled write returns, and there is none), so the queue is exactly the
+  /// cards it was handed plus at most one retry each.
+  final bool practice;
+
   /// The working queue. Grows when a card is requeued; never shrinks.
   final List<_SessionItem> _items;
 
@@ -445,6 +489,7 @@ class ReviewSessionController extends ChangeNotifier
   int _index = 0;
   int _answered = 0;
   int _reviewed = 0;
+  int _practiced = 0;
   int _solid = 0;
   int _shaky = 0;
   int _forgotten = 0;
@@ -474,10 +519,16 @@ class ReviewSessionController extends ChangeNotifier
   static Future<ReviewSessionController> start({
     required ReviewSessionDeps deps,
     ExerciseType? only,
+    bool practice = false,
     int? seed,
   }) async {
     final review = deps.review;
-    final entries = await review.queue.build();
+    // The two queues are genuinely different questions — «what is due» and
+    // «what did today already ask» — and this is the only place that chooses
+    // between them. See [practice].
+    final entries = practice
+        ? await review.queue.practiceEntries()
+        : await review.queue.build();
     final candidates = await review.loadCandidates([
       for (final entry in entries) entry.unitId,
     ]);
@@ -504,6 +555,7 @@ class ReviewSessionController extends ChangeNotifier
       ),
       candidates: candidates,
       only: only,
+      practice: practice,
       seed: seed,
     );
   }
@@ -537,6 +589,8 @@ class ReviewSessionController extends ChangeNotifier
   /// session is just the summary so far, because every answer already committed.
   SessionSummary get summary => SessionSummary(
     reviewed: _reviewed,
+    practiced: _practiced,
+    isPractice: practice,
     solid: _solid,
     shaky: _shaky,
     forgotten: _forgotten,
@@ -643,7 +697,14 @@ class ReviewSessionController extends ChangeNotifier
       // but the review the scheduler itself put one or ten minutes out, and
       // leaving it unscheduled would leave the unit due — the session would
       // finish while «Сегодня» still held every card it had just asked.
-      schedules: item.stepReturn || !state.scheduled,
+      //
+      // A PRACTICE run schedules nothing at all, and the flag is checked first
+      // so no later clause can talk its way past it. This is the whole safety
+      // property of practice: FSRS rated today's recall in the day's session,
+      // and rating the same word again ten minutes later would corrupt
+      // `elapsed_days` and inflate stability for a word nothing new was learned
+      // about. See [practice].
+      schedules: !practice && (item.stepReturn || !state.scheduled),
     );
 
     final feedback = _record(result, item, exercise, answeredIndex, state);
@@ -746,6 +807,16 @@ class ReviewSessionController extends ChangeNotifier
         // touch the tally, because the tally reconciles with the scheduled
         // rows and `reps` counts exactly those.
         _answered++;
+        // A practice run is ALL logged writes, so without this its summary
+        // would report a session in which nothing happened. `_practiced` is a
+        // separate counter for exactly that reason — see
+        // [SessionSummary.practiced] — and the words that came loose are still
+        // collected, because «which ones did I stumble on» is the only thing a
+        // practice run has to say.
+        if (practice) {
+          _practiced++;
+          _noteUnsettled(result.grade, item);
+        }
 
       case ReviewWrite.misTap:
         state.misTaps++;
@@ -778,7 +849,11 @@ class ReviewSessionController extends ChangeNotifier
       return feedback;
     }
 
-    if (result.write == ReviewWrite.scheduled &&
+    // `wasWritten` rather than `scheduled`, so a practice run — whose every
+    // write is `logged` — still ends a failed word on a gentler question the
+    // user gets right. That second exposure is the point of drilling, and the
+    // one-per-unit cap below is what keeps the run finite either way.
+    if (result.wasWritten &&
         result.grade == ReviewGrade.again &&
         !state.requeuedAfterAgain) {
       state.requeuedAfterAgain = true;
@@ -808,15 +883,23 @@ class ReviewSessionController extends ChangeNotifier
         break;
     }
 
-    final grade = result.grade;
-    if (grade == ReviewGrade.hard || grade == ReviewGrade.again) {
-      _toRevisit[item.unitId] = ShakyUnit(
-        unitId: item.unitId,
-        headword: item.candidate.targetSurface ?? '',
-        gloss: item.candidate.promptGloss,
-        forgotten: grade == ReviewGrade.again,
-      );
-    }
+    _noteUnsettled(result.grade, item);
+  }
+
+  /// Files a word that did not settle, for the summary's list.
+  ///
+  /// Split out of [_tally] because a practice run needs this half and must not
+  /// have the other: the counters above reconcile with the scheduled
+  /// `review_logs` rows, and practice writes none — but «which words did I
+  /// stumble on» is exactly what a second pass is for.
+  void _noteUnsettled(ReviewGrade? grade, _SessionItem item) {
+    if (grade != ReviewGrade.hard && grade != ReviewGrade.again) return;
+    _toRevisit[item.unitId] = ShakyUnit(
+      unitId: item.unitId,
+      headword: item.candidate.targetSurface ?? '',
+      gloss: item.candidate.promptGloss,
+      forgotten: grade == ReviewGrade.again,
+    );
   }
 
   /// Puts a unit back into the session, [requeueGap] cards later.

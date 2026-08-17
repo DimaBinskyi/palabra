@@ -698,9 +698,21 @@ class _TypedAnswerState extends State<_TypedAnswer> {
             TextField(
               controller: _controller,
               focusNode: _focus,
-              // Not autofocused, on purpose: the software keyboard would open
-              // over the prompt before the user has read it, and every typed
-              // card would start by being scrolled out from under the keyboard.
+              // Focused on arrival, so a typed card costs one tap fewer than it
+              // reads. This was deliberately NOT the case for a long time, on
+              // the argument that the keyboard opens over the prompt before the
+              // user has read it — and on a real phone that argument lost:
+              // the prompt is one short line, it stays above the field, and the
+              // scroll view brings the field into view by itself. What the old
+              // behaviour actually cost was a tap on every single typed
+              // question.
+              //
+              // It does NOT distort the grade. `AnswerTimer` measures from the
+              // frame the prompt paints, and the keyboard-switch allowance it
+              // subtracts is `timeToFirstKeystroke` — which now measures
+              // thinking rather than a layout change, which is what it was
+              // always meant to be worth.
+              autofocus: !answered,
               readOnly: answered,
               autocorrect: false,
               enableSuggestions: false,

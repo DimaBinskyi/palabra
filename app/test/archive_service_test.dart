@@ -694,9 +694,35 @@ void main() {
 
       expect(engine.spoken, ['hablar', 'cantar']);
       expect(engine.language, 'es-MX');
-      expect(engine.rate, 0.45);
+      // `androidProbe: false`, so this is the iOS scale: 0.5 is
+      // `AVSpeechUtteranceDefaultSpeechRate` and this is ~76% of it.
+      expect(engine.rate, TtsService.iosSpeechRate);
+      expect(engine.rate, lessThan(0.5));
       // Configured once, not once per tap.
       expect(engine.calls.where((c) => c.startsWith('setLanguage')).length, 1);
+    });
+
+    test('the slow rate is expressed on the platform\'s own scale', () async {
+      // THE TRAP THIS EXISTS FOR. flutter_tts passes the rate straight through,
+      // and the platforms disagree about what it means: 1.0 is the fastest
+      // speech iOS will produce and 1.0 is NORMAL on Android. A single shared
+      // constant is therefore either barely slower than default or a drawl,
+      // depending on which phone it was tuned on — and the symptom is only ever
+      // heard, never seen in a test.
+      // `installed`, not `available`: the Android probe asks
+      // `isLanguageInstalled`, which is the only one of the two that means the
+      // voice data is actually on the device.
+      final android = _FakeTtsEngine(installed: {'es-ES'});
+      await TtsService(engine: android, androidProbe: true).speak('hablar');
+      expect(android.rate, TtsService.androidSpeechRate);
+
+      // Slower than the platform's normal on BOTH, which is the actual
+      // requirement: a learner needs the syllables, not the sentence.
+      expect(TtsService.iosSpeechRate, lessThan(0.5));
+      expect(TtsService.androidSpeechRate, lessThan(1.0));
+      // And not so slow it stops being one word. Android's normal is twice
+      // iOS's number, so the two constants must not be interchangeable.
+      expect(TtsService.androidSpeechRate, greaterThan(0.5));
     });
 
     test('says nothing at all for empty text', () async {

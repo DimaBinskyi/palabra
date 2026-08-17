@@ -100,6 +100,7 @@ void main() {
   /// The same, through the public factory — queue, candidates, pool and engine.
   Future<ReviewSessionController> startSession({
     ExerciseType? only,
+    bool practice = false,
     int seed = 5,
   }) async {
     final controller = await ReviewSessionController.start(
@@ -109,6 +110,7 @@ void main() {
         vocabulary: VocabularyRepository(db, clock: clock),
       ),
       only: only,
+      practice: practice,
       seed: seed,
     );
     addTearDown(controller.dispose);
@@ -276,6 +278,147 @@ void main() {
 
       final log = (await db.select(db.reviewLogs).get()).single;
       expect(log.durationMs, 1500);
+    });
+  });
+
+  group('practice — the same words again', () {
+    /// The day's real session, played to the end. Every practice test needs one
+    /// first: practice draws from what today ALREADY asked.
+    Future<void> playToday() async {
+      final controller = await startSession();
+      await playOut(controller);
+    }
+
+    test('is empty until the day has asked something', () async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      expect(await repo.queue.practiceEntries(), isEmpty);
+
+      final overview = await repo.overview();
+      expect(overview.practiceSize, 0, reason: '«Ещё раз» would be a dead end');
+    });
+
+    test('offers exactly the words today asked, once each', () async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await deck.senseUnit(id: 'u2', word: 'perro', gloss: 'собака');
+      // Failed, so it was asked TWICE today — once off the queue and once as the
+      // `again` requeue. It is still one word to practise.
+      await deck.senseUnit(id: 'u3', word: 'libro', gloss: 'книга');
+
+      final today = await startSession();
+      await playOut(today, correct: (index) => index != 0);
+
+      final entries = await repo.queue.practiceEntries();
+      expect(entries.map((entry) => entry.unitId).toSet(), {'u1', 'u2', 'u3'});
+      expect(entries, hasLength(3), reason: 'a requeued word is one card');
+      expect((await repo.overview()).practiceSize, 3);
+    });
+
+    test('a suspended word drops out of the offer', () async {
+      // The reason `practiceSize` is a real query rather than «did anything
+      // happen today»: this would otherwise open an empty session.
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await playToday();
+
+      await (db.update(
+        db.learningUnits,
+      )..where((u) => u.id.equals('u1'))).write(
+        const LearningUnitsCompanion(status: Value(UnitStatus.suspended)),
+      );
+
+      expect(await repo.queue.practiceEntries(), isEmpty);
+      expect((await repo.overview()).practiceSize, 0);
+    });
+
+    test('WRITES NO SCHEDULE — the whole safety property', () async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await deck.senseUnit(id: 'u2', word: 'perro', gloss: 'собака');
+      await playToday();
+
+      final before = await db.select(db.learningUnits).get();
+      final scheduledBefore = await _scheduledLogs(db);
+
+      final practice = await startSession(practice: true);
+      expect(practice.practice, isTrue);
+      await playOut(practice, correct: (index) => index.isEven);
+
+      // Not one column of FSRS state moved: not `due_at`, not `stability`, not
+      // `difficulty`, not `reps`, not `lapses`. Practising a word can therefore
+      // neither bring it forward nor push it away.
+      final after = await db.select(db.learningUnits).get();
+      expect(after, before);
+
+      // And no new SCHEDULED log, so `reps`, `introducedToday` and the day's
+      // stats — all of which count exactly those rows — are untouched too.
+      expect(await _scheduledLogs(db), scheduledBefore);
+    });
+
+    test('every answer is still recorded as evidence', () async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await playToday();
+      final loggedBefore = (await db.select(db.reviewLogs).get()).length;
+
+      final practice = await startSession(practice: true);
+      await playOut(practice);
+
+      final logs = await db.select(db.reviewLogs).get();
+      expect(logs.length, greaterThan(loggedBefore));
+      // Evidence, not a review: the discriminator is `new_stability`, which is
+      // the same predicate `reps` counts.
+      for (final log in logs.skip(loggedBefore)) {
+        expect(log.newStability, isNull);
+        expect(log.scheduledDays, isNull);
+      }
+    });
+
+    test('the summary reports a run, not a review', () async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await deck.senseUnit(id: 'u2', word: 'perro', gloss: 'собака');
+      await playToday();
+
+      final practice = await startSession(practice: true);
+      await playOut(practice);
+      final summary = practice.summary;
+
+      expect(summary.isPractice, isTrue);
+      expect(summary.practiced, greaterThan(0));
+      // `reviewed` reconciles with the scheduled rows, and practice wrote none.
+      expect(summary.reviewed, 0);
+      expect(summary.solid, 0);
+      // But the run still happened, so the summary must not read as empty.
+      expect(summary.isEmpty, isFalse);
+    });
+
+    test('a failed word still comes back inside the run', () async {
+      // The point of drilling is to end a word on something you get right, so
+      // the `again` requeue has to survive the switch to unscheduled writes —
+      // and it used to be gated on the write being `scheduled`.
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await deck.senseUnit(id: 'u2', word: 'perro', gloss: 'собака');
+      await playToday();
+
+      final practice = await startSession(practice: true);
+      final served = await playOut(practice, correct: (index) => index != 0);
+
+      expect(
+        served.length,
+        greaterThan(2),
+        reason: 'the failed word was never re-asked',
+      );
+      expect(served.where((id) => id == served.first), hasLength(2));
+    });
+
+    test('it ends — there are no step returns to admit', () async {
+      // A practice answer returns no memory, so `_registerStepReturn` has
+      // nothing to read and the run is exactly its cards plus one retry each.
+      // `playOut`'s own guard would catch a loop; this states the bound.
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом', fresh: true);
+      await playToday();
+
+      final practice = await startSession(practice: true);
+      final served = await playOut(practice, correct: (index) => false);
+
+      expect(served.length, lessThanOrEqualTo(2));
+      expect(practice.phase, SessionPhase.finished);
     });
   });
 
@@ -909,6 +1052,17 @@ class _Verb {
 /// time, so the queue's retrievability ordering ties and the tie-break falls to
 /// `unitId` — which is what makes the served order in these tests predictable
 /// without pinning the scheduler's arithmetic.
+/// The `review_logs` rows that actually scheduled something.
+///
+/// `new_stability IS NOT NULL` is the app's one discriminator between a review
+/// and a piece of evidence — the same predicate `LearningUnits.reps` counts — so
+/// asserting on this set is asserting that FSRS did or did not run.
+Future<List<ReviewLog>> _scheduledLogs(AppDatabase db) =>
+    (db.select(db.reviewLogs)
+          ..where((log) => log.newStability.isNotNull())
+          ..orderBy([(log) => OrderingTerm.asc(log.id)]))
+        .get();
+
 class _Deck {
   _Deck(this.db);
 

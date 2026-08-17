@@ -23,6 +23,7 @@ import 'package:palabra/src/data/db/tables.dart' show FsrsState;
 import 'package:palabra/src/features/inbox/inbox_row.dart';
 import 'package:palabra/src/features/review/review_session_controller.dart';
 import 'package:palabra/src/features/review/review_session_scope.dart';
+import 'package:palabra/src/platform/answer_sounds.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -348,6 +349,32 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: keyboardHeight * 2);
     addTearDown(tester.view.resetViewInsets);
   }
+
+  testWidgets('the platform can actually play both answer sounds', (
+    tester,
+  ) async {
+    // ONLY A DEVICE CAN ANSWER THIS. The widget tests assert that the screen
+    // asks for the right sound; they cannot assert that the asset ships, that
+    // `lookupKey(forAsset:)` resolves it inside the built bundle, or that the
+    // platform will register and play it. Every one of those failures is
+    // silent — and silence is exactly what a working app on a muted phone
+    // sounds like, so nobody would notice for months.
+    //
+    // The raw channel, not `AnswerSounds.play`: that swallows failures by
+    // design, because a feedback panel must not be taken down by a speaker.
+    await boot(tester);
+
+    for (final sound in AnswerSound.values) {
+      await expectLater(
+        AnswerSounds.channel.invokeMethod<void>('play', sound.name),
+        completes,
+        reason: 'the host refused to play ${sound.name}',
+      );
+      // Long enough for the ~250ms clip, so the two do not overlap and a
+      // failure names one sound rather than "audio".
+      await settle(tester, frames: 10);
+    }
+  });
 
   testWidgets('a typed answer can be given with the keyboard up', (
     tester,

@@ -268,6 +268,18 @@ abstract class AppLocalizations {
   /// **'ЗНАЧЕНИЕ — ВЫБЕРИТЕ ТО, ЧТО ВЫ ВСТРЕТИЛИ'**
   String get captureChooseSense;
 
+  /// Takes every usable sense of the looked-up word at once, instead of the one the user met. Offered only when the word has more than one.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Добавить значение} few{Добавить все {count} значения} many{Добавить все {count} значений} other{Добавить все {count} значения}}'**
+  String captureAddAllSenses(int count);
+
+  /// Confirms a bulk sense capture. `senses` is already a pluralised phrase from sensesCount, so the word itself stays quotable.
+  ///
+  /// In ru, this message translates to:
+  /// **'«{word}» — {senses} в инбоксе'**
+  String captureAddedAll(String word, String senses);
+
   /// No description provided for @captureNotInDictionary.
   ///
   /// In ru, this message translates to:
@@ -1030,6 +1042,18 @@ abstract class AppLocalizations {
   /// **'Открыть инбокс'**
   String get reviewOpenInbox;
 
+  /// Starts a second, unscheduled pass over the words today already asked. Offered only once there is something to repeat.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ещё раз'**
+  String get reviewPracticeAgain;
+
+  /// Sits under «Ещё раз». Says the one thing that makes the offer safe to accept: practice writes no FSRS state.
+  ///
+  /// In ru, this message translates to:
+  /// **'Те же слова ещё раз — расписание не изменится.'**
+  String get reviewPracticeHint;
+
   /// No description provided for @reviewModeMix.
   ///
   /// In ru, this message translates to:
@@ -1149,6 +1173,24 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{count, plural, one{Одно пока не улеглось — оно придёт завтра.} few{{count} пока не улеглись — они придут завтра.} many{{count} пока не улеглись — они придут завтра.} other{{count} пока не улеглись — они придут завтра.}}'**
   String reviewSummaryUnsettled(int count);
+
+  /// Headline of a practice run's summary. Deliberately not «вы вернулись к N словам», which is reserved for scheduled reviews.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Вы прошли {count} слово ещё раз.} few{Вы прошли {count} слова ещё раз.} many{Вы прошли {count} слов ещё раз.} other{Вы прошли {count} слова ещё раз.}}'**
+  String reviewSummaryPracticedLine(int count);
+
+  /// The one thing a user repeating a finished session cannot see and needs told: practice writes no FSRS state, so nothing came closer or moved further away.
+  ///
+  /// In ru, this message translates to:
+  /// **'Это была тренировка — расписание не изменилось.'**
+  String get reviewSummaryPracticeNoSchedule;
+
+  /// The practice equivalent of reviewSummaryUnsettled. It must NOT promise «они придут завтра»: a practice answer schedules nothing, so when those words come back is whatever the day's real session decided.
+  ///
+  /// In ru, this message translates to:
+  /// **'{count, plural, one{Одно далось тяжело.} few{{count} дались тяжело.} many{{count} дались тяжело.} other{{count} дались тяжело.}}'**
+  String reviewSummaryPracticeShaky(int count);
 
   /// No description provided for @reviewSummaryNeedsAttention.
   ///

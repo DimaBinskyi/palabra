@@ -144,10 +144,15 @@ void main() {
 
   /// Hands the keyboard back the way iOS itself does, by dragging the page.
   ///
-  /// The capture screen takes focus on arrival, so the launch screen has the
-  /// keyboard up from the first frame and the tab bar is laid out behind it. A
-  /// widget test taps straight through that; a person cannot. Nothing else in
-  /// this file may tap a tab before this has run.
+  /// Whenever the capture field holds focus the tab bar is laid out BEHIND the
+  /// OS keyboard. A widget test taps straight through that; a person cannot, so
+  /// nothing else in this file may tap a tab before this has run.
+  ///
+  /// It is a no-op on the launch frame now, and deliberately: the capture screen
+  /// no longer takes focus on arrival, so the launch screen reaches every tab
+  /// with no recovery gesture at all. The early return is what keeps this a
+  /// statement about the keyboard rather than about when it happens to be up —
+  /// the field still focuses on the way BACK into the tab, and after a save.
   Future<void> dismissKeyboard(WidgetTester tester) async {
     if (keyboardHeight(tester) == 0) return;
     // The body's own scroll view, NOT `find.byType(Scrollable).first`: the first
@@ -365,9 +370,11 @@ void main() {
   testWidgets('the launch screen can reach every other tab', (tester) async {
     await bootSeeded(tester, at: 'tabs');
 
-    // The keyboard is up on arrival — the capture field takes focus — and the
-    // tab bar is laid out behind it. The drag is the recovery gesture; without
-    // it a person on a device cannot reach the other three tabs at all.
+    // The launch screen should need no recovery gesture at all: the capture
+    // field is the destination but does not take focus, so nothing covers the
+    // tab bar. The call is kept rather than deleted because it is the assertion
+    // — if a future change puts the keyboard back on the launch frame, this
+    // drags it away and the `keyboardHeight` check below still has to hold.
     await dismissKeyboard(tester);
     expect(
       keyboardHeight(tester),

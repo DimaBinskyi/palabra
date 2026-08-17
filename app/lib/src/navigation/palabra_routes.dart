@@ -58,7 +58,8 @@ abstract final class PalabraRoutes {
   /// A review session, full screen, deliberately over the tab bar.
   ///
   /// [only] restricts the session to one exercise type — the mode selector on
-  /// «Сегодня», and the opt-in listening drill.
+  /// «Сегодня», and the opt-in listening drill. [practice] runs today's words a
+  /// second time without touching the schedule — «Ещё раз».
   ///
   /// Generic in its result so the caller names the summary type it expects
   /// (`reviewSession<SessionSummary>(context)`): the session controller and the
@@ -67,8 +68,12 @@ abstract final class PalabraRoutes {
   static Future<T?> reviewSession<T extends Object>(
     BuildContext context, {
     ExerciseType? only,
+    bool practice = false,
   }) {
-    return _push<T>(context, (context) => ReviewSessionScreen(only: only));
+    return _push<T>(
+      context,
+      (context) => ReviewSessionScreen(only: only, practice: practice),
+    );
   }
 
   /// The summary of a finished session.

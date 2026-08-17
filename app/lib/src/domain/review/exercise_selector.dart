@@ -18,6 +18,20 @@ class ExerciseSelector {
 
   /// Relative weight of each type at each stage.
   ///
+  /// The shape of the table is the product decision — «a unit being introduced
+  /// leans on recognition; a unit at master is mostly typing and cloze» — but
+  /// the LEAN IS NOT A MONOPOLY, and it used to be. `mcRecognition` held 60 of
+  /// the 90 points at [ExerciseStage.introduce] with typing on 5 and cloze on 0,
+  /// and since a new archive is almost entirely `introduce`, the default mix
+  /// served «выберите перевод» card after card: four buttons, then four buttons,
+  /// then four buttons. Every individual draw was correct and the run was
+  /// monotonous, which is the failure a per-card weighting cannot see.
+  ///
+  /// So recognition still leads where a word is new, and it now leads a field
+  /// rather than owning it: at [ExerciseStage.introduce] the three meaning types
+  /// split roughly 40/30/20 with a slice for cloze, which — with the two dampers
+  /// below — puts two or three DIFFERENT shapes of question in any short run.
+  ///
   /// `conjugationDrill` is 100 everywhere and that is not a thumb on the scale:
   /// a `conjugationForm` unit can be asked as a drill or (rarely) as a cloze
   /// and nothing else, so its weight only ever competes with cloze's.
@@ -29,18 +43,23 @@ class ExerciseSelector {
   /// choosing it in the mode selector, knowingly, and never by accident.
   static const Map<ExerciseStage, Map<ExerciseType, int>> stageWeights = {
     ExerciseStage.introduce: {
-      ExerciseType.mcRecognition: 60,
+      ExerciseType.mcRecognition: 35,
       ExerciseType.mcProduction: 25,
-      ExerciseType.typedProduction: 5,
-      ExerciseType.cloze: 0,
+      ExerciseType.typedProduction: 18,
+      // Non-zero at the first stage now. A cloze is only ever offered when a
+      // sentence containing this exact surface exists, and at every stage below
+      // `master` it is answered by CHOICE (see [inputFor]) — so on a new word it
+      // is recognition in context, which is a fair first question and a
+      // different-looking one.
+      ExerciseType.cloze: 12,
       ExerciseType.conjugationDrill: 100,
       ExerciseType.listening: 0,
     },
     ExerciseStage.consolidate: {
-      ExerciseType.mcRecognition: 35,
-      ExerciseType.mcProduction: 30,
-      ExerciseType.typedProduction: 15,
-      ExerciseType.cloze: 5,
+      ExerciseType.mcRecognition: 22,
+      ExerciseType.mcProduction: 25,
+      ExerciseType.typedProduction: 25,
+      ExerciseType.cloze: 18,
       ExerciseType.conjugationDrill: 100,
       ExerciseType.listening: 0,
     },
@@ -72,10 +91,27 @@ class ExerciseSelector {
   /// questions of the SESSION, whatever the unit.
   ///
   /// A session of nine typed answers in a row is exhausting in a way none of
-  /// the per-unit weights can see.
-  static const double recentPenalty = 0.6;
+  /// the per-unit weights can see. THIS is the damper that makes a run feel
+  /// mixed, and it was too weak to do it: at 0.6 over a two-card window,
+  /// recognition's 60 points at `introduce` still beat the whole rest of the
+  /// table after two recognitions in a row, so the run settled on one shape and
+  /// stayed there.
+  static const double recentPenalty = 0.45;
 
-  static const int recentWindow = 2;
+  /// Applied INSTEAD of [recentPenalty] when the type was the one asked
+  /// immediately before.
+  ///
+  /// Harder than the window penalty because back-to-back is the repetition a
+  /// user actually notices — «опять выберите перевод» is about the previous
+  /// card, not about the distribution over the session. It only ever lowers a
+  /// weight, never to zero: two of a kind in a row is sometimes the right
+  /// question, and a hard ban would make a unit with two eligible types
+  /// alternate mechanically, which is its own kind of predictable.
+  static const double previousPenalty = 0.25;
+
+  /// Questions of session history the damper can see. Three, so a type is
+  /// discouraged for two more cards after the one that used it.
+  static const int recentWindow = 3;
 
   /// Draws a type, or null when [eligible] is empty.
   ///
@@ -110,7 +146,8 @@ class ExerciseSelector {
     if (candidates.isEmpty) return null;
 
     final weights = stageWeights[stage]!;
-    final recent = recentTypes.take(recentWindow).toSet();
+    // Newest first, so `first` is the card immediately before this one.
+    final recent = recentTypes.take(recentWindow).toList();
 
     var total = 0.0;
     final scored = <ExerciseType, double>{};
@@ -118,7 +155,13 @@ class ExerciseSelector {
       var weight = (weights[type] ?? 0).toDouble();
       if (weight > 0) {
         if (type == lastTypeForUnit) weight *= repeatPenalty;
-        if (recent.contains(type)) weight *= recentPenalty;
+        // Exclusive: the two are the same damper at two distances, so a type
+        // that was just asked pays [previousPenalty] and not both.
+        if (recent.isNotEmpty && recent.first == type) {
+          weight *= previousPenalty;
+        } else if (recent.contains(type)) {
+          weight *= recentPenalty;
+        }
       }
       scored[type] = weight;
       total += weight;

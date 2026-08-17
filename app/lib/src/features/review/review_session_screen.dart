@@ -6,8 +6,10 @@ import '../../app.dart';
 import '../../data/db/tables.dart' show ExerciseType, SourceKind;
 import '../../diagnostics/error_log.dart';
 import '../../domain/review/exercise.dart';
+import '../../domain/review/exercise_answer.dart' show AnswerFeedback;
 import '../../l10n/generated/app_localizations.dart';
 import '../../navigation/palabra_routes.dart';
+import '../../platform/answer_sounds.dart';
 import '../../theme/palabra_spacing.dart';
 import '../../ui/palabra_error_view.dart';
 import '../../ui/palabra_scaffold.dart';
@@ -33,11 +35,20 @@ import 'widgets/source_context_card.dart';
 /// The body is an EXHAUSTIVE switch on the sealed [Exercise] with no default,
 /// so a seventh question shape is a compile error rather than a blank screen.
 class ReviewSessionScreen extends StatefulWidget {
-  const ReviewSessionScreen({this.only, this.seed, super.key});
+  const ReviewSessionScreen({
+    this.only,
+    this.practice = false,
+    this.seed,
+    super.key,
+  });
 
   /// Restricts the session to one exercise type — the mode selector on
   /// «Сегодня», and the opt-in listening drill.
   final ExerciseType? only;
+
+  /// «Ещё раз» — today's words again, with nothing written to the schedule.
+  /// See [ReviewSessionController.practice].
+  final bool practice;
 
   /// Pins the option shuffles. Set by tests; null means "seed from the clock".
   final int? seed;
@@ -58,6 +69,15 @@ class _ReviewSessionScreenState extends State<ReviewSessionScreen> {
   /// Units whose leech offer the user has already answered. The offer is made
   /// once per crossing, and acting on it takes it off the screen.
   final Set<String> _leechHandled = {};
+
+  /// The panel the answer sound has already been played for.
+  ///
+  /// Held by IDENTITY, not by unit id or index: the controller notifies for
+  /// several reasons per card — the phase flip before the write, the write
+  /// landing, a leech choice — and a card can be asked twice in one session. One
+  /// `AnswerFeedback` instance is created per answer and never reused, so it is
+  /// the only thing in reach that means «this exact answer».
+  AnswerFeedback? _sounded;
 
   @override
   void didChangeDependencies() {
@@ -91,6 +111,7 @@ class _ReviewSessionScreenState extends State<ReviewSessionScreen> {
           tts: services.tts,
         ),
         only: widget.only,
+        practice: widget.practice,
         seed: widget.seed,
       );
 
@@ -113,7 +134,12 @@ class _ReviewSessionScreenState extends State<ReviewSessionScreen> {
 
   void _onSessionChanged() {
     final controller = _controller;
-    if (controller == null || _leaving) return;
+    if (controller == null) return;
+    // Before the `_leaving` guard: the last answer of a session is followed
+    // immediately by the finished phase, and a sound skipped on the way out
+    // would make exactly one card in every session silent.
+    _playAnswerSound(controller);
+    if (_leaving) return;
     if (controller.phase != SessionPhase.finished) return;
 
     _leaving = true;
@@ -124,6 +150,33 @@ class _ReviewSessionScreenState extends State<ReviewSessionScreen> {
       if (!mounted) return;
       unawaited(PalabraRoutes.showSummary(context, controller.summary));
     });
+  }
+
+  /// Sounds the answer just committed, exactly once.
+  ///
+  /// Driven off the controller's own notifications rather than from the exercise
+  /// widgets, because there are six of those and five ways to answer — a tap, a
+  /// typed string, «Проверить», «Показать ответ», a skip — and each would need
+  /// the same call. The feedback panel is the one place all of them converge.
+  ///
+  /// Two answers deliberately make no sound. A MIS-TAP does not: nothing was
+  /// written, the session has already moved to the next card, and telling
+  /// somebody they were wrong about a card they never read is worse than
+  /// silence. A REJECTED write does not either — the unit was suspended or
+  /// deleted from another screen while the session held it, so there is no
+  /// verdict to sound, which is what the null [DerivedGrade] means here.
+  void _playAnswerSound(ReviewSessionController controller) {
+    final feedback = controller.feedback;
+    if (feedback == null || identical(feedback, _sounded)) return;
+    _sounded = feedback;
+
+    // The same expression `AnswerFeedbackPanel` reads, so the sound and the
+    // panel can never disagree about whether the answer was right.
+    final correct = feedback.result.derived?.isCorrect;
+    if (correct == null) return;
+    unawaited(
+      AnswerSounds.play(correct ? AnswerSound.correct : AnswerSound.wrong),
+    );
   }
 
   // --- the two leech choices -------------------------------------------------

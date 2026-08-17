@@ -110,6 +110,17 @@ void main() {
         find.textContaining(l10n.captureRankInTextbooks(1934)),
         findsOneWidget,
       );
+      // `foro` ships six usable senses, which is exactly why it is the fixture:
+      // this is the state the per-sense choice serves badly, so the bulk action
+      // is part of the layout being photographed. A single-sense word is not
+      // offered it at all.
+      //
+      // Only at 1x: at the accessibility scales six senses no longer fit, the
+      // button is below the fold, and a `ListView` does not build what it does
+      // not show — so this asserts it exactly where the golden shows it.
+      if (scale == 1) {
+        expect(find.text(l10n.captureAddAllSenses(6)), findsOneWidget);
+      }
 
       await expectLater(
         find.byType(MaterialApp),

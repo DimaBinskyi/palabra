@@ -101,10 +101,25 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
             style: PalabraTypography.gloss,
           ),
 
+          // A practice run wrote no schedule, so it must not promise one. «Они
+          // придут завтра» is a statement about FSRS state that a second pass
+          // never touched; when those words come back was decided by the day's
+          // real session, and saying otherwise here would be the app inventing a
+          // schedule out of a drill.
+          if (summary.isPractice) ...[
+            const SizedBox(height: PalabraSpacing.sm),
+            Text(
+              l10n.reviewSummaryPracticeNoSchedule,
+              style: PalabraTypography.label,
+            ),
+          ],
+
           if (summary.toRevisit.isNotEmpty) ...[
             const SizedBox(height: PalabraSpacing.sm),
             Text(
-              l10n.reviewSummaryUnsettled(summary.toRevisit.length),
+              summary.isPractice
+                  ? l10n.reviewSummaryPracticeShaky(summary.toRevisit.length)
+                  : l10n.reviewSummaryUnsettled(summary.toRevisit.length),
               style: PalabraTypography.gloss,
             ),
             const SizedBox(height: PalabraSpacing.lg),
@@ -144,7 +159,8 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
           // deliberate. Suppressed when the mode served NOTHING: the headline
           // above has already said exactly that, and «2 пропущено» under «ничего
           // не подошло» is the same sentence twice.
-          if (summary.excludedByMode > 0 && summary.reviewed > 0) ...[
+          if (summary.excludedByMode > 0 &&
+              (summary.reviewed > 0 || summary.practiced > 0)) ...[
             const SizedBox(height: PalabraSpacing.sm),
             Text(
               l10n.reviewSummaryExcluded(summary.excludedByMode),
@@ -167,15 +183,25 @@ class _ReviewSummaryScreenState extends State<ReviewSummaryScreen> {
 
   /// The one sentence at the top: what this session was.
   ///
-  /// Three cases, and the middle one is the one that was missing. A session
-  /// that graded nothing is either a day with nothing due (say so) or a MODE
-  /// with nothing to ask (say that instead) — and the difference matters,
+  /// Four cases, and the two middle ones are the ones that were missing. A
+  /// session that graded nothing is either a day with nothing due (say so) or a
+  /// MODE with nothing to ask (say that instead) — and the difference matters,
   /// because in the second case «Сегодня» is still holding every one of those
   /// words and one tap on another chip will serve them.
+  ///
+  /// A PRACTICE run gets its own sentence for the same class of reason:
+  /// «вы вернулись к 12 словам» is a claim about twelve reviews, and a second
+  /// pass performed none — see [SessionSummary.practiced].
   String _headline(AppLocalizations l10n, SessionSummary summary) {
+    if (summary.isPractice && summary.practiced > 0) {
+      return l10n.reviewSummaryPracticedLine(summary.practiced);
+    }
     if (summary.reviewed > 0) {
       return l10n.reviewSummaryReturnedLine(summary.reviewed);
     }
+    // A practice run that asked nothing falls through to the same two sentences
+    // as a session that asked nothing, and for the same reason: the interesting
+    // distinction is «nothing to ask» versus «nothing this MODE can ask».
     return summary.excludedByMode > 0
         ? l10n.reviewSummaryModeEmpty
         : l10n.reviewNothingDueEver;

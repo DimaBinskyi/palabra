@@ -208,6 +208,18 @@ class _ReviewHomeScreenState extends State<ReviewHomeScreen> {
     PalabraRoutes.reviewSession<SessionSummary>(context, only: _mode),
   );
 
+  /// «Ещё раз» — today's words again, with the schedule left alone.
+  ///
+  /// The pinned mode is carried through: a user who wants to drill typing on
+  /// words they have already seen today is the exact person this button is for.
+  void _startPractice() => unawaited(
+    PalabraRoutes.reviewSession<SessionSummary>(
+      context,
+      only: _mode,
+      practice: true,
+    ),
+  );
+
   List<ExerciseType?> get _modes => [
     ...ReviewHomeScreen.modes,
     if (_listeningOffered) ExerciseType.listening,
@@ -274,6 +286,33 @@ class _ReviewHomeScreenState extends State<ReviewHomeScreen> {
                     ),
                 ],
               ),
+            ],
+
+            // Offered in BOTH states, and that is the point. With a session
+            // still waiting it is a second helping; with the day finished it is
+            // the way out of what «На сегодня всё» used to be — a dead end that
+            // told a user with fifteen spare minutes to come back tomorrow.
+            //
+            // It is a text button under the empty state's own sentence rather
+            // than a second primary action, because the schedule is still the
+            // thing being respected: the day really is clear, and this is
+            // deliberately extra.
+            if (overview.practiceSize > 0) ...[
+              SizedBox(
+                height: overview.isEmpty
+                    ? PalabraSpacing.xl
+                    : PalabraSpacing.xxl,
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _startPractice,
+                  child: Text(l10n.reviewPracticeAgain),
+                ),
+              ),
+              // Said every time, because it is the only reason accepting this
+              // offer is free — and a user cannot see that nothing was written.
+              Text(l10n.reviewPracticeHint, style: PalabraTypography.label),
             ],
 
             const SizedBox(height: PalabraSpacing.xxl),

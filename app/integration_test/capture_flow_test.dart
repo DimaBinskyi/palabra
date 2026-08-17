@@ -131,16 +131,44 @@ void main() {
     (tester) async {
       await boot(tester, at: 'reachability');
 
-      // The field takes focus on arrival — that is the launch promise — so the
-      // OS keyboard is up and Flutter's Scaffold leaves the tab bar underneath
-      // it. Measured on an iPhone 17 Pro: keyboard from y=566, tab bar at
-      // 810–874. Nothing on this screen used to dismiss it, so «Сегодня»,
-      // «Инбокс» and «Словарь» could not be seen or tapped at all.
+      // NOTHING owns the keyboard on arrival, and that is now the first half of
+      // the fix. The capture field is the launch DESTINATION, not a focused
+      // cursor: the app used to open with the OS keyboard already up, and
+      // Flutter's Scaffold lays the tab bar out underneath it — measured on an
+      // iPhone 17 Pro, keyboard from y=566 with the tab bar at 810–874 — so
+      // «Сегодня», «Инбокс» and «Словарь» could not be seen or tapped at all on
+      // the very first screen of the app.
+      expect(
+        fieldHasFocus(tester),
+        isFalse,
+        reason: 'the app opened behind a keyboard nobody asked for',
+      );
+      expect(
+        keyboardHeight(tester),
+        0,
+        reason: 'the OS keyboard is up on the launch frame',
+      );
+      await tester.tap(find.text('Инбокс').first, warnIfMissed: false);
+      await settle(tester, frames: 20);
+      expect(
+        find.text('Разобрать всё'),
+        findsWidgets,
+        reason: 'the tab bar is not usable from a freshly launched app',
+      );
+      await tester.tap(find.text('Слово').first, warnIfMissed: false);
+      await settle(tester, frames: 20);
+
+      // The second half. Once the user DOES ask for the keyboard — which is the
+      // whole point of this screen — the tab bar goes behind it again, and the
+      // one gesture an iPhone user has for that has to work.
+      await tester.tap(find.byType(TextField).first, warnIfMissed: false);
+      await settle(tester, frames: 20);
       expect(
         fieldHasFocus(tester),
         isTrue,
-        reason: 'the capture field must own the keyboard on arrival',
+        reason: 'tapping the capture field did not focus it',
       );
+
       final covered = keyboardHeight(tester);
       final bar = tester.getRect(find.byType(NavigationBar));
       final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;

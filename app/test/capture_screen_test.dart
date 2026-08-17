@@ -197,6 +197,49 @@ void main() {
       },
     );
 
+    testWidgets('every meaning of a word can be taken in one action', (
+      tester,
+    ) async {
+      await pump(tester);
+      // `ir` ships three usable senses — «идти», «ехать», «собираться» — which
+      // is the case the per-sense choice serves badly: a user taking the verb on
+      // deliberately wants all three, and used to have to look the word up
+      // three times to get them.
+      await type(tester, 'ir');
+
+      expect(find.text('идти'), findsOneWidget);
+      expect(find.text(l10n.captureAddAllSenses(3)), findsOneWidget);
+
+      await tester.tap(find.text(l10n.captureAddAllSenses(3)));
+      await settle(tester);
+
+      final saved = await units();
+      expect(saved, hasLength(3));
+      expect(saved.map((unit) => unit.kind).toSet(), {UnitKind.sense});
+      // Three DISTINCT senses, not the same one three times.
+      expect(saved.map((unit) => unit.senseId).toSet(), hasLength(3));
+      // Capture is not promotion, in bulk exactly as much as one at a time.
+      expect(saved.map((unit) => unit.status).toSet(), {UnitStatus.inbox});
+
+      expect(
+        find.text(l10n.captureAddedAll('ir', l10n.sensesCount(3))),
+        findsOneWidget,
+      );
+      await shutdown(tester);
+    });
+
+    testWidgets('a one-meaning word is offered no bulk action', (tester) async {
+      await pump(tester);
+      // `casa` ships one sense, so the button and the tile would do the same
+      // thing — and two ways to perform one action is how a screen this small
+      // stops being obvious.
+      await type(tester, 'casa');
+
+      expect(find.text('дом'), findsOneWidget);
+      expect(find.text(l10n.captureAddAllSenses(1)), findsNothing);
+      await shutdown(tester);
+    });
+
     testWidgets('capturing a verb creates ZERO conjugation units', (
       tester,
     ) async {
@@ -569,8 +612,30 @@ void main() {
   });
 
   group('focus', () {
-    testWidgets('is taken on arrival', (tester) async {
+    testWidgets('is NOT taken on launch', (tester) async {
+      // The capture tab is the launch destination, and that is exactly why it
+      // must not grab the keyboard: opening the app puts a keyboard over half
+      // the screen before the user has decided whether they came to catch a
+      // word or to check «Сегодня». The field is one tap away either way.
       await pump(tester);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText).first)
+            .focusNode
+            .hasFocus,
+        isFalse,
+      );
+      await shutdown(tester);
+    });
+
+    testWidgets('is taken on the edge back into the tab', (tester) async {
+      // The other half of the rule above: coming BACK to Слово is an explicit
+      // "I want to add a word", so the field is ready without a tap. The shell
+      // drops focus on every tab switch, which is what makes this an edge.
+      await pump(tester, selectedTab: HomeShell.inboxTab);
+      await pump(tester);
+      await pump(tester);
+
       expect(
         tester
             .widget<EditableText>(find.byType(EditableText).first)

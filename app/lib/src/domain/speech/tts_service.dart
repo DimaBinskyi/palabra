@@ -27,11 +27,13 @@ class TtsService {
     TtsEngine? engine,
     bool? androidProbe,
     this.probeTimeout = const Duration(seconds: 3),
-    this.speechRate = 0.45,
+    double? speechRate,
   }) : _engine = engine ?? FlutterTtsEngine(),
        // `Platform.isAndroid` is read once, here, so tests can drive both
        // branches of the probe below without faking dart:io.
-       _androidProbe = androidProbe ?? Platform.isAndroid;
+       _androidProbe = androidProbe ?? Platform.isAndroid,
+       speechRate =
+           speechRate ?? rateFor(android: androidProbe ?? Platform.isAndroid);
 
   /// Tags tried in order before falling back to whatever the engine lists.
   ///
@@ -64,9 +66,34 @@ class TtsService {
   /// rather than a frozen screen.
   final Duration probeTimeout;
 
-  /// Slower than the platform default (0.5), which reads a foreign word too
-  /// fast to imitate. Learners need to hear the syllables, not the sentence.
+  /// How fast the voice reads, on whichever scale this platform uses.
+  ///
+  /// Slower than the platform default, because a foreign word read at
+  /// conversational speed cannot be imitated: a learner needs to hear the
+  /// syllables, not the sentence. See [iosSpeechRate] and [androidSpeechRate] —
+  /// the two numbers are not comparable, which is the whole reason both exist.
   final double speechRate;
+
+  /// **The two scales are different, and mixing them up is silent.**
+  ///
+  /// flutter_tts 4.2.5 passes the value straight through to the platform, and
+  /// the platforms disagree about what 1.0 means: on iOS the rate is
+  /// `AVSpeechUtterance.rate`, where 0.5 is `AVSpeechUtteranceDefaultSpeechRate`
+  /// and 1.0 is the fastest speech the synthesiser will produce; on Android it
+  /// is `TextToSpeech.setSpeechRate`, where **1.0 is normal** and 0.5 is already
+  /// half speed. One shared constant is therefore either barely slower than
+  /// default (iOS) or a drawl (Android), depending on which platform it was
+  /// tuned on.
+  ///
+  /// Both values below are "clearly slower than a native speaker, still one
+  /// word rather than separate syllables": ~76% of default on iOS, 70% of
+  /// normal on Android.
+  static const iosSpeechRate = 0.38;
+  static const androidSpeechRate = 0.7;
+
+  /// The default [speechRate] for a platform. See [iosSpeechRate].
+  static double rateFor({required bool android}) =>
+      android ? androidSpeechRate : iosSpeechRate;
 
   Future<bool>? _probe;
   String? _language;

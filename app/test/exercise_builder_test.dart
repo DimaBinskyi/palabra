@@ -562,9 +562,15 @@ void main() {
   });
 
   test('the stage a unit is at drives what it is asked', () {
-    // Fresh units skew to recognition; mastered ones to production. This is the
-    // one place the weight table meets a real candidate.
+    // Fresh units skew to multiple choice; mastered ones to production. This is
+    // the one place the weight table meets a real candidate.
+    //
+    // «Skew», not «is»: a fresh archive is almost entirely `introduce`, so a
+    // stage that answered multiple choice four times out of five made the whole
+    // default mix read as a single exercise. Typing and cloze therefore carry
+    // real weight here now, and both halves are asserted below.
     var recognitionAtIntroduce = 0;
+    var producedAtIntroduce = 0;
     var producedAtMaster = 0;
 
     for (var index = 0; index < 300; index++) {
@@ -579,6 +585,10 @@ void main() {
       if (fresh.type == ExerciseType.mcRecognition ||
           fresh.type == ExerciseType.mcProduction) {
         recognitionAtIntroduce++;
+      }
+      if (fresh.type == ExerciseType.typedProduction ||
+          fresh.type == ExerciseType.cloze) {
+        producedAtIntroduce++;
       }
 
       final mastered = built(
@@ -598,7 +608,12 @@ void main() {
       }
     }
 
-    expect(recognitionAtIntroduce / 300, greaterThanOrEqualTo(0.80));
+    // Still the majority at introduce...
+    expect(recognitionAtIntroduce / 300, greaterThanOrEqualTo(0.55));
+    // ...and still leaving a fifth of a fresh session for the other two shapes,
+    // which is what stops «Микс» from being one exercise with four buttons.
+    expect(producedAtIntroduce / 300, greaterThan(0.20));
+
     expect(producedAtMaster / 300, greaterThanOrEqualTo(0.60));
   });
 }

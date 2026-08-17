@@ -306,6 +306,107 @@ class ReviewQueue {
     return entries;
   }
 
+  /// The words this review day has ALREADY asked about, for a second run.
+  ///
+  /// «Сегодня» serves each word once a day, which is what spaced repetition
+  /// means and is exactly right for the schedule — and wrong as the whole of
+  /// what a user may do in a day. Someone with fifteen minutes and a finished
+  /// session had nothing to open; «На сегодня всё» was a dead end rather than a
+  /// statement about the schedule.
+  ///
+  /// So this is the OTHER queue, and it is deliberately not «everything active»:
+  /// the ask is the same words again, so the set is the ones today already
+  /// asked, whatever grade they got. It follows that the button offering it
+  /// cannot exist before the day's first answer, which is correct — «ещё раз»
+  /// needs a first time.
+  ///
+  /// **Nothing here schedules.** The caller runs the session with
+  /// `practice: true`, every answer lands as `ReviewWrite.logged`, and FSRS is
+  /// not called — see [ReviewRepository.recordAnswer]. That is what makes a
+  /// second run free: `due_at`, `reps`, `stability` and the introduction budget
+  /// are all untouched, so practising cannot bring a word forward, push it away
+  /// or spend tomorrow's pace.
+  ///
+  /// Ordered by ascending retrievability — most at-risk first — rather than by
+  /// tier: every unit here has already been answered today, so the tiers say
+  /// nothing, while «which of these is closest to being forgotten» is the only
+  /// ranking a practice run can be judged by.
+  Future<List<QueueEntry>> practiceEntries({int? limit}) async {
+    final cap =
+        limit ??
+        (await _settings())?.dailyReviewLimit ??
+        defaultDailyReviewLimit;
+    if (cap <= 0) return const [];
+
+    final u = _db.learningUnits;
+    final s = _db.senses;
+    final f = _db.conjugationForms;
+    final p = _db.phrases;
+    final l = _db.lemmas;
+    final r = _db.reviewLogs;
+
+    final now = scheduler.clock.nowUtc();
+    final day = ReviewDay.of(now, cutoffHour: scheduler.dayCutoffHour);
+    final lemmaKey = coalesce([s.lemmaId, f.lemmaId, p.headLemmaId]);
+
+    // A SET of unit ids, not a join: a word asked three times today — once off
+    // the queue and twice more as requeues — is one card to practise, and
+    // joining the log table would return it three times.
+    final askedToday = _db.selectOnly(r)
+      ..addColumns([r.learningUnitId])
+      ..where(
+        alive(r) &
+            r.reviewedAt.isBiggerOrEqualValue(day.startMs) &
+            r.reviewedAt.isSmallerThanValue(day.endMs),
+      );
+
+    final query =
+        _db.select(u).join([
+            leftOuterJoin(s, s.id.equalsExp(u.senseId) & alive(s)),
+            leftOuterJoin(f, f.id.equalsExp(u.conjugationFormId) & alive(f)),
+            leftOuterJoin(p, p.id.equalsExp(u.phraseId) & alive(p)),
+            leftOuterJoin(l, l.id.equalsExp(lemmaKey) & alive(l)),
+          ])
+          ..addColumns([lemmaKey])
+          ..where(
+            _targetIsLive() &
+                inDictionary(u) &
+                u.id.isInQuery(askedToday),
+          );
+
+    final entries = <QueueEntry>[];
+    for (final row in await query.get()) {
+      final unit = row.readTable(u);
+      entries.add(
+        QueueEntry(
+          unitId: unit.id,
+          state: unit.fsrsState,
+          // A practice card's position is never read as a schedule, and a unit
+          // answered today always has a `due_at`. Zero is only a tiebreak.
+          dueAt: unit.dueAt ?? 0,
+          siblingKey: row.read(lemmaKey),
+          frequencyRank: row.readTableOrNull(l)?.frequencyRank,
+          retrievability: scheduler.retrievability(
+            FsrsMemory.fromRow(unit),
+            at: now,
+          ),
+        ),
+      );
+    }
+
+    entries.sort((a, b) {
+      final byRisk = a.retrievability.compareTo(b.retrievability);
+      return byRisk != 0 ? byRisk : a.unitId.compareTo(b.unitId);
+    });
+
+    // Spacing still applies, and for the original reason: back to back, a
+    // verb's sense unit gives every one of its conjugation forms away.
+    return spaceSiblings(
+      entries.take(cap).toList(),
+      minGap: siblingMinGap,
+    );
+  }
+
   /// Sorts after every real rank, so an unranked word falls to the BOTTOM of a
   /// frequency tie instead of to the top, which is what a raw NULL would do in
   /// SQLite's ordering. Mirrors the `unranked` sentinel in [orderTiers].

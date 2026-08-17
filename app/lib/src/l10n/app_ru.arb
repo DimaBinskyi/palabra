@@ -90,6 +90,27 @@
     "description": "Optional one-line provenance field. With media capture cut, this is the only thing keeping Sources non-empty — and it is the best cloze source we have."
   },
   "captureChooseSense": "ЗНАЧЕНИЕ — ВЫБЕРИТЕ ТО, ЧТО ВЫ ВСТРЕТИЛИ",
+  "captureAddAllSenses": "{count, plural, one{Добавить значение} few{Добавить все {count} значения} many{Добавить все {count} значений} other{Добавить все {count} значения}}",
+  "@captureAddAllSenses": {
+    "description": "Takes every usable sense of the looked-up word at once, instead of the one the user met. Offered only when the word has more than one.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "captureAddedAll": "«{word}» — {senses} в инбоксе",
+  "@captureAddedAll": {
+    "description": "Confirms a bulk sense capture. `senses` is already a pluralised phrase from sensesCount, so the word itself stays quotable.",
+    "placeholders": {
+      "word": {"type": "String"},
+      "senses": {"type": "String"}
+    }
+  },
+  "sensesCount": "{count, plural, one{{count} значение} few{{count} значения} many{{count} значений} other{{count} значения}}",
+  "@sensesCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "captureNotInDictionary": "НЕТ В СЛОВАРЕ — НАПИШИТЕ ПЕРЕВОД САМИ",
   "captureSaveToInbox": "Сохранить в инбокс",
   "captureVerbHint": "формы presente появятся, когда вы отправите глагол в словарь",
@@ -498,6 +519,14 @@
   "reviewNothingDueEver": "На сегодня всё.",
   "reviewNothingActive": "Пока нечего повторять — отберите слова из инбокса.",
   "reviewOpenInbox": "Открыть инбокс",
+  "reviewPracticeAgain": "Ещё раз",
+  "@reviewPracticeAgain": {
+    "description": "Starts a second, unscheduled pass over the words today already asked. Offered only once there is something to repeat."
+  },
+  "reviewPracticeHint": "Те же слова ещё раз — расписание не изменится.",
+  "@reviewPracticeHint": {
+    "description": "Sits under «Ещё раз». Says the one thing that makes the offer safe to accept: practice writes no FSRS state."
+  },
   "reviewModeMix": "Микс по умолчанию",
   "reviewModeRecognition": "Узнавание",
   "reviewModeProduction": "Ввод",
@@ -536,6 +565,24 @@
   },
   "reviewSummaryUnsettled": "{count, plural, one{Одно пока не улеглось — оно придёт завтра.} few{{count} пока не улеглись — они придут завтра.} many{{count} пока не улеглись — они придут завтра.} other{{count} пока не улеглись — они придут завтра.}}",
   "@reviewSummaryUnsettled": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "reviewSummaryPracticedLine": "{count, plural, one{Вы прошли {count} слово ещё раз.} few{Вы прошли {count} слова ещё раз.} many{Вы прошли {count} слов ещё раз.} other{Вы прошли {count} слова ещё раз.}}",
+  "@reviewSummaryPracticedLine": {
+    "description": "Headline of a practice run's summary. Deliberately not «вы вернулись к N словам», which is reserved for scheduled reviews.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "reviewSummaryPracticeNoSchedule": "Это была тренировка — расписание не изменилось.",
+  "@reviewSummaryPracticeNoSchedule": {
+    "description": "The one thing a user repeating a finished session cannot see and needs told: practice writes no FSRS state, so nothing came closer or moved further away."
+  },
+  "reviewSummaryPracticeShaky": "{count, plural, one{Одно далось тяжело.} few{{count} дались тяжело.} many{{count} дались тяжело.} other{{count} дались тяжело.}}",
+  "@reviewSummaryPracticeShaky": {
+    "description": "The practice equivalent of reviewSummaryUnsettled. It must NOT promise «они придут завтра»: a practice answer schedules nothing, so when those words come back is whatever the day's real session decided.",
     "placeholders": {
       "count": {"type": "int"}
     }

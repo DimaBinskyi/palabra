@@ -157,16 +157,23 @@ void main() {
   );
 
   group('shell', () {
-    testWidgets('opens on Слово with the field focused', (tester) async {
+    testWidgets('opens on Слово, and does not open the keyboard', (
+      tester,
+    ) async {
       await pumpShell(tester);
 
       expect(find.byType(CaptureScreen), findsOneWidget);
-      // The launch destination is a focused cursor, unconditionally: the
-      // product's benchmark is that catching a word beats opening Apple Notes.
+      // The launch destination is the capture field — the product's benchmark is
+      // that catching a word beats opening Apple Notes — but it is NOT a focused
+      // cursor. Being the destination is what makes capture fast; opening the
+      // keyboard over a screen nobody has looked at yet only makes it loud, and
+      // half the screen disappears before the user has decided whether they came
+      // to catch a word or to check «Сегодня». Focus is taken on the way BACK
+      // into the tab, and after a save. See `CaptureScreen._syncWithShell`.
       final field = tester.widget<EditableText>(
         find.byType(EditableText).first,
       );
-      expect(field.focusNode.hasFocus, isTrue);
+      expect(field.focusNode.hasFocus, isFalse);
 
       // Nothing else has been built yet. `captureEmptyTitle` is the Словарь
       // tab's empty state; the capture screen renders its own two-line string.

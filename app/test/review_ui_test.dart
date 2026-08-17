@@ -21,6 +21,7 @@ import 'package:palabra/src/features/review/widgets/accent_key_row.dart';
 import 'package:palabra/src/features/review/widgets/source_context_card.dart';
 import 'package:palabra/src/l10n/generated/app_localizations.dart';
 import 'package:palabra/src/l10n/generated/app_localizations_ru.dart';
+import 'package:palabra/src/platform/answer_sounds.dart';
 import 'package:palabra/src/theme/palabra_theme.dart';
 import 'package:palabra/src/ui/spanish_text.dart';
 import 'package:path/path.dart' as p;
@@ -160,6 +161,41 @@ void main() {
         (await services.settings.read()).reviewExerciseType,
         ExerciseType.conjugationDrill,
       );
+      await shutdown(tester);
+    });
+
+    testWidgets('«Ещё раз» appears only once the day has asked something', (
+      tester,
+    ) async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+
+      // Nothing answered yet, so there is nothing to repeat and the offer would
+      // open an empty session.
+      await tester.pumpWidget(host(const ReviewHomeScreen()));
+      await settle(tester);
+      expect(find.text(l10n.actionStart), findsOneWidget);
+      expect(find.text(l10n.reviewPracticeAgain), findsNothing);
+      await shutdown(tester);
+
+      // Answer it, through the real screen and the real write path.
+      await openSession(tester, only: ExerciseType.mcRecognition);
+      clock.advance(const Duration(seconds: 2));
+      await tester.tap(find.text('дом'));
+      await settle(tester);
+      await shutdown(tester);
+
+      await tester.pumpWidget(host(const ReviewHomeScreen()));
+      await settle(tester);
+
+      // The day is genuinely clear — that sentence stays true and is still the
+      // headline. «Ещё раз» is the way back in beside it, which is what
+      // «На сегодня всё» used to lack: a user with fifteen spare minutes was
+      // told to come back tomorrow.
+      expect(find.text(l10n.actionStart), findsNothing);
+      expect(find.text(l10n.reviewPracticeAgain), findsOneWidget);
+      // And the reason accepting it is free, said every time, because nobody can
+      // see that nothing was written.
+      expect(find.text(l10n.reviewPracticeHint), findsOneWidget);
       await shutdown(tester);
     });
 
@@ -412,6 +448,87 @@ void main() {
   // -------------------------------------------------------------------------
   // Chrome, feedback and the leech offer
   // -------------------------------------------------------------------------
+
+  group('answer sounds', () {
+    /// What the screen asked the platform to play, in order.
+    ///
+    /// Captured through `AnswerSounds.debugPlayer` rather than a mock
+    /// method-channel handler, because `play` short-circuits off iOS and Android
+    /// — so on the machine this test runs on the channel is never invoked at all
+    /// and a handler would observe nothing.
+    late List<AnswerSound> played;
+
+    setUp(() {
+      played = [];
+      AnswerSounds.debugPlayer = (sound) async => played.add(sound);
+    });
+
+    tearDown(() => AnswerSounds.debugPlayer = null);
+
+    testWidgets('a right answer plays the right sound', (tester) async {
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await openSession(tester, only: ExerciseType.mcRecognition);
+
+      clock.advance(const Duration(seconds: 2));
+      await tester.tap(find.text('дом'));
+      await settle(tester);
+
+      expect(played, [AnswerSound.correct]);
+      await shutdown(tester);
+    });
+
+    testWidgets('a wrong one plays the other', (tester) async {
+      // «Показать ответ» rather than a tapped distractor: it is the one way to
+      // fail a card that does not depend on which options the seeded shuffle
+      // drew, and it grades `again` exactly as a wrong tap does.
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await openSession(tester, only: ExerciseType.mcRecognition);
+
+      clock.advance(const Duration(seconds: 3));
+      await tester.tap(find.text(l10n.reviewRevealAnswer).first);
+      await settle(tester);
+
+      expect((await logs()).single.isCorrect, isFalse);
+      expect(played, [AnswerSound.wrong]);
+      await shutdown(tester);
+    });
+
+    testWidgets('one sound per answer, however often the screen rebuilds', (
+      tester,
+    ) async {
+      // The controller notifies several times per card — the phase flip before
+      // the write, the write landing — and the panel stays on screen across any
+      // number of frames. A sound per notification would machine-gun.
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await openSession(tester, only: ExerciseType.mcRecognition);
+
+      clock.advance(const Duration(seconds: 2));
+      await tester.tap(find.text('дом'));
+      await settle(tester);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(played, hasLength(1));
+      await shutdown(tester);
+    });
+
+    testWidgets('a mis-tap is silent — it was never an answer', (tester) async {
+      // Under 350ms nothing is written, the session requeues and moves on, and
+      // telling somebody they were wrong about a card they never read is worse
+      // than saying nothing.
+      await deck.senseUnit(id: 'u1', word: 'casa', gloss: 'дом');
+      await deck.senseUnit(id: 'u2', word: 'libro', gloss: 'книга');
+      await openSession(tester, only: ExerciseType.mcRecognition);
+
+      clock.advance(const Duration(milliseconds: 100));
+      await tester.tap(find.text('дом'));
+      await settle(tester);
+
+      expect(await logs(), isEmpty, reason: 'a mis-tap writes nothing');
+      expect(played, isEmpty);
+      await shutdown(tester);
+    });
+  });
 
   group('the session', () {
     testWidgets('the progress line carries no number, no timer, no percent', (

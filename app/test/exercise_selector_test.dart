@@ -103,25 +103,36 @@ void main() {
   });
 
   group('the weighted draw', () {
-    test('an introduce unit is overwhelmingly multiple choice', () {
+    test('an introduce unit leads with recognition without monopolising', () {
       final counts = tally(
         eligible: meaningTypes,
         stage: ExerciseStage.introduce,
       );
-      final mc =
-          (counts[ExerciseType.mcRecognition] ?? 0) +
-          (counts[ExerciseType.mcProduction] ?? 0);
 
-      expect(mc / 1000, greaterThanOrEqualTo(0.80));
-      // Recognition is the gentlest question there is, so it carries most of
-      // the weight at the stage where the word is new.
+      // Recognition is the gentlest question there is, so it still leads at the
+      // stage where the word is new.
       expect(
         counts[ExerciseType.mcRecognition],
         greaterThan(counts[ExerciseType.mcProduction]!),
       );
-      // Cloze is weight 0 here and only reachable through the uniform floor,
-      // which this set does not trigger.
-      expect(counts[ExerciseType.cloze] ?? 0, 0);
+
+      // But it leads a FIELD. This is the regression that made the default mix
+      // feel like one exercise: recognition used to hold 60 of the stage's 90
+      // points with typing on 5 and cloze on 0, and a new archive is almost
+      // entirely `introduce`, so «выберите перевод» arrived card after card.
+      expect(counts[ExerciseType.mcRecognition]! / 1000, lessThan(0.45));
+
+      // Every shape is reachable on a brand-new word — typing and cloze
+      // included, and cloze on a real weight rather than only through the
+      // uniform floor.
+      for (final type in meaningTypes) {
+        expect(
+          counts[type] ?? 0,
+          greaterThan(0),
+          reason: '$type is never drawn at introduce',
+        );
+      }
+      expect(counts[ExerciseType.typedProduction]! / 1000, greaterThan(0.10));
     });
 
     test('a master unit is overwhelmingly production', () {
@@ -183,27 +194,46 @@ void main() {
       expect(after, greaterThan(0));
     });
 
-    test('a type seen in the last two questions is damped more gently', () {
-      final plain = tally(
+    test('the session damper is hardest on the card just asked', () {
+      Map<ExerciseType, int> withHistory(List<ExerciseType> recent) => tally(
         eligible: meaningTypes,
         stage: ExerciseStage.consolidate,
-      );
-      final damped = tally(
-        eligible: meaningTypes,
-        stage: ExerciseStage.consolidate,
-        recentTypes: [ExerciseType.mcRecognition, ExerciseType.mcProduction],
+        recentTypes: recent,
       );
 
+      final plain = withHistory(const []);
+      // Newest first, so recognition is the PREVIOUS card here...
+      final previous = withHistory([ExerciseType.mcRecognition]);
+      // ...and two cards back here.
+      final older = withHistory([
+        ExerciseType.mcProduction,
+        ExerciseType.mcRecognition,
+      ]);
+
+      // Back-to-back is the repetition a user actually notices, so it is damped
+      // hardest — and the older occurrence is damped too, just less.
       expect(
-        damped[ExerciseType.mcRecognition]!,
+        previous[ExerciseType.mcRecognition]!,
+        lessThan(older[ExerciseType.mcRecognition]!),
+      );
+      expect(
+        older[ExerciseType.mcRecognition]!,
         lessThan(plain[ExerciseType.mcRecognition]!),
       );
-      // The window really is two, and nothing older reaches it: appending a
-      // third type changes not one of the thousand draws.
+      // Never zero: a repeat is sometimes the right question, and a hard ban
+      // would make a two-type unit alternate mechanically.
+      expect(previous[ExerciseType.mcRecognition], greaterThan(0));
+    });
+
+    test('the window is three questions, and nothing older reaches it', () {
       final window = tally(
         eligible: meaningTypes,
         stage: ExerciseStage.consolidate,
-        recentTypes: [ExerciseType.mcProduction, ExerciseType.typedProduction],
+        recentTypes: [
+          ExerciseType.mcProduction,
+          ExerciseType.typedProduction,
+          ExerciseType.cloze,
+        ],
       );
       final beyondWindow = tally(
         eligible: meaningTypes,
@@ -211,10 +241,61 @@ void main() {
         recentTypes: [
           ExerciseType.mcProduction,
           ExerciseType.typedProduction,
+          ExerciseType.cloze,
+          // A fourth card back. Outside the window, so not one of the thousand
+          // draws may differ.
           ExerciseType.mcRecognition,
         ],
       );
       expect(beyondWindow, window);
+    });
+
+    test('a run of one unit type serves several shapes, not one', () {
+      // THE PROPERTY THE PER-CARD WEIGHTS CANNOT STATE. Every individual draw
+      // was already correct when the default mix felt like a single exercise;
+      // what was wrong was the RUN. So this simulates the session loop — the
+      // selector fed the tail of its own output, exactly as
+      // `ReviewSessionController._buildCurrent` feeds it — and asserts on the
+      // sequence.
+      const cardsPerRun = 8;
+      var runsWithThreeShapes = 0;
+      var backToBack = 0;
+      var adjacentPairs = 0;
+
+      for (var seed = 0; seed < 300; seed++) {
+        final random = Random(seed);
+        final drawn = <ExerciseType>[];
+        final recent = <ExerciseType>[];
+
+        for (var card = 0; card < cardsPerRun; card++) {
+          final type = selector.select(
+            eligible: meaningTypes,
+            // A fresh archive is almost entirely this stage, which is why it is
+            // the one that has to be varied.
+            stage: ExerciseStage.introduce,
+            random: random,
+            recentTypes: recent,
+          )!;
+          drawn.add(type);
+          recent.insert(0, type);
+          if (recent.length > ExerciseSelector.recentWindow) {
+            recent.removeLast();
+          }
+        }
+
+        if (drawn.toSet().length >= 3) runsWithThreeShapes++;
+        for (var i = 1; i < drawn.length; i++) {
+          adjacentPairs++;
+          if (drawn[i] == drawn[i - 1]) backToBack++;
+        }
+      }
+
+      // Eight cards, at least three different shapes, nearly always.
+      expect(runsWithThreeShapes / 300, greaterThan(0.90));
+      // And the same question twice running is the exception rather than the
+      // rule. Under the old weights and the old damper this ran near one pair
+      // in two.
+      expect(backToBack / adjacentPairs, lessThan(0.20));
     });
   });
 
