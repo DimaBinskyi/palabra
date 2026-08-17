@@ -61,7 +61,8 @@ verification pass (a second agent re-checks every row; disagreements go to a thi
 | File | Contents | Notes |
 |---|---|---|
 | `ai_levels.tsv` | lemma → A1/A2/B1/B2/C1/C2 | Calibrated against frequency anchors (e.g. top-500 skews A1); spot-check sample reviewed by owner. Self-produced → no licence contamination from PCIC/KELLY, which are **not** used. |
-| `ai_fill.tsv` (extended) | es→ru senses for new lemmas with no ru-Wikt gloss, plus the 121 currently-empty senses | ru-Wiktionary stays primary where present. |
+| `ai_fill_v3.tsv` (new file) | es→ru senses for new lemmas with no ru-Wikt gloss | ru-Wiktionary stays primary where present. A separate file, NOT an extension of `ai_fill.tsv`: `build_sqlite.py` feeds `ai_fill.tsv` into the original ranking pool, so appending there would reshuffle ranks 1–2920 and trip the lemma-id gate. |
+| `ai_sense_fill.tsv` (new file) | glosses for the 121 currently-empty senses of existing lemmas | Applied in place of the empty gloss; does not add lemmas. |
 | `ai_examples.tsv` | one es+ru example per lemma lacking a Wiktionary example | Example vocabulary must not exceed the word's own level. |
 | `ai_tags.tsv` | topic tags from a controlled vocabulary (~25 topics) | Multi-tag allowed. |
 
