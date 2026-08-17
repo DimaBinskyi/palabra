@@ -49,6 +49,26 @@ Expression<bool> inDictionary($LearningUnitsTable u) =>
 Expression<bool> isSuspended($LearningUnitsTable u) =>
     alive(u) & u.status.equalsValue(UnitStatus.suspended);
 
+/// A unit whose content is a MEANING — a sense or a phrase, never an inflected
+/// form.
+///
+/// This is what the ordinary review mix asks about, and the exclusion is a
+/// product decision rather than an optimisation: shown `tener`, the user should
+/// answer «иметь», not `tengo`. Conjugation lives in its own mode, chosen
+/// deliberately, with its own tense picker — so a form must not reach the mix
+/// even when it is due, and `due_at` on a conjugation unit means «when the
+/// conjugation mode should ask again», not «put this in tomorrow's session».
+///
+/// Tested on the FK rather than on `kind` because the FK is what the partial
+/// unique index and the three `CHECK`s are built on: `kind` and the FKs are
+/// guaranteed consistent, and the FK is the indexed one.
+Expression<bool> isMeaningUnit($LearningUnitsTable u) =>
+    u.conjugationFormId.isNull();
+
+/// The complement of [isMeaningUnit]: one inflected form of a verb.
+Expression<bool> isConjugationUnit($LearningUnitsTable u) =>
+    u.conjugationFormId.isNotNull();
+
 /// Active units whose `due_at` has arrived by [atMs].
 ///
 /// One column, two readings, and the caller picks which by what it passes:

@@ -162,84 +162,44 @@ void main() {
     });
   });
 
-  group('the conjugation cascade', () {
-    test('creates six active forms, never before their meaning', () async {
+  group('conjugation is no longer part of promotion', () {
+    // This group replaces «the conjugation cascade», which tested a feature that
+    // was deliberately removed. Promoting a verb used to create its six presente
+    // units; the bundle now carries 123 forms per verb, so a cascade would put a
+    // hundred cards in the deck for one promoted word. Units are created lazily
+    // by the conjugation mode instead, which is what finally resolved the
+    // «conjugation explosion» question `DATA_MODEL.md` had left open.
+    test('promoting a verb creates no units beyond its meaning', () async {
       final hablar = await captureWord('hablar');
 
       final action = await promotion.promote([hablar.learningUnitId]);
-      final created = await unitsIn(action.createdUnitIds);
-      final parent = await unit(hablar.learningUnitId);
-
-      expect(created, hasLength(6));
-      expect(created.every((u) => u.kind == UnitKind.conjugationForm), isTrue);
-      expect(created.every((u) => u.status == UnitStatus.active), isTrue);
-      expect(created.every((u) => u.fsrsState == FsrsState.fresh), isTrue);
-      // `hablo` gives the meaning of `hablar` away, so a form may never arrive
-      // before the sense it was derived from.
-      expect(
-        created.map((u) => u.dueAt),
-        everyElement(parent.dueAt! + kMsPerDay),
-      );
-      expect(action.lastDueAt, parent.dueAt! + kMsPerDay);
-    });
-
-    test('creates none for a second sense of the same verb', () async {
-      final first = await captureWord('hablar');
-      final second = await captureWord('hablar', senseIndex: 1);
-      await promotion.promote([first.learningUnitId]);
-
-      final action = await promotion.promote([second.learningUnitId]);
 
       expect(action.createdUnitIds, isEmpty);
       expect(action.before, hasLength(1));
+      final parent = await unit(hablar.learningUnitId);
+      expect(parent.status, UnitStatus.active);
+      // The verb's own slot and nothing behind it: `lastDueAt` used to sit a day
+      // later than the sense because the forms were pushed there.
+      expect(action.lastDueAt, parent.dueAt);
     });
 
-    test('cascades once when two senses go through together', () async {
-      final first = await captureWord('hablar');
-      final second = await captureWord('hablar', senseIndex: 1);
-      await settings.setDailyNewUnitLimit(1);
-
-      final action = await promotion.promote([
-        first.learningUnitId,
-        second.learningUnitId,
-      ]);
-      final created = await unitsIn(action.createdUnitIds);
-
-      expect(created, hasLength(6));
-      // Behind the LAST promoted meaning, not the first: both senses are given
-      // away by the same six forms.
-      final laterParent = await unit(second.learningUnitId);
-      expect(laterParent.dueAt, dayStart + kMsPerDay);
-      expect(
-        created.map((u) => u.dueAt),
-        everyElement(greaterThanOrEqualTo(laterParent.dueAt! + kMsPerDay)),
-      );
-    });
-
-    test('is suppressed by the setting and by the per-verb override', () async {
-      await settings.setAutoConjugationOnPromote(value: false);
+    test('the reference forms are still there, unscheduled', () async {
+      // The forms are reference data and are copied at capture. What changed is
+      // that none of them gets a learning unit until it is practised — so the
+      // word card can show the whole paradigm while the deck stays untouched.
       final hablar = await captureWord('hablar');
-      final comer = await captureWord('comer');
+      await promotion.promote([hablar.learningUnitId]);
 
-      final off = await promotion.promote([hablar.learningUnitId]);
-      expect(off.createdUnitIds, isEmpty);
+      final forms = await db.select(db.conjugationForms).get();
+      expect(forms, isNotEmpty);
 
-      // The word card's per-verb switch overrides the default in both
-      // directions, for this call only.
-      final on = await promotion.promote([
-        comer.learningUnitId,
-      ], withConjugations: true);
-      expect(on.createdUnitIds, hasLength(6));
-
-      await settings.setAutoConjugationOnPromote(value: true);
-      final vivir = await captureWord('vivir');
-      final suppressed = await promotion.promote([
-        vivir.learningUnitId,
-      ], withConjugations: false);
-      expect(suppressed.createdUnitIds, isEmpty);
+      final formUnits = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.conjugationFormId.isNotNull())).get();
+      expect(formUnits, isEmpty);
     });
 
-    test('the forms consume introduction slots of their own', () async {
+    test('a verb costs exactly one introduction slot', () async {
       await settings.setDailyNewUnitLimit(1);
       final casa = await captureWord('casa');
       final hablar = await captureWord('hablar');
@@ -248,18 +208,12 @@ void main() {
         casa.learningUnitId,
         hablar.learningUnitId,
       ]);
-      final created = await unitsIn(action.createdUnitIds);
 
-      // Two senses plus six forms is EIGHT introductions, not two. Reserving
-      // only the two would put six cards on days the budget had already spent,
-      // and «по 10 в день» would be a number the app quotes and does not keep.
+      // Two senses is TWO introductions on two days. It used to be eight,
+      // because six forms consumed slots of their own.
       expect((await unit(casa.learningUnitId)).dueAt, dayStart);
       expect((await unit(hablar.learningUnitId)).dueAt, dayStart + kMsPerDay);
-      expect(
-        created.map((u) => u.dueAt),
-        everyElement(dayStart + 7 * kMsPerDay),
-      );
-      expect(action.lastDueAt, dayStart + 7 * kMsPerDay);
+      expect(action.lastDueAt, dayStart + kMsPerDay);
     });
   });
 
@@ -466,13 +420,13 @@ void main() {
       final action = await viaIsolate.promote([hablar.learningUnitId]);
 
       expect(action.before.single.status, UnitStatus.inbox);
-      expect(action.createdUnitIds, hasLength(6));
       expect((await unit(hablar.learningUnitId)).status, UnitStatus.active);
-      expect(await unitsIn(action.createdUnitIds), hasLength(6));
+      // Nothing is created any more — the cascade this used to count six of is
+      // gone — so what the isolate has to reproduce is the SNAPSHOT and the undo.
+      expect(action.createdUnitIds, isEmpty);
 
       await viaIsolate.undo(action);
       expect((await unit(hablar.learningUnitId)).status, UnitStatus.inbox);
-      expect(await unitsIn(action.createdUnitIds), isEmpty);
     });
   });
 }

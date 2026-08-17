@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -69,13 +68,6 @@ class _WordCardScreenState extends State<WordCardScreen> {
   /// Start of today's review day, for «следующее повторение через N дней».
   int _dayStartMs = 0;
 
-  /// `AppSettings.autoConjugationOnPromote`, read live rather than from the
-  /// boot snapshot, because Settings can change it while this screen is open.
-  bool _autoConjugation = true;
-
-  /// The per-verb override, before any presente unit exists to read it off.
-  bool? _conjugationOverride;
-
   /// A write is in flight. Every action is disabled until it lands, because two
   /// promotions of the same sense would race `ensureUnitForSense`.
   bool _busy = false;
@@ -95,14 +87,6 @@ class _WordCardScreenState extends State<WordCardScreen> {
       services.clock,
       cutoffHour: services.initialSettings.dayCutoffHour,
     ).startMs;
-
-    unawaited(_readSettings(services));
-  }
-
-  Future<void> _readSettings(PalabraServices services) async {
-    final settings = await services.settings.read();
-    if (!mounted) return;
-    setState(() => _autoConjugation = settings.autoConjugationOnPromote);
   }
 
   @override
@@ -141,17 +125,15 @@ class _WordCardScreenState extends State<WordCardScreen> {
   ///
   /// Two steps, because the second and third meanings of a captured lemma have
   /// no learning unit at all: `ensureUnitForSense` makes an Inbox unit, and
-  /// `PromotionService` is what turns it active, reserves its introduction slot
-  /// and runs the conjugation cascade.
+  /// `PromotionService` is what turns it active and reserves its introduction
+  /// slot.
   Future<void> _promoteSense(WordCard card, SenseCard sense) => _write((
     services,
   ) async {
     final unit = sense.unit;
     final unitId =
         unit?.id ?? await services.capture.ensureUnitForSense(sense.sense.id);
-    final action = await services.promotion.promote([
-      unitId,
-    ], withConjugations: card.isVerb ? _learnPresente(card) : false);
+    final action = await services.promotion.promote([unitId]);
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     PalabraMessenger.undo(
@@ -165,9 +147,7 @@ class _WordCardScreenState extends State<WordCardScreen> {
       _write((services) async {
         final unit = sense.unit;
         if (unit == null) return;
-        final action = await services.promotion.resume([
-          unit.id,
-        ], withConjugations: card.isVerb ? _learnPresente(card) : false);
+        final action = await services.promotion.resume([unit.id]);
         if (!mounted) return;
         PalabraMessenger.undo(
           context,
@@ -251,83 +231,6 @@ class _WordCardScreenState extends State<WordCardScreen> {
     );
   });
 
-  /// The per-verb «учить формы presente» switch.
-  ///
-  /// Its state is read off the DATA — do live units exist for the forms —
-  /// rather than stored, so it can never disagree with the grid underneath it.
-  /// Before any of them exist there is nothing to read, and the override stands
-  /// in until the next promotion consumes it.
-  bool _learnPresente(WordCard card) =>
-      card.forms.any((form) => form.unit != null) ||
-      (_conjugationOverride ?? _autoConjugation);
-
-  Future<void> _setLearnPresente(WordCard card, {required bool value}) async {
-    final existing = [
-      for (final form in card.forms)
-        if (form.unit case final unit?) unit.id,
-    ];
-
-    // Nothing to create or remove yet: remember the answer for the promotion
-    // that will ask for it.
-    final anyActive = card.senses.any(
-      (sense) => sense.unit?.status == UnitStatus.active,
-    );
-    if (existing.isEmpty && !(value && anyActive)) {
-      setState(() => _conjugationOverride = value);
-      return;
-    }
-
-    if (!value) {
-      setState(() => _conjugationOverride = false);
-      await _suspendOrRemoveForms(existing);
-      return;
-    }
-
-    setState(() => _conjugationOverride = true);
-    await _write((services) async {
-      final settings = await services.settings.read();
-      final slots = await services.introductionScheduler.reserve(
-        card.forms.length,
-        dailyLimit: settings.dailyNewUnitLimit,
-        cutoffHour: settings.dayCutoffHour,
-      );
-
-      // The LAST reserved slot, and never before the meaning the forms are
-      // forms OF — the same two rules `PromotionService` applies to the
-      // cascade, because `hablo` gives the meaning of `hablar` away.
-      final reserved = slots.isEmpty ? services.clock.nowMs() : slots.last;
-      final parentDue = [
-        for (final sense in card.senses)
-          if (sense.unit?.status == UnitStatus.active)
-            sense.unit?.dueAt ?? services.clock.nowMs(),
-      ];
-      final after = parentDue.isEmpty
-          ? reserved
-          : parentDue.reduce(math.max) + Duration.millisecondsPerDay;
-
-      await services.capture.createConjugationUnits(
-        card.lemma.id,
-        dueAt: math.max(reserved, after),
-      );
-    });
-  }
-
-  Future<void> _suspendOrRemoveForms(List<String> unitIds) => _write((
-    services,
-  ) async {
-    // Removed rather than suspended: a suspended form would still be the
-    // user's, would still show in «Отложенные», and turning the switch back on
-    // is what a user means by undoing this — which `createConjugationUnits`
-    // does by reviving the soft-deleted rows in place, history intact.
-    final action = await services.promotion.dismiss(unitIds);
-    if (!mounted) return;
-    PalabraMessenger.undo(
-      context,
-      AppLocalizations.of(context).wordCardLearnPresente,
-      onUndo: () => unawaited(services.promotion.undo(action)),
-    );
-  });
-
   static List<String> _liveUnitIds(WordCard card) => [
     for (final sense in card.senses)
       if (sense.unit case final unit?) unit.id,
@@ -401,20 +304,7 @@ class _WordCardScreenState extends State<WordCardScreen> {
 
         if (card.forms.isNotEmpty) ...[
           const SizedBox(height: PalabraSpacing.xl),
-          _sectionLabel(l10n.wordCardSectionPresente),
-          SwitchListTile(
-            value: _learnPresente(card),
-            onChanged: _busy
-                ? null
-                : (value) => unawaited(_setLearnPresente(card, value: value)),
-            title: Text(
-              l10n.wordCardLearnPresente,
-              style: PalabraTypography.gloss,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: PalabraSpacing.gutter,
-            ),
-          ),
+          _sectionLabel(l10n.wordCardSectionConjugation),
           ConjugationGrid(
             forms: card.forms,
             highlightUnitId: widget.highlightUnitId,

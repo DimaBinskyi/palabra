@@ -730,11 +730,12 @@ void main() {
   });
 
   group('sibling spacing', () {
-    test('conjugation units of one verb stay apart while other cards remain', () async {
-      // Correction B7: the guarantee is «a gap of at least three WHILE
-      // non-sibling cards remain». At the tail of a session there is nothing
-      // left to interleave with, and asking the last two forms back to back is
-      // better than not asking them at all.
+    test('a verb brings ONE card to an ordinary session, not its paradigm', () async {
+      // This used to assert the opposite: seven cards for one verb — the sense
+      // plus six presente forms — spaced at least three apart so that `hablo`
+      // did not give `hablas` away. Both halves are gone. `ReviewQueue` filters
+      // conjugation units out of every ordinary session, so a verb contributes
+      // exactly its meaning and the spacing rule has nothing to space here.
       final verb = await deck.verb(infinitive: 'hablar');
       for (var i = 0; i < 12; i++) {
         await deck.senseUnit(
@@ -747,15 +748,26 @@ void main() {
       final controller = await startSession();
       final served = await playOut(controller);
 
-      expect(served.where(verb.unitIds.contains), hasLength(7));
+      expect(served.where(verb.unitIds.contains), hasLength(1));
+      // And the guarantee still holds over what IS served — a lemma with several
+      // senses is still several cards, which is what the rule now protects.
       _expectSiblingGap(served, deck.siblingKeys, minGap: 3);
     });
   });
 
   group('a pinned mode', () {
-    test('a conjugationDrill-only session filters the queue and says how much '
-        'it skipped', () async {
-      final verb = await deck.verb(infinitive: 'hablar', withSenseUnit: false);
+    test('a pinned mode reports what it skipped', () async {
+      // Was a `conjugationDrill`-only session. That mode is gone from the
+      // selector: conjugation units never reach an ordinary session, so pinning
+      // it could only ever produce an empty screen. `cloze` carries the same
+      // property this test is really about — a mode that cannot ask about every
+      // unit must SAY so rather than grade what it skipped.
+      await deck.senseUnit(
+        id: 'withExample',
+        word: 'casa',
+        gloss: 'дом',
+        example: 'Vivo en una casa blanca.',
+      );
       for (var i = 0; i < 4; i++) {
         await deck.senseUnit(
           id: 'w$i',
@@ -764,12 +776,10 @@ void main() {
         );
       }
 
-      final controller = await startSession(
-        only: ExerciseType.conjugationDrill,
-      );
+      final controller = await startSession(only: ExerciseType.cloze);
       final served = await playOut(controller);
 
-      expect(served.toSet(), verb.unitIds.toSet());
+      expect(served.toSet(), {'withExample'});
       expect(controller.summary.excludedByMode, 4);
       // «не подходят выбранному режиму» is a report, not a grade: the four
       // meaning units are untouched.
@@ -1115,6 +1125,7 @@ class _Deck {
     String pos = 'noun',
     bool fresh = false,
     UnitStatus status = UnitStatus.active,
+    String? example,
   }) async {
     final lemma = lemmaId ?? await this.lemma(word: word, pos: pos);
     final senseId = 'sense-${_seq++}';
@@ -1130,6 +1141,23 @@ class _Deck {
             updatedAt: 0,
           ),
         );
+
+    // The only thing that makes `cloze` eligible: a real sentence containing the
+    // target. Without one the mode has nothing to blank out.
+    if (example != null) {
+      await db
+          .into(db.exampleSentences)
+          .insert(
+            ExampleSentencesCompanion.insert(
+              id: 'example-${_seq++}',
+              senseId: senseId,
+              sentence: example,
+              dataSource: DataSource.openData,
+              createdAt: 0,
+              updatedAt: 0,
+            ),
+          );
+    }
 
     await _unit(
       id: id,

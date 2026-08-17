@@ -380,9 +380,28 @@ class AppSettings extends Table with SyncReadyTable {
   /// column means changing it later is a UI decision, not a migration.
   RealColumn get desiredRetention => real().withDefault(const Constant(0.9))();
 
-  /// Whether promoting a verb also creates its six `presente` units.
+  /// Dead since v3, kept because dropping a column rewrites the table.
+  ///
+  /// It gated the promotion cascade — «promoting a verb also creates its six
+  /// presente units» — and there is no cascade any more: conjugation units are
+  /// created lazily by the conjugation mode. Nothing reads this.
   BoolColumn get autoConjugationOnPromote =>
       boolean().withDefault(const Constant(true))();
+
+  /// Which tenses the conjugation mode drills, as comma-separated
+  /// `ConjugationTense` names. **v3.**
+  ///
+  /// Empty means "the user has never chosen", which resolves to
+  /// `ConjugationDrillFilter.defaults()` at read time rather than being
+  /// pre-filled here. That indirection is the point: it lets a later release
+  /// change which tenses count as core and have that reach every user who never
+  /// opened the picker, instead of freezing today's answer into their database.
+  TextColumn get conjugationTenses => text().withDefault(const Constant(''))();
+
+  /// Restrict the conjugation drill to forms that deviate from the pattern.
+  /// **v3.**
+  BoolColumn get conjugationIrregularOnly =>
+      boolean().withDefault(const Constant(false))();
 
   /// When the user last exported a backup, ms epoch. Null = never.
   ///

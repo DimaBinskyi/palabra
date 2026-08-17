@@ -427,8 +427,9 @@ void main() {
       final active = await (db.select(
         db.learningUnits,
       )..where((u) => u.status.equalsValue(UnitStatus.active))).get();
-      // 25 senses plus 5 verbs x 6 presente forms.
-      expect(active.length, 55);
+      // 25 senses and nothing else. It was 55 while the five verbs in this batch
+      // each cascaded six presente forms.
+      expect(active.length, 25);
       final lastDueAt = active
           .map((unit) => unit.dueAt!)
           .reduce((a, b) => a > b ? a : b);
@@ -437,29 +438,25 @@ void main() {
         find.text(l10n.bulkPromoteDone(l10n.wordsCount(25))),
         findsOneWidget,
       );
-      // The date is `PromoteAction.lastDueAt`, and the count beside it is UNITS
-      // — 55 of them at ten a day is the six-day span the date shows, where
-      // «25 слов» beside the same date would be arithmetic the user can see is
-      // wrong.
+      // The date is `PromoteAction.lastDueAt`, and the count beside it is UNITS.
+      // 25 now rather than 55: a promotion creates one unit per meaning and the
+      // five verbs in this batch no longer cascade six presente forms each. The
+      // line still says «единиц» because the pace divides units, not words.
       expect(
         find.text(
           l10n.bulkPromotePlan(
-            l10n.unitsCount(55),
+            l10n.unitsCount(25),
             10,
             DateTime.fromMillisecondsSinceEpoch(lastDueAt),
           ),
         ),
         findsOneWidget,
       );
-      expect(
-        find.text(l10n.bulkPromoteConjugationNote(l10n.formsCount(30))),
-        findsOneWidget,
-      );
 
       await shutdown(tester);
     });
 
-    testWidgets('«Отменить» inside the sheet erases the whole cascade', (
+    testWidgets('«Отменить» inside the sheet puts every row back', (
       tester,
     ) async {
       await seedInbox(25, verbAt: 5);
@@ -497,9 +494,10 @@ void main() {
       await pumpFrames(tester, frames: 6);
 
       expect(find.text(l10n.inboxHeader(2)), findsOneWidget);
-      // The cascade is never a surprise: a verb row says how many units
-      // promoting it will actually create.
-      expect(find.text('verb · #1 · ${l10n.inboxExtraForms(6)}'), findsWidgets);
+      // «+6 форм» used to close this line. It went with the cascade: promoting a
+      // verb creates one card, so there is nothing left to warn about — and the
+      // number would now read «+123 форм», a promise nothing is about to keep.
+      expect(find.text('verb · #1'), findsWidgets);
 
       await tester.tap(find.text(l10n.inboxFilterMine));
       await pumpFrames(tester, frames: 6);

@@ -12,6 +12,8 @@ import 'package:palabra/src/domain/enrichment/local_dictionary_provider.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 
+import 'conjugation_fixture.dart';
+
 /// The mechanical guard that replaces "remember to filter soft deletes".
 ///
 /// A soft delete one query forgets is worse than no soft delete at all: the row
@@ -342,9 +344,9 @@ void main() {
         },
       ),
       (
-        name: 'CaptureRepository.createConjugationUnits',
+        name: 'CaptureRepository.ensureUnitForForm',
         read: () async {
-          final created = await capture.createConjugationUnits(hablarLemmaId);
+          final created = await enrolPresente(db, capture, hablarLemmaId);
           final units = await (db.select(
             db.learningUnits,
           )..where((u) => u.id.isIn(created))).get();
@@ -374,7 +376,7 @@ void main() {
     });
 
     test('a removed conjugation form gets no unit', () async {
-      final created = await capture.createConjugationUnits(hablarLemmaId);
+      final created = await enrolPresente(db, capture, hablarLemmaId);
       expect(created, hasLength(5));
     });
 
@@ -470,7 +472,7 @@ void main() {
                 (f) => f.lemmaId.equals(hablarLemmaId) & f.form.equals('hablo'),
               ))
               .getSingle();
-      await capture.createConjugationUnits(hablarLemmaId);
+      await enrolPresente(db, capture, hablarLemmaId);
 
       expect(
         () => db

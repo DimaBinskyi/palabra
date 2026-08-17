@@ -1,7 +1,7 @@
 # Data model
 
-> Status: **implemented — schema v2** (designed 2026-06-26, revised 2026-08-13, brought in
-> line with the shipped code 2026-08-14).
+> Status: **implemented — schema v3** (designed 2026-06-26, revised 2026-08-13, brought in
+> line with the shipped code 2026-08-14, v3 on 2026-08-17 for the full conjugation paradigm).
 > Target: Flutter + **Drift** (SQLite) local-first store. No sync at MVP, but the schema is
 > built so a sync layer can be added later without a rewrite.
 > See [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md) §3 for the product rationale and
@@ -13,7 +13,8 @@
 > **[`app/lib/src/data/db/tables.dart`](../app/lib/src/data/db/tables.dart) is the source of
 > truth for column names and types.** This document explains *why* each column exists. Where
 > the two ever disagree, the code is right and this file is stale — every table below was
-> re-checked against it on 2026-08-14.
+> re-checked against it on 2026-08-14, and the conjugation and settings tables again on
+> 2026-08-17.
 
 ---
 
@@ -173,39 +174,52 @@ A learnable expression that isn't a single lemma's sense, e.g. `echar de menos`.
 | created_at / updated_at / deleted_at | | |
 
 ### ConjugationForm — a single inflected verb form
-Generated **algorithmically** (Spanish conjugation rules + a curated irregular/stem-change table)
-at dev time and shipped in the bundle — deterministic, no LLM. The bundle carries **2850
-presente forms across 475 verbs**.
+Generated **algorithmically** (Spanish conjugation rules + curated irregular tables) at dev time
+and shipped in the bundle — deterministic, no LLM. The bundle carries **58471 forms across 477
+verbs**: all 25 tenses, 123 of them for a regular verb.
 
 | Field | Type | Notes |
 |-------|------|-------|
 | id | uuid | |
 | lemma_id | uuid → Lemma | the verb |
 | form | text | `hablo`, `hablamos` |
-| tense | text | `presente`, ... — free text, matching the bundle's encoding |
-| mood | text | `indicative`, ... |
-| person | int | 1 / 2 / 3 |
-| number | text | `sg` / `pl`, matching the bundle |
-| is_irregular | bool | |
+| tense | text | `presente`, `preterito_indefinido`, … — free text, matching the bundle's encoding. NOT unique on its own: `presente` and `futuro` each name a tense in two moods |
+| mood | text | `indicative` \| `subjunctive` \| `imperative` \| `impersonal` |
+| person | int | 1 / 2 / 3, or **0** for an impersonal form, which belongs to no person |
+| number | text | `sg` / `pl`, or **empty** for an impersonal form |
+| is_irregular | bool | **Per FORM, not per verb.** `tengo` is flagged and `tenemos` is not. Computed by generating each slot twice — once with the curated tables, once with only the regular endings and the sound-preserving spelling rules — and comparing. Sound-preserving spelling is NOT irregularity: `busqué` is unflagged, because a learner is taught `buscar` as a regular verb |
 | created_at / updated_at / deleted_at | | |
 
-> MVP scope: generate `presente` indicative only (brief V1); the schema already supports the rest.
+> The `(mood, tense)` strings are an **interface**, not labels: `conjugate.py` owns what a slot
+> is, and the app's `ConjugationTense` registry (`domain/conjugation/`) is the one place that
+> knows what those strings mean, what to call them and where they belong on a screen. That split
+> is what lets the generator add a tense without a schema migration; a test checks the registry
+> against the shipped bundle in **both** directions so a rename fails in CI instead of silently
+> hiding forms off the word card.
 
-> **Units are created at PROMOTION, not at capture** (decided 2026-08-14, resolving the
-> question the 2026-08-13 log left open; the 2026-06-26 "auto-create, no per-form picking"
-> decision is preserved and only the timing moved).
+> **Units are created LAZILY, when a form is first practised** (decided 2026-08-17, superseding
+> "at capture" (2026-06-26) and "at promotion" (2026-08-14) in turn).
 >
-> Capture copies the six reference rows and stops there. `PromotionService` creates the six
-> learning units when the parent sense is promoted, directly as `active` (never `inbox`), due
-> **one day behind** the parent sense, gated by `AppSettings.auto_conjugation_on_promote` plus
-> a per-verb switch on the word card. The reason is arithmetic: at capture time the full seed
-> would have put 2799 sense rows **plus 2850 form rows** in the Inbox, more than half of them
-> `hablo`/`hablas`/`habla`. The Inbox is a queue of decisions and a row that carries no
-> decision is noise.
+> Capture copies the reference rows and stops there. Promotion creates nothing. A form gets a
+> `LearningUnit` the first time the standalone conjugation mode asks it, through
+> `CaptureRepository.ensureUnitForForm` — directly `active`, never `inbox`, because practising a
+> form IS the decision.
 >
-> The v1→v2 migration hard-deletes the conjugation units the old path already wrote to the
-> Inbox — hard rather than soft, because `deleted_at` does not exempt a row from the new
-> partial unique index.
+> The reason each timing fell is arithmetic, and the same arithmetic each time. At capture, the
+> full seed would have put 2799 sense rows plus every form row in the Inbox. At promotion, one
+> verb cost six cards — tolerable at six forms per verb, and 123 once the paradigm was complete.
+> Lazily, the deck holds only the forms the user chose to drill.
+>
+> `AppSettings.auto_conjugation_on_promote` is therefore dead as of v3, and so is the per-verb
+> switch that used to sit on the word card. The column stays — dropping one rewrites the table —
+> and nothing reads it.
+>
+> Two migrations touch these rows. v1→v2 hard-deletes the conjugation units the capture-time path
+> wrote to the Inbox (hard rather than soft, because `deleted_at` does not exempt a row from the
+> partial unique index). v2→v3 backfills the 24 tenses the presente-only bundle lacked onto
+> already-captured verbs, matching on `(mood, tense, person, number)` and **inserting only what
+> is missing** — existing rows keep their ids, so every unit hanging off one keeps its FSRS
+> history.
 
 ### LearningUnit — the thing that enters FSRS (polymorphic)
 The heart of the model. Exactly one target FK is non-null, selected by `kind`.
@@ -350,7 +364,9 @@ later against real history without having thrown the evidence away.
 | **day_cutoff_hour** | int | **v2**, default **4**. Local hour where one review day becomes the next |
 | **leech_threshold** | int | **v2**, default **6** lapses |
 | **desired_retention** | real | **v2**, default **0.9**. Stored, deliberately not exposed in Settings |
-| **auto_conjugation_on_promote** | bool | **v2**, default true. Whether promoting a verb also creates its six presente units |
+| ~~auto_conjugation_on_promote~~ | bool | **v2**, **dead since v3.** Gated the promotion cascade; there is no cascade. Kept because dropping a column rewrites the table, and nothing reads it |
+| **conjugation_tenses** | text | **v3.** Comma-separated `ConjugationTense` names for the conjugation mode. **Empty means «never chosen»** and resolves to `ConjugationDrillFilter.defaults()` at read time — deliberately not pre-filled, so a later release changing which tenses count as core reaches every user who never opened the picker |
+| **conjugation_irregular_only** | bool | **v3.** Restrict the conjugation drill to forms that deviate from the pattern |
 | **last_export_at** | int? | **v2.** ms epoch, null = never. Shown next to the export button |
 | created_at / updated_at / deleted_at | | |
 
@@ -388,10 +404,16 @@ There are **two** SQLite databases, and only one of them is ever written to.
 | `app/assets/dictionary/dictionary.sqlite` | **read-only**, shipped in the app bundle | reference subset: `lemma`, `sense`, `conjugation`, `example`, `meta` |
 | user DB (Drift) | read-write | everything above **plus** `LearningUnit`, `Source`, `ReviewLog`, `AppSettings`, `DismissedLemmas` |
 
-The shipped bundle is **v2** (`meta.bundle_version = 2`, built 2026-08-13, 1,413,120 bytes):
-2920 lemmas · 5272 senses (121 with an empty gloss, skipped on import) · 2850 conjugation
-forms across 475 verbs · 512 example sentences (352 with a blank) · gender on 1695 lemmas ·
-IPA on 1438 · 2716 open-data and 204 ai-filled. There is no `phrase` table in the bundle: the
+The shipped bundle is **v3** (`BundledDictionary.bundleVersion = 3`, 8,400,896 bytes — 1.7MB
+gzipped, which is what ships over the wire): 2920 lemmas · 5272 senses (121 with an empty gloss,
+skipped on import) · **58471 conjugation forms across 477 verbs**, 25 tenses and 123 forms for a
+regular verb · 512 example sentences (352 with a blank) · gender on 1695 lemmas · IPA on 1438 ·
+2716 open-data and 204 ai-filled. The conjugation table is 7MB of the 8.4MB.
+
+`meta.schema_version` stays **2**: the full paradigm changed the table's CONTENTS, not its shape,
+so `BundledDictionary.supportedSchemaVersion` is unmoved and only `bundleVersion` had to be bumped
+— without that bump every phone that had already run the app would keep the copy it extracted
+months ago and the new tenses would be invisible on all of them. There is no `phrase` table in the bundle: the
 user DB has one, but no open source filled it. **Read every one of these numbers from
 `meta`, never from a plan document** — several planning figures were wrong and were corrected
 by measurement.
@@ -638,9 +660,17 @@ class LearningUnits extends Table {
    (2026-07-10): corpus frequency from the owner's *Nuevo español en marcha* A1/A2 textbooks,
    computed at dev time by the dictionary pipeline. A broader corpus (e.g. OpenSubtitles) can
    re-rank a later bundle version.
-3. ~~Conjugation explosion — auto-create units or user-pick?~~ **RESOLVED: auto-create**
-   (2026-06-26), **at promotion** (2026-08-14). MVP bounds generation to `presente`
-   (6 forms/verb); add a cap/toggle before enabling more tenses so the deck doesn't flood.
+3. ~~Conjugation explosion — auto-create units or user-pick?~~ **RESOLVED: LAZY**
+   (2026-08-17), superseding «auto-create» (2026-06-26) and «at promotion» (2026-08-14). The
+   bundle now carries the full paradigm — 25 tenses, 123 forms for a regular verb — and at that
+   size every earlier answer floods the deck: a single promoted verb would have become a hundred
+   cards. So **no form gets a `LearningUnit` until it is actually practised**, in the standalone
+   conjugation mode, through `CaptureRepository.ensureUnitForForm`. The cap this entry asked for
+   is not needed, because nothing is created to cap: promotion creates one unit per meaning and
+   `ReviewQueue` filters conjugation units out of every ordinary session
+   (`queries.dart isMeaningUnit`). Reference rows are still copied at capture — the word card
+   needs the paradigm the moment the word exists — and reference data is cheap where a card is
+   not.
 4. ~~**Examples** — store on Sense only, or also per LearningUnit?~~ **RESOLVED: Sense-level,
    shared** (2026-08-14), ordered by `ExampleSentence.order_index`, which is also what decides
    which sentence a cloze uses. Per-unit examples would duplicate the same sentence across the

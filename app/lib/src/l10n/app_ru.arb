@@ -113,9 +113,9 @@
   },
   "captureNotInDictionary": "НЕТ В СЛОВАРЕ — НАПИШИТЕ ПЕРЕВОД САМИ",
   "captureSaveToInbox": "Сохранить в инбокс",
-  "captureVerbHint": "формы presente появятся, когда вы отправите глагол в словарь",
+  "captureVerbHint": "спряжение по всем временам будет на карточке слова",
   "@captureVerbHint": {
-    "description": "Conjugation units are created at promotion, not at capture. The old wording («вместе с ним в инбокс попадут N форм presente») is now false and must not survive."
+    "description": "Rewritten twice now, both times because the sentence had gone false. It said «вместе с ним в инбокс попадут N форм presente» while units were made at capture, then «формы presente появятся, когда вы отправите глагол в словарь» while the promotion cascade existed. Neither is true: the bundle carries all 25 tenses, and no form becomes a card until it is practised in the conjugation mode. So the line now promises the only thing that actually happens — the paradigm is on the word card."
   },
   "captureAdded": "«{word}» — в инбоксе",
   "@captureAdded": {
@@ -227,13 +227,6 @@
       "count": {"type": "int"}
     }
   },
-  "inboxExtraForms": "{count, plural, one{+{count} форма} few{+{count} формы} many{+{count} форм} other{+{count} формы}}",
-  "@inboxExtraForms": {
-    "description": "Six is the usual cascade, but a verb the bundle shipped short must not read «+2 форм».",
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
   "inboxWriteFailed": "Не удалось сохранить — список обновлён",
   "@inboxWriteFailed": {
     "description": "A silent desync would show phantom rows that reappear on next launch, so a failed write is announced."
@@ -298,13 +291,6 @@
       "words": {"type": "String"},
       "perDay": {"type": "int"},
       "lastDate": {"type": "DateTime", "format": "yMMMMd"}
-    }
-  },
-  "bulkPromoteConjugationNote": "вместе с глаголами добавятся {count}",
-  "@bulkPromoteConjugationNote": {
-    "description": "The conjugation cascade consumes introduction slots, so its size is stated before the user commits.",
-    "placeholders": {
-      "count": {"type": "String"}
     }
   },
 
@@ -396,6 +382,47 @@
   "conjugationNosotros": "nosotros",
   "conjugationVosotros": "vosotros",
   "conjugationEllos": "ellos/ellas",
+  "conjugationUsted": "usted",
+  "conjugationUstedes": "ustedes",
+  "@conjugationUsted": {
+    "description": "The imperative addresses the third person as `usted`, never as `él/ella` — you do not give an order to somebody who is not there. Same row, same person and number columns, different pronoun, which is why the label is chosen by mood."
+  },
+  "conjugationMoodIndicative": "изъявительное",
+  "conjugationMoodSubjunctive": "сослагательное",
+  "conjugationMoodImperative": "повелительное",
+  "conjugationMoodImpersonal": "неличные формы",
+  "conjugationTensePresenteIndicativo": "настоящее",
+  "conjugationTensePreteritoIndefinido": "простое прошедшее",
+  "conjugationTensePreteritoImperfecto": "прошедшее несовершенное",
+  "conjugationTenseFuturo": "будущее",
+  "conjugationTenseCondicional": "условное",
+  "conjugationTensePreteritoPerfecto": "прошедшее совершенное",
+  "conjugationTensePreteritoPluscuamperfecto": "предпрошедшее",
+  "conjugationTenseFuturoPerfecto": "будущее совершенное",
+  "conjugationTenseCondicionalPerfecto": "условное совершенное",
+  "conjugationTensePreteritoAnterior": "предпрошедшее, книжное",
+  "conjugationTensePresenteSubjuntivo": "настоящее",
+  "conjugationTenseImperfectoSubjuntivoRa": "прошедшее на -ra",
+  "conjugationTenseImperfectoSubjuntivoSe": "прошедшее на -se",
+  "conjugationTensePerfectoSubjuntivo": "прошедшее совершенное",
+  "conjugationTensePluscuamperfectoSubjuntivoRa": "предпрошедшее на -ra",
+  "conjugationTensePluscuamperfectoSubjuntivoSe": "предпрошедшее на -se",
+  "conjugationTenseFuturoSubjuntivo": "будущее, устаревшее",
+  "conjugationTenseFuturoPerfectoSubjuntivo": "будущее совершенное, устаревшее",
+  "conjugationTenseImperativoAfirmativo": "утвердительное",
+  "conjugationTenseImperativoNegativo": "отрицательное",
+  "conjugationTenseInfinitivo": "инфинитив",
+  "conjugationTenseGerundio": "деепричастие",
+  "conjugationTenseParticipio": "причастие",
+  "conjugationTenseInfinitivoCompuesto": "инфинитив совершенный",
+  "conjugationTenseGerundioCompuesto": "деепричастие совершенное",
+  "@conjugationTensePresenteIndicativo": {
+    "description": "A short Russian gloss under the Spanish grammatical name. Both are needed: the learner has to end up knowing the name `pretérito indefinido`, and until they do the header alone tells them nothing. The two subjunctive `-ra`/`-se` pairs are fully interchangeable in modern Spanish and are named after their ending because that is the only thing that distinguishes them."
+  },
+  "conjugationOtherForms": "прочие формы",
+  "@conjugationOtherForms": {
+    "description": "Holds rows whose mood/tense this build has no registry entry for. The bundle is generated by a separate tool on its own schedule, so a newer bundle naming a twenty-sixth tense has to render somewhere rather than vanish."
+  },
   "conjugationIrregularForm": "нестандартная форма",
   "@conjugationIrregularForm": {
     "description": "Screen-reader label for a form tinted terracotta in the grid. Colour alone may not carry information."
@@ -422,7 +449,10 @@
   },
 
   "wordCardSectionSenses": "ЗНАЧЕНИЯ",
-  "wordCardSectionPresente": "PRESENTE",
+  "wordCardSectionConjugation": "СПРЯЖЕНИЕ",
+  "@wordCardSectionConjugation": {
+    "description": "Was «PRESENTE» while the bundle carried one tense. The section now holds all 25, so it is named after the thing rather than after one of its rows."
+  },
   "wordCardSectionSources": "ГДЕ ВСТРЕЧАЛОСЬ",
   "wordCardNotFound": "Этого слова больше нет.",
   "wordCardRank": "№{rank} в учебниках A1–A2",

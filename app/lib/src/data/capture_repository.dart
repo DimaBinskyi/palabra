@@ -18,13 +18,15 @@ import 'queries.dart';
 ///
 /// Two things it deliberately no longer does. It does not list the Inbox —
 /// that is `TriageRepository`, which needs an id-list/hydrate split this class
-/// has no business knowing about. And capturing a verb no longer creates its
-/// six presente units: those are made at PROMOTION, by `PromotionService`,
-/// through [createConjugationUnits]. Reference `ConjugationForms` rows are
-/// still copied here, because the word card needs the grid the moment the word
-/// exists — 485 seed verbs x 6 forms would otherwise make the Inbox 5830 rows,
-/// over half of them `hablo`/`hablas`/`habla`, each demanding a decision no
-/// human should make 2910 times.
+/// has no business knowing about. And capturing a verb creates NO conjugation
+/// units at all: reference `ConjugationForms` rows are copied here, because the
+/// word card needs the paradigm the moment the word exists, but a form gets a
+/// learning unit only when it is first practised — see [ensureUnitForForm].
+///
+/// The arithmetic is what settled it. A verb carries 123 forms across 25 tenses,
+/// so copying reference rows for the 485 seed verbs is ~59000 rows the user
+/// never sees as cards, while creating units for them would be ~59000 cards
+/// nobody asked for. Reference data is cheap; a decision is not.
 class CaptureRepository {
   CaptureRepository(this._db, {this.clock = const SystemClock()});
 
@@ -268,54 +270,36 @@ class CaptureRepository {
     return id;
   }
 
-  /// Creates one learning unit per copied `presente` form of [lemmaId].
+  /// Returns the unit on ONE conjugation form, creating it if there is none.
   ///
-  /// Called by `PromotionService`, never by capture. Defaults to
-  /// [UnitStatus.active] because that is the only caller there is: the six
-  /// forms are the consequence of a decision the user has just made about the
-  /// verb, so routing them back through the Inbox would ask the same question
-  /// six more times.
+  /// This replaced `createConjugationUnits(lemmaId)`, which made a unit for
+  /// every form of a verb at once. That was right for a bundle with six forms
+  /// per verb and became indefensible at 123: it would have put a hundred cards
+  /// in the deck the moment a verb was promoted, most of them tenses the user
+  /// has not reached.
   ///
-  /// [dueAt] is the introduction-queue position the caller reserved. Returns
-  /// the ids of the units it actually created — the ones an undo must remove,
-  /// which is why this is a list and not a count.
-  Future<List<String>> createConjugationUnits(
-    String lemmaId, {
-    UnitStatus status = UnitStatus.active,
-    int? dueAt,
-  }) {
-    // All six or none. Half a paradigm is worse than none: the user would be
-    // drilled on `yo hablo` and `tú hablas` forever with no `él habla`, and
-    // nothing would ever notice the gap. Nests as a savepoint inside the
-    // transaction `PromotionService` wraps the whole cascade in.
-    return _db.transaction(() async {
-      final forms = await (_db.select(
-        _db.conjugationForms,
-      )..where((f) => alive(f) & f.lemmaId.equals(lemmaId))).get();
-
-      // Pronoun order — yo, tú, él, nosotros, vosotros, ellos — so that
-      // creation order, and every id-tied tie-break downstream, is stable.
-      forms.sort((a, b) {
-        final byNumber = _numberRank(a.number).compareTo(_numberRank(b.number));
-        return byNumber != 0 ? byNumber : a.person.compareTo(b.person);
-      });
-
-      final created = <String>[];
-      for (final form in forms) {
-        final unit = await _ensureUnit(
-          kind: UnitKind.conjugationForm,
-          conjugationFormId: form.id,
-          status: status,
-          dueAt: dueAt,
-          alreadyExists: (units) => units.conjugationFormId.equals(form.id),
-        );
-        if (!unit.isExisting) created.add(unit.id);
-      }
-      return created;
-    });
+  /// So units are LAZY. A form gets one the first time it is actually asked, in
+  /// the conjugation mode, which means the deck only ever contains forms the
+  /// user has chosen to practise and `due_at` on such a unit means «when the
+  /// conjugation mode should ask again» rather than «put this in tomorrow's
+  /// session» — the ordinary queue filters them out entirely, see
+  /// [isMeaningUnit].
+  ///
+  /// Directly [UnitStatus.active], never `inbox`: practising a form IS the
+  /// decision, so routing it through a triage queue would ask a question the
+  /// user has just answered. Idempotent — `_ensureUnit` revives a soft-deleted
+  /// row in place rather than duplicating it, which is what the partial unique
+  /// index on `conjugation_form_id` requires.
+  Future<String> ensureUnitForForm(String formId, {int? dueAt}) async {
+    final unit = await _ensureUnit(
+      kind: UnitKind.conjugationForm,
+      conjugationFormId: formId,
+      status: UnitStatus.active,
+      dueAt: dueAt,
+      alreadyExists: (units) => units.conjugationFormId.equals(formId),
+    );
+    return unit.id;
   }
-
-  static int _numberRank(String number) => number == 'sg' ? 0 : 1;
 
   /// Returns the unit on [senseId], creating an Inbox one if there is none.
   ///

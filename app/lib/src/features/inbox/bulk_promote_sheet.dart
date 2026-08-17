@@ -286,8 +286,11 @@ class _BulkPromoteSheetState extends State<BulkPromoteSheet> {
   /// progress ring; «496 слов отправлено в словарь» is a fact, and the two lines
   /// under it are the fact's consequences.
   List<Widget> _result(AppLocalizations l10n, PromoteAction action) {
-    final created = action.createdUnitIds.length;
-    final units = action.before.length + created;
+    // Units and words are the same number now: a promotion creates one unit per
+    // meaning and nothing behind it. They were different while a verb cascaded
+    // six presente forms, which is why the plan line still says «единиц» — the
+    // pace divides units, and the day it diverges again this line stays true.
+    final units = action.before.length;
     final lastDueOn = action.lastDueOn;
 
     return [
@@ -305,13 +308,9 @@ class _BulkPromoteSheetState extends State<BulkPromoteSheet> {
           l10n.bulkPromotePlan(l10n.unitsCount(units), _perDay, lastDueOn),
           style: PalabraTypography.label,
         ),
-      if (created > 0) ...[
-        const SizedBox(height: PalabraSpacing.xs),
-        Text(
-          l10n.bulkPromoteConjugationNote(l10n.formsCount(created)),
-          style: PalabraTypography.label,
-        ),
-      ],
+      // «вместе с глаголами добавятся N форм» used to follow, sizing the
+      // conjugation cascade before the user committed. There is no cascade: a
+      // bulk promotion creates one unit per meaning and not a single form.
       const SizedBox(height: PalabraSpacing.lg),
       Wrap(
         spacing: PalabraSpacing.sm,

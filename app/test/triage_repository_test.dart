@@ -203,13 +203,10 @@ void main() {
     // takes up ONE meaning, not the word.
     expect(tener.senseCount, 6);
     expect(tener.otherSenseCount, 5);
-    // And «+6 форм», so the promotion cascade is never a surprise.
-    expect(tener.conjugationFormCount, 6);
     expect(tener.dataSource, DataSource.openData);
 
     final casa = entries.firstWhere((e) => e.headword == 'casa');
     expect(casa.isVerb, isFalse);
-    expect(casa.conjugationFormCount, 0);
     expect(casa.otherSenseCount, 0);
   });
 

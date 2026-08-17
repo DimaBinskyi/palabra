@@ -6708,6 +6708,34 @@ class $AppSettingsTable extends AppSettings
         ),
         defaultValue: const Constant(true),
       );
+  static const VerificationMeta _conjugationTensesMeta = const VerificationMeta(
+    'conjugationTenses',
+  );
+  @override
+  late final GeneratedColumn<String> conjugationTenses =
+      GeneratedColumn<String>(
+        'conjugation_tenses',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(''),
+      );
+  static const VerificationMeta _conjugationIrregularOnlyMeta =
+      const VerificationMeta('conjugationIrregularOnly');
+  @override
+  late final GeneratedColumn<bool> conjugationIrregularOnly =
+      GeneratedColumn<bool>(
+        'conjugation_irregular_only',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("conjugation_irregular_only" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
   static const VerificationMeta _lastExportAtMeta = const VerificationMeta(
     'lastExportAt',
   );
@@ -6734,6 +6762,8 @@ class $AppSettingsTable extends AppSettings
     leechThreshold,
     desiredRetention,
     autoConjugationOnPromote,
+    conjugationTenses,
+    conjugationIrregularOnly,
     lastExportAt,
   ];
   @override
@@ -6847,6 +6877,24 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('conjugation_tenses')) {
+      context.handle(
+        _conjugationTensesMeta,
+        conjugationTenses.isAcceptableOrUnknown(
+          data['conjugation_tenses']!,
+          _conjugationTensesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('conjugation_irregular_only')) {
+      context.handle(
+        _conjugationIrregularOnlyMeta,
+        conjugationIrregularOnly.isAcceptableOrUnknown(
+          data['conjugation_irregular_only']!,
+          _conjugationIrregularOnlyMeta,
+        ),
+      );
+    }
     if (data.containsKey('last_export_at')) {
       context.handle(
         _lastExportAtMeta,
@@ -6920,6 +6968,14 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.bool,
         data['${effectivePrefix}auto_conjugation_on_promote'],
       )!,
+      conjugationTenses: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conjugation_tenses'],
+      )!,
+      conjugationIrregularOnly: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}conjugation_irregular_only'],
+      )!,
       lastExportAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}last_export_at'],
@@ -6992,8 +7048,26 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   /// column means changing it later is a UI decision, not a migration.
   final double desiredRetention;
 
-  /// Whether promoting a verb also creates its six `presente` units.
+  /// Dead since v3, kept because dropping a column rewrites the table.
+  ///
+  /// It gated the promotion cascade — «promoting a verb also creates its six
+  /// presente units» — and there is no cascade any more: conjugation units are
+  /// created lazily by the conjugation mode. Nothing reads this.
   final bool autoConjugationOnPromote;
+
+  /// Which tenses the conjugation mode drills, as comma-separated
+  /// `ConjugationTense` names. **v3.**
+  ///
+  /// Empty means "the user has never chosen", which resolves to
+  /// `ConjugationDrillFilter.defaults()` at read time rather than being
+  /// pre-filled here. That indirection is the point: it lets a later release
+  /// change which tenses count as core and have that reach every user who never
+  /// opened the picker, instead of freezing today's answer into their database.
+  final String conjugationTenses;
+
+  /// Restrict the conjugation drill to forms that deviate from the pattern.
+  /// **v3.**
+  final bool conjugationIrregularOnly;
 
   /// When the user last exported a backup, ms epoch. Null = never.
   ///
@@ -7014,6 +7088,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     required this.leechThreshold,
     required this.desiredRetention,
     required this.autoConjugationOnPromote,
+    required this.conjugationTenses,
+    required this.conjugationIrregularOnly,
     this.lastExportAt,
   });
   @override
@@ -7042,6 +7118,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     map['auto_conjugation_on_promote'] = Variable<bool>(
       autoConjugationOnPromote,
     );
+    map['conjugation_tenses'] = Variable<String>(conjugationTenses);
+    map['conjugation_irregular_only'] = Variable<bool>(
+      conjugationIrregularOnly,
+    );
     if (!nullToAbsent || lastExportAt != null) {
       map['last_export_at'] = Variable<int>(lastExportAt);
     }
@@ -7067,6 +7147,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       leechThreshold: Value(leechThreshold),
       desiredRetention: Value(desiredRetention),
       autoConjugationOnPromote: Value(autoConjugationOnPromote),
+      conjugationTenses: Value(conjugationTenses),
+      conjugationIrregularOnly: Value(conjugationIrregularOnly),
       lastExportAt: lastExportAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastExportAt),
@@ -7095,6 +7177,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       autoConjugationOnPromote: serializer.fromJson<bool>(
         json['autoConjugationOnPromote'],
       ),
+      conjugationTenses: serializer.fromJson<String>(json['conjugationTenses']),
+      conjugationIrregularOnly: serializer.fromJson<bool>(
+        json['conjugationIrregularOnly'],
+      ),
       lastExportAt: serializer.fromJson<int?>(json['lastExportAt']),
     );
   }
@@ -7121,6 +7207,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       'autoConjugationOnPromote': serializer.toJson<bool>(
         autoConjugationOnPromote,
       ),
+      'conjugationTenses': serializer.toJson<String>(conjugationTenses),
+      'conjugationIrregularOnly': serializer.toJson<bool>(
+        conjugationIrregularOnly,
+      ),
       'lastExportAt': serializer.toJson<int?>(lastExportAt),
     };
   }
@@ -7139,6 +7229,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     int? leechThreshold,
     double? desiredRetention,
     bool? autoConjugationOnPromote,
+    String? conjugationTenses,
+    bool? conjugationIrregularOnly,
     Value<int?> lastExportAt = const Value.absent(),
   }) => AppSetting(
     id: id ?? this.id,
@@ -7157,6 +7249,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     desiredRetention: desiredRetention ?? this.desiredRetention,
     autoConjugationOnPromote:
         autoConjugationOnPromote ?? this.autoConjugationOnPromote,
+    conjugationTenses: conjugationTenses ?? this.conjugationTenses,
+    conjugationIrregularOnly:
+        conjugationIrregularOnly ?? this.conjugationIrregularOnly,
     lastExportAt: lastExportAt.present ? lastExportAt.value : this.lastExportAt,
   );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
@@ -7192,6 +7287,12 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       autoConjugationOnPromote: data.autoConjugationOnPromote.present
           ? data.autoConjugationOnPromote.value
           : this.autoConjugationOnPromote,
+      conjugationTenses: data.conjugationTenses.present
+          ? data.conjugationTenses.value
+          : this.conjugationTenses,
+      conjugationIrregularOnly: data.conjugationIrregularOnly.present
+          ? data.conjugationIrregularOnly.value
+          : this.conjugationIrregularOnly,
       lastExportAt: data.lastExportAt.present
           ? data.lastExportAt.value
           : this.lastExportAt,
@@ -7214,6 +7315,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           ..write('leechThreshold: $leechThreshold, ')
           ..write('desiredRetention: $desiredRetention, ')
           ..write('autoConjugationOnPromote: $autoConjugationOnPromote, ')
+          ..write('conjugationTenses: $conjugationTenses, ')
+          ..write('conjugationIrregularOnly: $conjugationIrregularOnly, ')
           ..write('lastExportAt: $lastExportAt')
           ..write(')'))
         .toString();
@@ -7234,6 +7337,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     leechThreshold,
     desiredRetention,
     autoConjugationOnPromote,
+    conjugationTenses,
+    conjugationIrregularOnly,
     lastExportAt,
   );
   @override
@@ -7253,6 +7358,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           other.leechThreshold == this.leechThreshold &&
           other.desiredRetention == this.desiredRetention &&
           other.autoConjugationOnPromote == this.autoConjugationOnPromote &&
+          other.conjugationTenses == this.conjugationTenses &&
+          other.conjugationIrregularOnly == this.conjugationIrregularOnly &&
           other.lastExportAt == this.lastExportAt);
 }
 
@@ -7270,6 +7377,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<int> leechThreshold;
   final Value<double> desiredRetention;
   final Value<bool> autoConjugationOnPromote;
+  final Value<String> conjugationTenses;
+  final Value<bool> conjugationIrregularOnly;
   final Value<int?> lastExportAt;
   final Value<int> rowid;
   const AppSettingsCompanion({
@@ -7286,6 +7395,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.leechThreshold = const Value.absent(),
     this.desiredRetention = const Value.absent(),
     this.autoConjugationOnPromote = const Value.absent(),
+    this.conjugationTenses = const Value.absent(),
+    this.conjugationIrregularOnly = const Value.absent(),
     this.lastExportAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -7303,6 +7414,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.leechThreshold = const Value.absent(),
     this.desiredRetention = const Value.absent(),
     this.autoConjugationOnPromote = const Value.absent(),
+    this.conjugationTenses = const Value.absent(),
+    this.conjugationIrregularOnly = const Value.absent(),
     this.lastExportAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -7322,6 +7435,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Expression<int>? leechThreshold,
     Expression<double>? desiredRetention,
     Expression<bool>? autoConjugationOnPromote,
+    Expression<String>? conjugationTenses,
+    Expression<bool>? conjugationIrregularOnly,
     Expression<int>? lastExportAt,
     Expression<int>? rowid,
   }) {
@@ -7341,6 +7456,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       if (desiredRetention != null) 'desired_retention': desiredRetention,
       if (autoConjugationOnPromote != null)
         'auto_conjugation_on_promote': autoConjugationOnPromote,
+      if (conjugationTenses != null) 'conjugation_tenses': conjugationTenses,
+      if (conjugationIrregularOnly != null)
+        'conjugation_irregular_only': conjugationIrregularOnly,
       if (lastExportAt != null) 'last_export_at': lastExportAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -7360,6 +7478,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Value<int>? leechThreshold,
     Value<double>? desiredRetention,
     Value<bool>? autoConjugationOnPromote,
+    Value<String>? conjugationTenses,
+    Value<bool>? conjugationIrregularOnly,
     Value<int?>? lastExportAt,
     Value<int>? rowid,
   }) {
@@ -7378,6 +7498,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       desiredRetention: desiredRetention ?? this.desiredRetention,
       autoConjugationOnPromote:
           autoConjugationOnPromote ?? this.autoConjugationOnPromote,
+      conjugationTenses: conjugationTenses ?? this.conjugationTenses,
+      conjugationIrregularOnly:
+          conjugationIrregularOnly ?? this.conjugationIrregularOnly,
       lastExportAt: lastExportAt ?? this.lastExportAt,
       rowid: rowid ?? this.rowid,
     );
@@ -7431,6 +7554,14 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
         autoConjugationOnPromote.value,
       );
     }
+    if (conjugationTenses.present) {
+      map['conjugation_tenses'] = Variable<String>(conjugationTenses.value);
+    }
+    if (conjugationIrregularOnly.present) {
+      map['conjugation_irregular_only'] = Variable<bool>(
+        conjugationIrregularOnly.value,
+      );
+    }
     if (lastExportAt.present) {
       map['last_export_at'] = Variable<int>(lastExportAt.value);
     }
@@ -7456,6 +7587,8 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
           ..write('leechThreshold: $leechThreshold, ')
           ..write('desiredRetention: $desiredRetention, ')
           ..write('autoConjugationOnPromote: $autoConjugationOnPromote, ')
+          ..write('conjugationTenses: $conjugationTenses, ')
+          ..write('conjugationIrregularOnly: $conjugationIrregularOnly, ')
           ..write('lastExportAt: $lastExportAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -12609,6 +12742,8 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<int> leechThreshold,
       Value<double> desiredRetention,
       Value<bool> autoConjugationOnPromote,
+      Value<String> conjugationTenses,
+      Value<bool> conjugationIrregularOnly,
       Value<int?> lastExportAt,
       Value<int> rowid,
     });
@@ -12627,6 +12762,8 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<int> leechThreshold,
       Value<double> desiredRetention,
       Value<bool> autoConjugationOnPromote,
+      Value<String> conjugationTenses,
+      Value<bool> conjugationIrregularOnly,
       Value<int?> lastExportAt,
       Value<int> rowid,
     });
@@ -12703,6 +12840,16 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<bool> get autoConjugationOnPromote => $composableBuilder(
     column: $table.autoConjugationOnPromote,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conjugationTenses => $composableBuilder(
+    column: $table.conjugationTenses,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get conjugationIrregularOnly => $composableBuilder(
+    column: $table.conjugationIrregularOnly,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12786,6 +12933,16 @@ class $$AppSettingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get conjugationTenses => $composableBuilder(
+    column: $table.conjugationTenses,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get conjugationIrregularOnly => $composableBuilder(
+    column: $table.conjugationIrregularOnly,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get lastExportAt => $composableBuilder(
     column: $table.lastExportAt,
     builder: (column) => ColumnOrderings(column),
@@ -12859,6 +13016,16 @@ class $$AppSettingsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get conjugationTenses => $composableBuilder(
+    column: $table.conjugationTenses,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get conjugationIrregularOnly => $composableBuilder(
+    column: $table.conjugationIrregularOnly,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get lastExportAt => $composableBuilder(
     column: $table.lastExportAt,
     builder: (column) => column,
@@ -12909,6 +13076,8 @@ class $$AppSettingsTableTableManager
                 Value<int> leechThreshold = const Value.absent(),
                 Value<double> desiredRetention = const Value.absent(),
                 Value<bool> autoConjugationOnPromote = const Value.absent(),
+                Value<String> conjugationTenses = const Value.absent(),
+                Value<bool> conjugationIrregularOnly = const Value.absent(),
                 Value<int?> lastExportAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppSettingsCompanion(
@@ -12925,6 +13094,8 @@ class $$AppSettingsTableTableManager
                 leechThreshold: leechThreshold,
                 desiredRetention: desiredRetention,
                 autoConjugationOnPromote: autoConjugationOnPromote,
+                conjugationTenses: conjugationTenses,
+                conjugationIrregularOnly: conjugationIrregularOnly,
                 lastExportAt: lastExportAt,
                 rowid: rowid,
               ),
@@ -12943,6 +13114,8 @@ class $$AppSettingsTableTableManager
                 Value<int> leechThreshold = const Value.absent(),
                 Value<double> desiredRetention = const Value.absent(),
                 Value<bool> autoConjugationOnPromote = const Value.absent(),
+                Value<String> conjugationTenses = const Value.absent(),
+                Value<bool> conjugationIrregularOnly = const Value.absent(),
                 Value<int?> lastExportAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppSettingsCompanion.insert(
@@ -12959,6 +13132,8 @@ class $$AppSettingsTableTableManager
                 leechThreshold: leechThreshold,
                 desiredRetention: desiredRetention,
                 autoConjugationOnPromote: autoConjugationOnPromote,
+                conjugationTenses: conjugationTenses,
+                conjugationIrregularOnly: conjugationIrregularOnly,
                 lastExportAt: lastExportAt,
                 rowid: rowid,
               ),

@@ -195,7 +195,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get captureVerbHint =>
-      'формы presente появятся, когда вы отправите глагол в словарь';
+      'спряжение по всем временам будет на карточке слова';
 
   @override
   String captureAdded(String word) {
@@ -326,19 +326,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String inboxExtraForms(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '+$count формы',
-      many: '+$count форм',
-      few: '+$count формы',
-      one: '+$count форма',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get inboxWriteFailed => 'Не удалось сохранить — список обновлён';
 
   @override
@@ -404,11 +391,6 @@ class AppLocalizationsRu extends AppLocalizations {
     final String lastDateString = lastDateDateFormat.format(lastDate);
 
     return '$words · по $perDay в день · последнее $lastDateString';
-  }
-
-  @override
-  String bulkPromoteConjugationNote(String count) {
-    return 'вместе с глаголами добавятся $count';
   }
 
   @override
@@ -559,6 +541,105 @@ class AppLocalizationsRu extends AppLocalizations {
   String get conjugationEllos => 'ellos/ellas';
 
   @override
+  String get conjugationUsted => 'usted';
+
+  @override
+  String get conjugationUstedes => 'ustedes';
+
+  @override
+  String get conjugationMoodIndicative => 'изъявительное';
+
+  @override
+  String get conjugationMoodSubjunctive => 'сослагательное';
+
+  @override
+  String get conjugationMoodImperative => 'повелительное';
+
+  @override
+  String get conjugationMoodImpersonal => 'неличные формы';
+
+  @override
+  String get conjugationTensePresenteIndicativo => 'настоящее';
+
+  @override
+  String get conjugationTensePreteritoIndefinido => 'простое прошедшее';
+
+  @override
+  String get conjugationTensePreteritoImperfecto => 'прошедшее несовершенное';
+
+  @override
+  String get conjugationTenseFuturo => 'будущее';
+
+  @override
+  String get conjugationTenseCondicional => 'условное';
+
+  @override
+  String get conjugationTensePreteritoPerfecto => 'прошедшее совершенное';
+
+  @override
+  String get conjugationTensePreteritoPluscuamperfecto => 'предпрошедшее';
+
+  @override
+  String get conjugationTenseFuturoPerfecto => 'будущее совершенное';
+
+  @override
+  String get conjugationTenseCondicionalPerfecto => 'условное совершенное';
+
+  @override
+  String get conjugationTensePreteritoAnterior => 'предпрошедшее, книжное';
+
+  @override
+  String get conjugationTensePresenteSubjuntivo => 'настоящее';
+
+  @override
+  String get conjugationTenseImperfectoSubjuntivoRa => 'прошедшее на -ra';
+
+  @override
+  String get conjugationTenseImperfectoSubjuntivoSe => 'прошедшее на -se';
+
+  @override
+  String get conjugationTensePerfectoSubjuntivo => 'прошедшее совершенное';
+
+  @override
+  String get conjugationTensePluscuamperfectoSubjuntivoRa =>
+      'предпрошедшее на -ra';
+
+  @override
+  String get conjugationTensePluscuamperfectoSubjuntivoSe =>
+      'предпрошедшее на -se';
+
+  @override
+  String get conjugationTenseFuturoSubjuntivo => 'будущее, устаревшее';
+
+  @override
+  String get conjugationTenseFuturoPerfectoSubjuntivo =>
+      'будущее совершенное, устаревшее';
+
+  @override
+  String get conjugationTenseImperativoAfirmativo => 'утвердительное';
+
+  @override
+  String get conjugationTenseImperativoNegativo => 'отрицательное';
+
+  @override
+  String get conjugationTenseInfinitivo => 'инфинитив';
+
+  @override
+  String get conjugationTenseGerundio => 'деепричастие';
+
+  @override
+  String get conjugationTenseParticipio => 'причастие';
+
+  @override
+  String get conjugationTenseInfinitivoCompuesto => 'инфинитив совершенный';
+
+  @override
+  String get conjugationTenseGerundioCompuesto => 'деепричастие совершенное';
+
+  @override
+  String get conjugationOtherForms => 'прочие формы';
+
+  @override
   String get conjugationIrregularForm => 'нестандартная форма';
 
   @override
@@ -590,7 +671,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get wordCardSectionSenses => 'ЗНАЧЕНИЯ';
 
   @override
-  String get wordCardSectionPresente => 'PRESENTE';
+  String get wordCardSectionConjugation => 'СПРЯЖЕНИЕ';
 
   @override
   String get wordCardSectionSources => 'ГДЕ ВСТРЕЧАЛОСЬ';

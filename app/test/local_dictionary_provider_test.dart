@@ -38,15 +38,40 @@ void main() {
     expect(result.senses.first.gloss, isNotEmpty);
   });
 
-  test('a verb carries its six presente forms', () async {
+  test('a verb carries its whole paradigm, not just presente', () async {
     final result = await lookup('hablar');
 
-    expect(result!.conjugations, hasLength(6));
+    // 123 for a regular verb: nine simple tenses and nine compound ones at six
+    // persons each, two imperatives at five, five non-finite forms.
+    expect(result!.conjugations, hasLength(123));
     expect(result.conjugations.map((c) => c.form), contains('hablo'));
-    // Ordered sg 1-3 then pl 1-3, so the UI can render a conjugation table
-    // without sorting it itself.
-    expect(result.conjugations.first.pronoun, 'yo');
-    expect(result.conjugations.last.pronoun, 'ellos/ellas');
+    // Tenses the presente-only bundle never had.
+    expect(result.conjugations.map((c) => c.form), contains('hablé'));
+    expect(result.conjugations.map((c) => c.form), contains('hablaría'));
+    expect(result.conjugations.map((c) => c.form), contains('he hablado'));
+
+    // This list is NOT in display order any more, and nothing should read it as
+    // if it were: the meaningful ordering lives in `ConjugationTense` and is
+    // applied by `VocabularyRepository.wordCard`. What the query still owes is
+    // determinism, so the same lookup twice returns the same sequence.
+    final again = await lookup('hablar');
+    expect(
+      again!.conjugations.map((c) => c.form).toList(),
+      result.conjugations.map((c) => c.form).toList(),
+    );
+  });
+
+  test('an ambiguous form resolves the same way every time', () async {
+    // `hablamos` is both the present and the preterite first person plural, and
+    // `findByForm` used to take whichever row SQLite reached first. Present
+    // indicative wins, because that is what somebody typing a verb form means.
+    final result = await lookup('hablamos');
+
+    expect(result, isNotNull);
+    expect(result!.text, 'hablar');
+    expect(result.matchedForm!.tense, 'presente');
+    expect(result.matchedForm!.mood, 'indicative');
+    expect(result.matchedForm!.pronoun, 'nosotros');
   });
 
   test('an inflected form resolves to its lemma and says so', () async {

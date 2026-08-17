@@ -124,9 +124,10 @@ void main() {
     expect(imported.lemmasImported, _seedSliceLemmas);
     expect(imported.unitsCreated, _seedSliceLemmas);
     expect(imported.highWaterRank, 500);
-    // Reference forms only. The presente units are created at PROMOTION, which
-    // is what keeps the Инбокс a queue of decisions rather than 2970 rows of
-    // `hablo`/`hablas`/`habla`.
+    // Reference forms only, and now the WHOLE paradigm of each verb — 25 tenses.
+    // Not one of them is a card: units are created lazily, the first time a form
+    // is practised, which is what keeps the Инбокс a queue of decisions rather
+    // than 14168 rows of `hablo`/`hablas`/`habla`.
     expect(imported.conjugationFormsCopied, _seedSliceForms);
     expect(await units(), hasLength(_seedSliceLemmas));
 
@@ -160,14 +161,13 @@ void main() {
 
     final promotion = await services.promotion.promote(inboxIds);
 
-    // Correction A8: the cascade consumes introduction slots, so the plan's
-    // «500 words spread over 50 days» is not what actually happens. 115 of
-    // these 496 lemmas are verbs carrying presente forms, so promotion creates
-    // 496 + 690 = 1186 units and the pacing arithmetic has to be quoted from
-    // THAT number. Reserving only the 496 would put 690 verb forms on days the
-    // budget had already spent.
-    expect(promotion.createdUnitIds, hasLength(_seedSliceForms));
-    expect(await units(), hasLength(_seedSliceLemmas + _seedSliceForms));
+    // Promotion creates NOTHING beyond the units it promotes. This used to be
+    // the opposite assertion — correction A8 had the cascade turning 496 lemmas
+    // into 1186 units, and the pacing arithmetic had to be quoted from that
+    // larger number. The cascade is gone, so «500 words spread over 50 days» is
+    // finally what actually happens.
+    expect(promotion.createdUnitIds, isEmpty);
+    expect(await units(), hasLength(_seedSliceLemmas));
 
     const perDay = ReviewQueue.defaultDailyNewUnitLimit;
     expect(perDay, 10);
@@ -176,22 +176,20 @@ void main() {
     expect(firstDay, 0, reason: 'the first ten are due today');
     expect(
       lastDay,
-      ((_seedSliceLemmas + _seedSliceForms) / perDay).ceil() - 1,
+      (_seedSliceLemmas / perDay).ceil() - 1,
       reason:
-          'one day per ten units, cascade included — this is the number the '
-          'confirm sheet quotes, and it has to be the true one',
+          'one day per ten units — this is the number the confirm sheet quotes, '
+          'and it has to be the true one',
     );
 
-    // Reservation spreads the load; it does not perfectly level it, and
-    // correction A7 is why that is safe. A conjugation form is due
-    // `max(reserved slot, parent + 1 day)` — the offset that stops six forms of
-    // one verb landing on the same morning as the verb itself — so a form whose
-    // parent sits on the last day of its own slot slides onto the next day, and
-    // a handful of days end up holding eleven or twelve RESERVED units. The
-    // promise «по 10 в день» holds anyway because the QUEUE, not the
-    // reservation, is the closed loop: it admits at most
-    // `dailyNewUnitLimit - introducedToday` fresh units per review day, so the
-    // surplus simply waits.
+    // Reservation now levels exactly, because the thing that used to unbalance
+    // it is gone: a conjugation form was due `max(reserved slot, parent + 1
+    // day)`, so a form whose parent sat on the last day of its own slot slid
+    // onto the next one and a handful of days held eleven or twelve reserved
+    // units. Nothing slides any more. The promise «по 10 в день» was safe even
+    // then, because the QUEUE and not the reservation is the closed loop — it
+    // admits at most `dailyNewUnitLimit - introducedToday` fresh units per review
+    // day — and it stays safe now.
     final byDay = <int, int>{};
     for (final unit in await units()) {
       byDay.update(
@@ -441,7 +439,7 @@ void main() {
 
     final export = await archive.export();
     expect(export.file.existsSync(), isTrue);
-    expect(export.manifest.unitCount, _seedSliceLemmas + _seedSliceForms);
+    expect(export.manifest.unitCount, _seedSliceLemmas);
     expect(export.manifest.schemaVersion, db.schemaVersion);
 
     // Import CLOSES the live database and replaces the file behind it, so
@@ -461,7 +459,13 @@ void main() {
     // backup that loses it silently loses the thing that cannot be rebuilt.
     expect(
       await restored.select(restored.learningUnits).get(),
-      hasLength(_seedSliceLemmas + _seedSliceForms),
+      hasLength(_seedSliceLemmas),
+    );
+    // The reference paradigms travel too, and they are the bulk of the archive:
+    // 14168 rows nothing schedules.
+    expect(
+      await restored.select(restored.conjugationForms).get(),
+      hasLength(_seedSliceForms),
     );
     expect(
       await restored.select(restored.reviewLogs).get(),
@@ -654,12 +658,17 @@ void main() {
 /// that no exercise could ever ask about.
 const _seedSliceLemmas = 496;
 
-/// Presente forms those lemmas carry: 115 verbs × 6.
+/// Reference conjugation rows those lemmas carry: 116 verbs, whole paradigms.
 ///
-/// Correction A8's number, re-derived here rather than quoted from the plan.
-/// This is what the promotion cascade turns into units, and therefore what the
-/// introduction budget actually has to pay for.
-const _seedSliceForms = 690;
+/// Read off the shipped bundle rather than multiplied out — the paradigm is
+/// complete per verb but its SIZE is per verb, since a weather verb has 8 slots
+/// where a regular verb has 123.
+///
+/// **None of these becomes a unit.** They are reference data for the word card;
+/// a form gets a learning unit only when it is first practised in the
+/// conjugation mode, which is why the introduction budget below pays for the
+/// 496 meanings and nothing else.
+const _seedSliceForms = 14168;
 
 /// Units one verb's cascade may push past its reserved day.
 ///

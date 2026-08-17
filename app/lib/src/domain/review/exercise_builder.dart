@@ -470,20 +470,34 @@ class ExerciseBuilder {
     ], random);
   }
 
-  /// Options drawn from the verb's own paradigm.
+  /// Options drawn from the verb's own paradigm — THE SAME TENSE ONLY.
   ///
-  /// The promotion cascade creates all six presente forms or none, so there are
-  /// normally five siblings to choose from; the length checks downstream are
-  /// what keep a partially-copied verb from producing a one-option "choice".
+  /// The tense filter is the load-bearing line. `siblingForms` used to be the
+  /// six presente forms and is now the whole paradigm, 123 rows across 25
+  /// tenses, so drawing freely from it would answer «hablar — tú, presente» with
+  /// a choice between `hablas`, `hablado`, `habría hablado` and `no hables`.
+  /// Those are not distractors: they are answers to different questions, and a
+  /// learner who picks one has been told they got the conjugation wrong when
+  /// they got the question wrong.
+  ///
+  /// Restricted to the asked mood and tense there are five candidates for a
+  /// six-person tense and four for an imperative, and the length checks
+  /// downstream are what keep a defective paradigm from producing a one-option
+  /// "choice".
   List<McOption> _siblingFormOptions(
     ReviewCandidate candidate,
     McOption correct,
     Random random,
   ) {
+    final asked = candidate.form;
     final seen = <String>{foldEs(correct.text)};
     final siblings = <ConjugationForm>[];
     for (final form in candidate.siblingForms) {
-      if (form.id == candidate.form?.id) continue;
+      if (form.id == asked?.id) continue;
+      if (asked != null &&
+          (form.mood != asked.mood || form.tense != asked.tense)) {
+        continue;
+      }
       // Some paradigms repeat a spelling across slots. Two identical options
       // make one of them unanswerable, whichever the user taps.
       if (!seen.add(foldEs(form.form))) continue;

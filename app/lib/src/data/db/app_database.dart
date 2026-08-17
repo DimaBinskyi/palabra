@@ -54,7 +54,7 @@ class AppDatabase extends _$AppDatabase {
   static const _uuid = Uuid();
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,7 +70,11 @@ class AppDatabase extends _$AppDatabase {
       // violation rolls the whole migration back instead of committing damage.
       await customStatement('PRAGMA foreign_keys = OFF');
       await transaction(() async {
-        if (from == 1) await _upgradeV1ToV2(m);
+        // Sequential, never `else if`: a phone still on v1 has to walk both
+        // steps in order, and a v2 -> v3 step that assumed the v2 columns
+        // existed would break exactly the users who skipped a release.
+        if (from <= 1) await _upgradeV1ToV2(m);
+        if (from <= 2) await _upgradeV2ToV3(m);
 
         final violations = await customSelect('PRAGMA foreign_key_check').get();
         if (violations.isNotEmpty) {
@@ -155,6 +159,185 @@ class AppDatabase extends _$AppDatabase {
         '"lemma_key" TEXT NOT NULL, "dismissed_at" INTEGER NOT NULL, '
         'PRIMARY KEY ("lemma_key"))',
   ];
+
+  /// v2 -> v3. The full conjugation paradigm arrives.
+  ///
+  /// The bundle grew from 6 presente forms per verb to 122 across 25 tenses, and
+  /// that is a data migration whether or not the schema moves: a verb captured
+  /// before this release owns exactly six `conjugation_forms` rows, so without a
+  /// backfill the word card would show a complete paradigm for words added
+  /// tomorrow and `presente` alone for everything already in the archive — the
+  /// same word card behaving two different ways depending on when it was
+  /// captured.
+  ///
+  /// Two columns are added at the same time, for the conjugation mode's tense
+  /// picker. They are here rather than in a later v4 because a migration is the
+  /// expensive thing to ship, not a column.
+  Future<void> _upgradeV2ToV3(Migrator m) async {
+    for (final statement in _v3Schema) {
+      await m.database.customStatement(statement);
+    }
+    await _backfillConjugationParadigm(m);
+  }
+
+  static const _v3Schema = <String>[
+    // Comma-separated `ConjugationTense` names. Empty means "never chosen" and
+    // resolves to `ConjugationDrillFilter.defaults()` — deliberately NOT
+    // pre-filled with the default set, so that changing which tenses are core
+    // reaches users who never opened the picker.
+    "ALTER TABLE app_settings ADD COLUMN conjugation_tenses TEXT NOT NULL "
+        "DEFAULT ''",
+    'ALTER TABLE app_settings ADD COLUMN conjugation_irregular_only INTEGER '
+        'NOT NULL DEFAULT 0 CHECK ("conjugation_irregular_only" IN (0, 1))',
+  ];
+
+  /// Copies the tenses the v2 bundle did not have onto already-captured verbs.
+  ///
+  /// Matching is on `(mood, tense, person, number)` per lemma, because the copies
+  /// in the user database carry fresh UUIDs and cannot be joined on the bundle's
+  /// ids — the same reason [_backfillExamples] matches on a content key.
+  ///
+  /// **Existing rows are left completely alone.** The six presente rows a verb
+  /// already has keep their ids, so every learning unit pointing at one keeps its
+  /// FSRS history — which is the whole point: a user who has been drilling
+  /// `hablo` for a month must not lose that because the app learned about the
+  /// subjunctive. Only genuinely absent slots are inserted, so re-running this is
+  /// a no-op.
+  ///
+  /// `is_irregular` on the pre-existing rows is deliberately NOT corrected, even
+  /// though v2 wrote it per verb and therefore wrongly flagged `tenemos`. Fixing
+  /// it would mean an UPDATE over rows whose units are live, and the flag is
+  /// cosmetic on the word card; the next capture of the same verb gets it right.
+  Future<void> _backfillConjugationParadigm(Migrator m) async {
+    final byLemma = _bundleConjugationsByLemma();
+    if (byLemma.isEmpty) return;
+
+    final db = m.database;
+    final lemmas = await db
+        .customSelect(
+          // Only lemmas that ALREADY have forms: their presence is what marks a
+          // captured verb, exactly as `PromotionService` used to test for one.
+          'SELECT DISTINCT l.id, l.language, l.text, l.part_of_speech '
+          'FROM lemmas l JOIN conjugation_forms f ON f.lemma_id = l.id',
+        )
+        .get();
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final lemma in lemmas) {
+      final slots = byLemma[_lemmaKey(
+        language: lemma.read<String>('language'),
+        text: lemma.read<String>('text'),
+        partOfSpeech: lemma.read<String>('part_of_speech'),
+      )];
+      if (slots == null) continue;
+
+      final lemmaId = lemma.read<String>('id');
+      final existing = await db
+          .customSelect(
+            'SELECT mood, tense, person, number FROM conjugation_forms '
+            'WHERE lemma_id = ?',
+            variables: [Variable<String>(lemmaId)],
+          )
+          .get();
+      final already = {
+        for (final row in existing)
+          _slotKey(
+            mood: row.read<String>('mood'),
+            tense: row.read<String>('tense'),
+            person: row.read<int>('person'),
+            number: row.read<String>('number'),
+          ),
+      };
+
+      for (final slot in slots) {
+        final key = _slotKey(
+          mood: slot['mood'] as String,
+          tense: slot['tense'] as String,
+          person: slot['person'] as int,
+          number: slot['number'] as String,
+        );
+        if (already.contains(key)) continue;
+
+        await db.customStatement(
+          'INSERT INTO conjugation_forms (id, created_at, updated_at, '
+          'lemma_id, form, tense, mood, person, number, is_irregular) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            _uuid.v4(),
+            now,
+            now,
+            lemmaId,
+            slot['form'],
+            slot['tense'],
+            slot['mood'],
+            slot['person'],
+            slot['number'],
+            slot['is_irregular'] ?? 0,
+          ],
+        );
+      }
+    }
+  }
+
+  /// Every conjugation row in the bundle, grouped by the key its lemma matches on.
+  ///
+  /// 58471 rows, which is more than [_backfillExamples] reads but still one
+  /// sequential scan of a local file, and it happens once ever. Grouping in Dart
+  /// beats 122 queries per captured verb.
+  ///
+  /// An unreadable or older bundle yields nothing rather than throwing, for the
+  /// same reason the example backfill does: conjugations are regenerable
+  /// reference data, and the rows this migration runs alongside are the only copy
+  /// of the user's archive in existence.
+  Map<String, List<sql.Row>> _bundleConjugationsByLemma() {
+    final path = dictionaryPath;
+    if (path == null || !File(path).existsSync()) return const {};
+
+    final byLemma = <String, List<sql.Row>>{};
+    sql.Database? bundle;
+    try {
+      bundle = sql.sqlite3.open(path, mode: sql.OpenMode.readOnly);
+      final hasTable = bundle
+          .select(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'conjugation'",
+          )
+          .isNotEmpty;
+      if (!hasTable) return const {};
+
+      final rows = bundle.select(
+        'SELECT l.language, l.text AS lemma_text, l.part_of_speech, '
+        'c.form, c.tense, c.mood, c.person, c.number, c.is_irregular '
+        'FROM conjugation c JOIN lemma l ON l.id = c.lemma_id',
+      );
+      for (final row in rows) {
+        final key = _lemmaKey(
+          language: row['language'] as String,
+          text: row['lemma_text'] as String,
+          partOfSpeech: row['part_of_speech'] as String? ?? 'unknown',
+        );
+        (byLemma[key] ??= <sql.Row>[]).add(row);
+      }
+    } on sql.SqliteException {
+      return const {};
+    } finally {
+      bundle?.close();
+    }
+    return byLemma;
+  }
+
+  static String _lemmaKey({
+    required String language,
+    required String text,
+    required String partOfSpeech,
+  }) => '$language $text $partOfSpeech';
+
+  static String _slotKey({
+    required String mood,
+    required String tense,
+    required int person,
+    required String number,
+  }) => '$mood $tense $person $number';
 
   /// The indexes schema v2 introduces, by name. See [_upgradeV1ToV2].
   static const _v2Indexes = <String>{

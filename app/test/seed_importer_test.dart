@@ -33,8 +33,14 @@ void main() {
   const kFirstSliceLemmas = 496;
   const kFirstSliceSenses = 1178;
   const kFirstSliceExamples = 196;
-  const kFirstSliceVerbs = 115;
-  const kFirstSliceForms = kFirstSliceVerbs * 6;
+  // 116, up from 115: the full-paradigm generator conjugates two infinitives the
+  // presente-only one skipped, and one of them ranks inside the first 500.
+  const kFirstSliceVerbs = 116;
+  // NOT `kFirstSliceVerbs * 123`. The paradigm size is per verb, not uniform —
+  // a weather verb carries 8 slots (third person singular plus the non-finite
+  // forms) where a regular verb carries 123 — so the total is a fact about the
+  // bundle rather than a multiplication.
+  const kFirstSliceForms = 14168;
 
   setUpAll(() {
     dictionary = BundledDictionary.fromFile(
@@ -138,9 +144,8 @@ void main() {
       expect(result.conjugationFormsCopied, kFirstSliceForms);
       expect(forms.map((f) => f.lemmaId).toSet(), hasLength(kFirstSliceVerbs));
 
-      // The whole point of moving conjugations to promotion time: 690 extra
-      // Inbox rows, over half of them `hablo`/`hablas`/`habla`, would each
-      // demand a decision no human should be asked to make.
+      // The whole point of never making units for these: 14168 extra Inbox rows
+      // would each demand a decision no human should be asked to make.
       final conjugationUnits = await (db.select(
         db.learningUnits,
       )..where((u) => u.kind.equalsValue(UnitKind.conjugationForm))).get();
@@ -382,8 +387,9 @@ void main() {
       expect(result.unitsCreated, 2798);
       expect(result.sensesCopied, 5150);
       expect(result.examplesCopied, 512);
-      // 475 verbs x 6 presente forms, and still not one conjugation unit.
-      expect(result.conjugationFormsCopied, 2850);
+      // Every form of every verb in the bundle — 477 verbs across 25 tenses —
+      // and still not one conjugation unit.
+      expect(result.conjugationFormsCopied, 58471);
       expect(
         await (db.select(
           db.learningUnits,

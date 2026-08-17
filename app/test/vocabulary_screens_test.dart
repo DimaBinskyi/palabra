@@ -142,21 +142,22 @@ void main() {
       .toList();
 
   group('Словарь', () {
-    testWidgets('a promoted verb is ONE row carrying all seven units', (
+    testWidgets('a promoted verb is ONE row carrying ONE unit', (
       tester,
     ) async {
       final hablar = await capture('hablar');
-      // The cascade: `hablar` + its six presente forms.
       await services.promotion.promote([hablar.learningUnitId]);
 
       await pump(tester, const DictionaryScreen());
       await pumpFrames(tester);
 
-      // A user thinks «у меня 1 слово». Listing units would show `hablar` seven
-      // times and report their collection as seven times its real size.
+      // A user thinks «у меня 1 слово», and the row must agree. This used to
+      // read «7 единиц» — the sense plus six cascaded presente forms; promotion
+      // creates one unit now, and the paradigm carries no cards until it is
+      // drilled.
       expect(spanishWords(tester), ['hablar']);
       expect(find.text(l10n.dictionaryHeader(l10n.wordsCount(1))), findsOne);
-      expect(find.textContaining(l10n.unitsCount(7)), findsOne);
+      expect(find.textContaining(l10n.unitsCount(1)), findsOne);
       await shutdown(tester);
     });
 

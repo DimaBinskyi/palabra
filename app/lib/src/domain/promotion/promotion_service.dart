@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
-import '../../data/capture_repository.dart';
 import '../../data/db/app_database.dart';
 import '../../data/db/tables.dart';
 import '../../data/queries.dart';
@@ -15,9 +14,10 @@ import 'triage_action.dart';
 /// The four triage verbs, as transactions that can be taken back.
 ///
 /// Promotion is the moment a captured word stops being a decision and becomes
-/// a commitment, and it is the ONLY place three things happen: an introduction
-/// slot is reserved, a verb's six presente forms come into existence, and a
-/// unit's `status` becomes `active`. It writes NOTHING to `ReviewLogs` —
+/// a commitment, and it is the ONLY place two things happen: an introduction
+/// slot is reserved, and a unit's `status` becomes `active`. It used to be
+/// three — a verb's six presente forms came into existence here too — and that
+/// cascade is gone: see [promote]. It writes NOTHING to `ReviewLogs` —
 /// promotion is not a review, and a log with no grade in it would corrupt the
 /// only history FSRS parameters could ever be re-optimised from.
 ///
@@ -65,16 +65,15 @@ class PromotionService {
 
   /// «В словарь» — Inbox or suspended units become schedulable.
   ///
-  /// [withConjugations] overrides `AppSettings.autoConjugationOnPromote` for
-  /// this call only; that is the per-verb switch on the word card.
-  Future<PromoteAction> promote(
-    List<String> unitIds, {
-    bool? withConjugations,
-  }) async {
-    final request = await _promotionRequest(
-      unitIds,
-      withConjugations: withConjugations,
-    );
+  /// Promoting a verb creates units for its MEANINGS and nothing else. It used
+  /// to cascade six presente forms as well, and that stopped making sense the
+  /// day the bundle grew to the full paradigm: 122 forms per verb would have put
+  /// a hundred cards in the deck for one promoted word. Conjugation units are
+  /// now created lazily, the first time a form is actually practised in the
+  /// conjugation mode — which is also what retired the flood risk
+  /// `DATA_MODEL.md` had been carrying as an open question.
+  Future<PromoteAction> promote(List<String> unitIds) async {
+    final request = await _promotionRequest(unitIds);
     return _run(unitIds.length, (db) => promoteIn(db, request));
   }
 
@@ -85,14 +84,8 @@ class PromotionService {
   /// introduction slot like any other promotion. Both are decided per unit
   /// inside [promoteIn], which is why this is a label and not a second code
   /// path.
-  Future<ResumeAction> resume(
-    List<String> unitIds, {
-    bool? withConjugations,
-  }) async {
-    final request = await _promotionRequest(
-      unitIds,
-      withConjugations: withConjugations,
-    );
+  Future<ResumeAction> resume(List<String> unitIds) async {
+    final request = await _promotionRequest(unitIds);
     return ResumeAction.from(
       await _run(unitIds.length, (db) => promoteIn(db, request)),
     );
@@ -127,22 +120,19 @@ class PromotionService {
 
   // --- The pure half: isolate-agnostic, each opening its own transaction. ---
 
-  /// Promotes [PromotionRequest.unitIds], cascade included, in one transaction.
+  /// Promotes [PromotionRequest.unitIds] in one transaction.
   ///
   /// NEVER call this from inside a transaction — it opens one, and the runner
   /// above must be outside any transaction to reach an isolate at all.
   ///
-  /// The order of the four phases is load-bearing:
+  /// The order of the three phases is load-bearing:
   ///
   /// 1. **Snapshot and guard** before anything is written, so undo has the
   ///    truth and a unit that is already active is left alone.
-  /// 2. **Plan the cascade** while the units are still `inbox`, because the
-  ///    plan asks which conjugation forms have no unit yet.
-  /// 3. **Reserve** — one call, for the promoted units AND every form the
-  ///    cascade will create. The reservation is derived from a live COUNT of
-  ///    units still waiting, so it must run before this transaction turns any
-  ///    of them into waiting units itself.
-  /// 4. **Write**, then create the forms.
+  /// 2. **Reserve** the introduction slots. The reservation is derived from a
+  ///    live COUNT of units still waiting, so it must run before this
+  ///    transaction turns any of them into waiting units itself.
+  /// 3. **Write.**
   static Future<PromoteAction> promoteIn(
     AppDatabase db,
     PromotionRequest request,
@@ -170,25 +160,14 @@ class PromotionService {
       rows.sort((a, b) => position[a.id]!.compareTo(position[b.id]!));
 
       final before = [for (final row in rows) UnitSnapshot.of(row)];
-      final cascades = request.withConjugations
-          ? await _planCascade(db, rows)
-          : const <_Cascade>[];
 
-      // ONE reserve call for the TOTAL, cascade included. Promoting 496 lemmas
-      // creates 1186 units, and reserving only the 496 would put 690 verb forms
-      // on days the budget had already spent — the introduction limit would be
-      // a number the app quotes and does not keep.
       var introductions = 0;
       for (final row in rows) {
         if (_isUnstudied(row)) introductions++;
       }
-      var cascadeUnits = 0;
-      for (final cascade in cascades) {
-        cascadeUnits += cascade.formCount;
-      }
 
       final slots = await IntroductionScheduler(db).reserve(
-        introductions + cascadeUnits,
+        introductions,
         dailyLimit: request.dailyLimit,
         now: DateTime.fromMillisecondsSinceEpoch(request.nowMs),
         cutoffHour: request.cutoffHour,
@@ -206,23 +185,6 @@ class PromotionService {
             // interval correctly short — the user is not punished with a wall
             // of red for having taken a break.
             : math.max(row.dueAt ?? request.nowMs, request.nowMs);
-      }
-
-      for (final cascade in cascades) {
-        // The LAST of the verb's slots, so six forms landing either side of a
-        // day boundary land together on the later day rather than front-loading
-        // it. They still consume six slots each: the cascade is six things to
-        // learn and the budget has to see them.
-        final reserved = slots[slot + cascade.formCount - 1];
-        slot += cascade.formCount;
-
-        // Never before the meaning they are forms of — and after the LAST
-        // promoted meaning when several senses of one verb went through
-        // together, since `hablo` gives away every one of them.
-        final parentDue = cascade.parentUnitIds
-            .map((id) => dueById[id]!)
-            .reduce(math.max);
-        cascade.dueAt = math.max(reserved, parentDue + kMsPerDay);
       }
 
       await db.batch((batch) {
@@ -244,33 +206,9 @@ class PromotionService {
         }
       });
 
-      // One frozen instant for the whole batch, exactly as the seed importer
-      // stamps one `createdAt` across an import: rows created by a single
-      // gesture that disagree about when it happened make every ordering that
-      // ties on `createdAt` non-deterministic.
-      final capture = CaptureRepository(
-        db,
-        clock: FixedClock(
-          DateTime.fromMillisecondsSinceEpoch(request.nowMs, isUtc: true),
-        ),
-      );
-      final created = <String>[];
-      for (final cascade in cascades) {
-        created.addAll(
-          await capture.createConjugationUnits(
-            cascade.lemmaId,
-            dueAt: cascade.dueAt,
-          ),
-        );
-      }
-
-      final dueAtValues = <int>[
-        ...dueById.values,
-        for (final cascade in cascades) cascade.dueAt,
-      ];
+      final dueAtValues = dueById.values;
       return PromoteAction(
         before: before,
-        createdUnitIds: created,
         firstDueAt: dueAtValues.reduce(math.min),
         lastDueAt: dueAtValues.reduce(math.max),
       );
@@ -404,82 +342,6 @@ class PromotionService {
     });
   }
 
-  /// Which verbs the promotion is about to create forms for, and how many.
-  ///
-  /// The count has to be exact, because it is what [promoteIn] reserves
-  /// introduction slots for. A form that ALREADY has a unit — including a
-  /// soft-deleted one, which still occupies the partial unique index and which
-  /// `createConjugationUnits` revives rather than duplicates — is not counted,
-  /// which is also why promoting a second sense of the same verb cascades
-  /// nothing.
-  static Future<List<_Cascade>> _planCascade(
-    AppDatabase db,
-    List<LearningUnit> promoted,
-  ) async {
-    final senseIds = [
-      for (final row in promoted)
-        if (row.kind == UnitKind.sense) ?row.senseId,
-    ];
-    if (senseIds.isEmpty) return const [];
-
-    final senseRows = await (db.select(
-      db.senses,
-    )..where((sense) => alive(sense) & sense.id.isIn(senseIds))).get();
-    final lemmaOfSense = {
-      for (final sense in senseRows) sense.id: sense.lemmaId,
-    };
-
-    // Keyed by lemma, in first-parent order, so two senses of one verb cascade
-    // once and the cascade inherits the caller's ordering.
-    final lemmaOrder = <String>[];
-    final parentsByLemma = <String, List<String>>{};
-    for (final row in promoted) {
-      final lemmaId = lemmaOfSense[row.senseId];
-      if (lemmaId == null) continue;
-      final parents = parentsByLemma[lemmaId];
-      if (parents == null) {
-        lemmaOrder.add(lemmaId);
-        parentsByLemma[lemmaId] = [row.id];
-      } else {
-        parents.add(row.id);
-      }
-    }
-    if (lemmaOrder.isEmpty) return const [];
-
-    // Only verbs have `ConjugationForms` copied, so their presence IS the verb
-    // test — more reliable than parsing `part_of_speech`, which is free text
-    // and can read `adj|noun`.
-    final forms = db.conjugationForms;
-    final units = db.learningUnits;
-    final formRows =
-        await (db.select(forms)..where(
-              (form) =>
-                  alive(form) &
-                  form.lemmaId.isIn(lemmaOrder) &
-                  notExistsQuery(
-                    db.selectOnly(units)
-                      ..addColumns([units.id])
-                      ..where(units.conjugationFormId.equalsExp(form.id)),
-                  ),
-            ))
-            .get();
-
-    final formCounts = <String, int>{};
-    for (final form in formRows) {
-      formCounts.update(form.lemmaId, (n) => n + 1, ifAbsent: () => 1);
-    }
-
-    return [
-      for (final lemmaId in lemmaOrder)
-        if (formCounts[lemmaId] case final count?)
-          _Cascade(
-            lemmaId: lemmaId,
-            formCount: count,
-            parentUnitIds: parentsByLemma[lemmaId]!,
-          ),
-    ];
-  }
-
   /// True for a unit that has never been graded, and therefore has no memory to
   /// preserve and needs an introduction slot.
   ///
@@ -490,17 +352,13 @@ class PromotionService {
   static bool _isUnstudied(LearningUnit row) =>
       row.reps == 0 && row.fsrsState == FsrsState.fresh;
 
-  Future<PromotionRequest> _promotionRequest(
-    List<String> unitIds, {
-    required bool? withConjugations,
-  }) async {
+  Future<PromotionRequest> _promotionRequest(List<String> unitIds) async {
     final settings = await _settings.read();
     return PromotionRequest(
       unitIds: List.of(unitIds),
       nowMs: clock.nowMs(),
       dailyLimit: settings.dailyNewUnitLimit,
       cutoffHour: settings.dayCutoffHour,
-      withConjugations: withConjugations ?? settings.autoConjugationOnPromote,
     );
   }
 
@@ -540,7 +398,6 @@ class PromotionRequest {
     required this.nowMs,
     required this.dailyLimit,
     required this.cutoffHour,
-    required this.withConjugations,
   });
 
   /// In the order the caller wants them introduced.
@@ -553,33 +410,4 @@ class PromotionRequest {
 
   /// `AppSettings.dayCutoffHour`.
   final int cutoffHour;
-
-  /// Already resolved: the per-verb override, or
-  /// `AppSettings.autoConjugationOnPromote`.
-  final bool withConjugations;
-}
-
-/// One verb's pending presente cascade.
-///
-/// Mutable in exactly one field because [PromotionService.promoteIn] has to
-/// plan the cascade before it knows the slots and fill the date in afterwards.
-class _Cascade {
-  _Cascade({
-    required this.lemmaId,
-    required this.formCount,
-    required this.parentUnitIds,
-  });
-
-  final String lemmaId;
-
-  /// Forms that have no unit yet — the number of slots this verb consumes.
-  final int formCount;
-
-  /// The promoted sense units of this lemma, in caller order.
-  final List<String> parentUnitIds;
-
-  /// Filled in once the slots are known. All the forms share it: six forms of
-  /// one verb are one thing to learn, and spreading them over six days would
-  /// leave five of them stranded behind the sixth all week.
-  late final int dueAt;
 }

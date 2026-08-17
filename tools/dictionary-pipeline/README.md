@@ -61,8 +61,8 @@ change. Stages 8–10 are the bundle build and are wrapped by `build_all.sh`.
    the open data lacked (`ordenador`, `paella`, reflexive verbs, …). Source data — kept.
 8. `build_sqlite.py` — merge open-data + ai-filled, rank by frequency, derive grammatical
    gender, emit `dictionary.sqlite` (`meta` + `lemma` + `sense`) and `seed_inbox.tsv`.
-9. `conjugate.py` — generate presente-indicative forms (rule-based + curated
-   irregular/stem-change maps, self-tested) → `conjugation` table.
+9. `conjugate.py` — generate the FULL paradigm, all 25 tenses (rule-based +
+   curated irregular maps, self-tested) → `conjugation` table.
 10. `examples.py` — harvest usage examples from the ru-Wiktionary dump → `example` table.
 
 ```sh
@@ -146,13 +146,23 @@ textbooks, so it means "frequent in those textbooks", not "frequent in Spanish".
 | lemmas | 2920 (2716 open-data + 204 ai-filled) |
 | senses | 5272, of which 121 have an empty gloss |
 | gender | 1695 of 1924 nouns (868 m, 807 f, 20 common); 1004 nouns cross-checked, 0 disagreements |
-| conjugations | 2850 presente forms across 475 of 485 verb lemmas (127 irregular/stem-change) |
+| conjugations | 58471 forms across 477 of 485 verb lemmas — 25 tenses, 122 forms per verb, 5557 flagged irregular |
 | examples | 512 across 494 senses / 360 lemmas — 352 with a blank, 498 with a translation |
 
-Conjugation skips ~10 non-infinitive verb entries (OCR noise) + 2 accent/reflexive edge cases
-(`freír`, `irse`). MVP is presente only; other tenses are future work. 115 of the 500
-highest-ranked lemmas are verbs that carry conjugations, which is what sizes the promotion
-cascade.
+Conjugation skips the 8 non-infinitive verb entries the OCR left behind (`hablado`, `fueron`,
+`serán`, …); every real infinitive conjugates, reflexives and accented ones included. The
+25 tenses are the five simple indicative, the four subjunctive, both imperatives, all nine
+compound tenses and the five non-finite forms. `is_irregular` is **per form**, computed by
+generating each slot twice — once with the curated tables, once with only the regular endings
+and the sound-preserving spelling rules — so `tengo` is flagged and `tenemos` is not.
+
+Weather verbs (`llover`, `nevar`) are restricted to the third person singular: `yo lluevo` is
+not a word and a word card that printed it would be teaching something false.
+
+The table costs 7MB of the 8.4MB bundle (1.7MB gzipped, which is what ships over the wire).
+Row ids are compact codes (`lem_00002_ipr1sg`) because they are pipeline-internal — the app's
+`SeedImporter` mints a fresh UUID for every row it copies, so no user database ever references
+one; spelling the tense out inside 58 000 primary keys cost 2.5MB for nothing.
 
 Every number above is also in the bundle's own `meta` table — read it from there rather than
 from this file:

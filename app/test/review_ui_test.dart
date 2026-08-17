@@ -144,7 +144,10 @@ void main() {
       expect(find.text(l10n.reviewDueLine(1)), findsOneWidget);
       expect(find.text(l10n.actionStart), findsOneWidget);
       expect(find.text(l10n.reviewModeMix), findsOneWidget);
-      expect(find.text(l10n.reviewModeConjugation), findsOneWidget);
+      // Conjugation is NOT among the ordinary modes. `ReviewQueue` filters
+      // conjugation units out of every session here, so pinning it would open an
+      // empty screen; it has its own mode with its own tense picker.
+      expect(find.text(l10n.reviewModeConjugation), findsNothing);
       // Opt-in only: nothing has probed for a voice yet, so audio is not an
       // option the user can stumble into.
       expect(find.text(l10n.reviewModeListening), findsNothing);
@@ -155,11 +158,11 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text(l10n.reviewModeConjugation));
+      await tester.tap(find.text(l10n.reviewModeCloze));
       await settle(tester);
       expect(
         (await services.settings.read()).reviewExerciseType,
-        ExerciseType.conjugationDrill,
+        ExerciseType.cloze,
       );
       await shutdown(tester);
     });
@@ -394,29 +397,19 @@ void main() {
       await shutdown(tester);
     });
 
-    testWidgets('a conjugation drill asks the slot and grades the form', (
+    testWidgets('a conjugation drill never reaches an ordinary session', (
       tester,
     ) async {
+      // This used to open a `conjugationDrill`-only session and answer it. It
+      // cannot any more, by design: `ReviewQueue` filters conjugation units out
+      // of every ordinary session, so the mode is gone from the selector and the
+      // deck's forms stay out of the mix. Conjugation is drilled in its own mode.
       await deck.verb(infinitive: 'hablar');
-      await openSession(tester, only: ExerciseType.conjugationDrill);
+      await deck.senseUnit(id: 'casa', word: 'casa', gloss: 'дом');
+      await openSession(tester);
 
-      expect(find.text(l10n.reviewPromptConjugation), findsOneWidget);
-      // The headword and the slot, both in the Spanish face.
-      expect(spanish(tester), contains('hablar'));
-
-      clock.advance(const Duration(seconds: 3));
-      final answer = _typedAnswer(tester);
-      if (answer == null) {
-        await tester.tap(find.text(l10n.reviewRevealAnswer).first);
-      } else {
-        await tester.enterText(find.byType(TextField), answer);
-        await settle(tester);
-        await tester.tap(find.text(l10n.reviewCheck));
-      }
-      await settle(tester);
-
-      final log = (await logs()).single;
-      expect(log.exerciseType, ExerciseType.conjugationDrill);
+      // The verb's forms are in the database and none of them is being asked.
+      expect(find.text(l10n.reviewPromptConjugation), findsNothing);
       await shutdown(tester);
     });
 
@@ -799,20 +792,6 @@ List<String> _accentedSpans(WidgetTester tester) {
     }
   }
   return marked;
-}
-
-/// The answer the typed exercise on screen expects, or null when the card on
-/// screen is a choice.
-///
-/// A conjugation drill is a choice at `introduce` and typed above it, and the
-/// stage is a function of the fixture's FSRS state — so the test asks the
-/// screen what kind of card it got rather than assuming one.
-String? _typedAnswer(WidgetTester tester) {
-  if (find.byType(TextField).evaluate().isEmpty) return null;
-  final view = tester.widget<ConjugationExerciseView>(
-    find.byType(ConjugationExerciseView),
-  );
-  return view.exercise.answer;
 }
 
 /// A silent speech engine that reports a Spanish voice.

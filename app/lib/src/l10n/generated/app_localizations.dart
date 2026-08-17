@@ -292,10 +292,10 @@ abstract class AppLocalizations {
   /// **'Сохранить в инбокс'**
   String get captureSaveToInbox;
 
-  /// Conjugation units are created at promotion, not at capture. The old wording («вместе с ним в инбокс попадут N форм presente») is now false and must not survive.
+  /// Rewritten twice now, both times because the sentence had gone false. It said «вместе с ним в инбокс попадут N форм presente» while units were made at capture, then «формы presente появятся, когда вы отправите глагол в словарь» while the promotion cascade existed. Neither is true: the bundle carries all 25 tenses, and no form becomes a card until it is practised in the conjugation mode. So the line now promises the only thing that actually happens — the paradigm is on the word card.
   ///
   /// In ru, this message translates to:
-  /// **'формы presente появятся, когда вы отправите глагол в словарь'**
+  /// **'спряжение по всем временам будет на карточке слова'**
   String get captureVerbHint;
 
   /// No description provided for @captureAdded.
@@ -490,12 +490,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{+{count} значение} few{+{count} значения} many{+{count} значений} other{+{count} значения}}'**
   String inboxExtraSenses(int count);
 
-  /// Six is the usual cascade, but a verb the bundle shipped short must not read «+2 форм».
-  ///
-  /// In ru, this message translates to:
-  /// **'{count, plural, one{+{count} форма} few{+{count} формы} many{+{count} форм} other{+{count} формы}}'**
-  String inboxExtraForms(int count);
-
   /// A silent desync would show phantom rows that reappear on next launch, so a failed write is announced.
   ///
   /// In ru, this message translates to:
@@ -561,12 +555,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{words} · по {perDay} в день · последнее {lastDate}'**
   String bulkPromotePlan(String words, int perDay, DateTime lastDate);
-
-  /// The conjugation cascade consumes introduction slots, so its size is stated before the user commits.
-  ///
-  /// In ru, this message translates to:
-  /// **'вместе с глаголами добавятся {count}'**
-  String bulkPromoteConjugationNote(String count);
 
   /// No description provided for @dictionaryTitle.
   ///
@@ -826,6 +814,198 @@ abstract class AppLocalizations {
   /// **'ellos/ellas'**
   String get conjugationEllos;
 
+  /// The imperative addresses the third person as `usted`, never as `él/ella` — you do not give an order to somebody who is not there. Same row, same person and number columns, different pronoun, which is why the label is chosen by mood.
+  ///
+  /// In ru, this message translates to:
+  /// **'usted'**
+  String get conjugationUsted;
+
+  /// No description provided for @conjugationUstedes.
+  ///
+  /// In ru, this message translates to:
+  /// **'ustedes'**
+  String get conjugationUstedes;
+
+  /// No description provided for @conjugationMoodIndicative.
+  ///
+  /// In ru, this message translates to:
+  /// **'изъявительное'**
+  String get conjugationMoodIndicative;
+
+  /// No description provided for @conjugationMoodSubjunctive.
+  ///
+  /// In ru, this message translates to:
+  /// **'сослагательное'**
+  String get conjugationMoodSubjunctive;
+
+  /// No description provided for @conjugationMoodImperative.
+  ///
+  /// In ru, this message translates to:
+  /// **'повелительное'**
+  String get conjugationMoodImperative;
+
+  /// No description provided for @conjugationMoodImpersonal.
+  ///
+  /// In ru, this message translates to:
+  /// **'неличные формы'**
+  String get conjugationMoodImpersonal;
+
+  /// A short Russian gloss under the Spanish grammatical name. Both are needed: the learner has to end up knowing the name `pretérito indefinido`, and until they do the header alone tells them nothing. The two subjunctive `-ra`/`-se` pairs are fully interchangeable in modern Spanish and are named after their ending because that is the only thing that distinguishes them.
+  ///
+  /// In ru, this message translates to:
+  /// **'настоящее'**
+  String get conjugationTensePresenteIndicativo;
+
+  /// No description provided for @conjugationTensePreteritoIndefinido.
+  ///
+  /// In ru, this message translates to:
+  /// **'простое прошедшее'**
+  String get conjugationTensePreteritoIndefinido;
+
+  /// No description provided for @conjugationTensePreteritoImperfecto.
+  ///
+  /// In ru, this message translates to:
+  /// **'прошедшее несовершенное'**
+  String get conjugationTensePreteritoImperfecto;
+
+  /// No description provided for @conjugationTenseFuturo.
+  ///
+  /// In ru, this message translates to:
+  /// **'будущее'**
+  String get conjugationTenseFuturo;
+
+  /// No description provided for @conjugationTenseCondicional.
+  ///
+  /// In ru, this message translates to:
+  /// **'условное'**
+  String get conjugationTenseCondicional;
+
+  /// No description provided for @conjugationTensePreteritoPerfecto.
+  ///
+  /// In ru, this message translates to:
+  /// **'прошедшее совершенное'**
+  String get conjugationTensePreteritoPerfecto;
+
+  /// No description provided for @conjugationTensePreteritoPluscuamperfecto.
+  ///
+  /// In ru, this message translates to:
+  /// **'предпрошедшее'**
+  String get conjugationTensePreteritoPluscuamperfecto;
+
+  /// No description provided for @conjugationTenseFuturoPerfecto.
+  ///
+  /// In ru, this message translates to:
+  /// **'будущее совершенное'**
+  String get conjugationTenseFuturoPerfecto;
+
+  /// No description provided for @conjugationTenseCondicionalPerfecto.
+  ///
+  /// In ru, this message translates to:
+  /// **'условное совершенное'**
+  String get conjugationTenseCondicionalPerfecto;
+
+  /// No description provided for @conjugationTensePreteritoAnterior.
+  ///
+  /// In ru, this message translates to:
+  /// **'предпрошедшее, книжное'**
+  String get conjugationTensePreteritoAnterior;
+
+  /// No description provided for @conjugationTensePresenteSubjuntivo.
+  ///
+  /// In ru, this message translates to:
+  /// **'настоящее'**
+  String get conjugationTensePresenteSubjuntivo;
+
+  /// No description provided for @conjugationTenseImperfectoSubjuntivoRa.
+  ///
+  /// In ru, this message translates to:
+  /// **'прошедшее на -ra'**
+  String get conjugationTenseImperfectoSubjuntivoRa;
+
+  /// No description provided for @conjugationTenseImperfectoSubjuntivoSe.
+  ///
+  /// In ru, this message translates to:
+  /// **'прошедшее на -se'**
+  String get conjugationTenseImperfectoSubjuntivoSe;
+
+  /// No description provided for @conjugationTensePerfectoSubjuntivo.
+  ///
+  /// In ru, this message translates to:
+  /// **'прошедшее совершенное'**
+  String get conjugationTensePerfectoSubjuntivo;
+
+  /// No description provided for @conjugationTensePluscuamperfectoSubjuntivoRa.
+  ///
+  /// In ru, this message translates to:
+  /// **'предпрошедшее на -ra'**
+  String get conjugationTensePluscuamperfectoSubjuntivoRa;
+
+  /// No description provided for @conjugationTensePluscuamperfectoSubjuntivoSe.
+  ///
+  /// In ru, this message translates to:
+  /// **'предпрошедшее на -se'**
+  String get conjugationTensePluscuamperfectoSubjuntivoSe;
+
+  /// No description provided for @conjugationTenseFuturoSubjuntivo.
+  ///
+  /// In ru, this message translates to:
+  /// **'будущее, устаревшее'**
+  String get conjugationTenseFuturoSubjuntivo;
+
+  /// No description provided for @conjugationTenseFuturoPerfectoSubjuntivo.
+  ///
+  /// In ru, this message translates to:
+  /// **'будущее совершенное, устаревшее'**
+  String get conjugationTenseFuturoPerfectoSubjuntivo;
+
+  /// No description provided for @conjugationTenseImperativoAfirmativo.
+  ///
+  /// In ru, this message translates to:
+  /// **'утвердительное'**
+  String get conjugationTenseImperativoAfirmativo;
+
+  /// No description provided for @conjugationTenseImperativoNegativo.
+  ///
+  /// In ru, this message translates to:
+  /// **'отрицательное'**
+  String get conjugationTenseImperativoNegativo;
+
+  /// No description provided for @conjugationTenseInfinitivo.
+  ///
+  /// In ru, this message translates to:
+  /// **'инфинитив'**
+  String get conjugationTenseInfinitivo;
+
+  /// No description provided for @conjugationTenseGerundio.
+  ///
+  /// In ru, this message translates to:
+  /// **'деепричастие'**
+  String get conjugationTenseGerundio;
+
+  /// No description provided for @conjugationTenseParticipio.
+  ///
+  /// In ru, this message translates to:
+  /// **'причастие'**
+  String get conjugationTenseParticipio;
+
+  /// No description provided for @conjugationTenseInfinitivoCompuesto.
+  ///
+  /// In ru, this message translates to:
+  /// **'инфинитив совершенный'**
+  String get conjugationTenseInfinitivoCompuesto;
+
+  /// No description provided for @conjugationTenseGerundioCompuesto.
+  ///
+  /// In ru, this message translates to:
+  /// **'деепричастие совершенное'**
+  String get conjugationTenseGerundioCompuesto;
+
+  /// Holds rows whose mood/tense this build has no registry entry for. The bundle is generated by a separate tool on its own schedule, so a newer bundle naming a twenty-sixth tense has to render somewhere rather than vanish.
+  ///
+  /// In ru, this message translates to:
+  /// **'прочие формы'**
+  String get conjugationOtherForms;
+
   /// Screen-reader label for a form tinted terracotta in the grid. Colour alone may not carry information.
   ///
   /// In ru, this message translates to:
@@ -880,11 +1060,11 @@ abstract class AppLocalizations {
   /// **'ЗНАЧЕНИЯ'**
   String get wordCardSectionSenses;
 
-  /// No description provided for @wordCardSectionPresente.
+  /// Was «PRESENTE» while the bundle carried one tense. The section now holds all 25, so it is named after the thing rather than after one of its rows.
   ///
   /// In ru, this message translates to:
-  /// **'PRESENTE'**
-  String get wordCardSectionPresente;
+  /// **'СПРЯЖЕНИЕ'**
+  String get wordCardSectionConjugation;
 
   /// No description provided for @wordCardSectionSources.
   ///

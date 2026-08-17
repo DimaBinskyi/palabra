@@ -326,15 +326,27 @@ void main() {
         );
       }
 
-      // The cascade this drives: promoting the 500-word slice creates 500 sense
-      // units plus 6 per verb. Verified against the shipped bundle.
+      // What this slice actually carries: reference paradigms, and no cards.
+      // Promoting the 500-word slice creates 500 sense units and nothing else —
+      // the per-verb cascade that used to add 6 more each is gone. Verified
+      // against the shipped bundle.
       final verbs = slice.lemmas
           .where((l) => slice.conjugationsByLemma.containsKey(l['id']))
           .toList();
-      expect(verbs, hasLength(115));
+      expect(verbs, hasLength(116));
+      // Not `everyElement(123)`: the paradigm is complete for each verb, but its
+      // SIZE is per verb — a weather verb has 8 slots, not 123, because `yo
+      // lluevo` is not a word.
       expect(
         verbs.map((v) => slice.conjugationsByLemma[v['id']]!.length),
-        everyElement(6),
+        everyElement(greaterThan(0)),
+      );
+      expect(
+        verbs.fold<int>(
+          0,
+          (sum, v) => sum + slice.conjugationsByLemma[v['id']]!.length,
+        ),
+        14168,
       );
     });
 

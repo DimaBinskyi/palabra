@@ -154,11 +154,12 @@ class InboxRow extends StatelessWidget {
       if (entry.frequencyRank case final rank?) '#$rank',
       if (entry.otherSenseCount > 0)
         l10n.inboxExtraSenses(entry.otherSenseCount),
-      // Only on a verb, and only when the forms are actually there to promote:
-      // a verb the bundle shipped without conjugations cascades nothing, and
-      // promising six forms it does not have is the same lie in reverse.
-      if (entry.isVerb && entry.conjugationFormCount > 0)
-        l10n.inboxExtraForms(entry.conjugationFormCount),
+      // «+6 форм» used to stand here, quoting the cascade a promotion would
+      // run. It is gone with the cascade: promoting a verb now creates exactly
+      // one card, and the number would be 123 rather than 6 — a promise of a
+      // hundred cards that nothing is about to make. The paradigm is on the
+      // word card and drilled only when the user asks for it, so the Inbox row
+      // has nothing left to warn about.
     ];
     return parts.join(' · ');
   }

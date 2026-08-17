@@ -293,16 +293,21 @@ void main() {
     );
   });
 
-  testWidgets('«Отменить» takes back the six forms a verb creates', (
+  testWidgets('promoting a verb creates no conjugation cards', (
     tester,
   ) async {
     await boot(tester);
 
-    // A verb, chosen by the fact the row itself advertises.
+    // Was «Отменить» takes back the six forms a verb creates. There are no forms
+    // to take back: promoting a verb used to cascade its six presente units, and
+    // with 123 forms per verb in the bundle that became indefensible. A form
+    // becomes a card only when it is practised in the conjugation mode, so the
+    // property worth holding on a real device is that promotion adds NOTHING to
+    // the deck beyond the meaning — and that undo still returns the word.
     final rows = tester.widgetList<InboxRow>(find.byType(InboxRow));
     final verb = rows.firstWhere(
-      (row) => row.entry.isVerb && row.entry.conjugationFormCount == 6,
-      orElse: () => throw StateError('no verb with six presente forms on screen'),
+      (row) => row.entry.isVerb,
+      orElse: () => throw StateError('no verb on screen'),
     );
     final index = headwords(tester).indexOf(verb.entry.headword);
     final formsBefore = await conjugationUnits(tester);
@@ -312,8 +317,8 @@ void main() {
 
     expect(
       await conjugationUnits(tester),
-      formsBefore + 6,
-      reason: 'promoting a verb did not create its six presente units',
+      formsBefore,
+      reason: 'promoting a verb put conjugation cards in the deck',
     );
 
     await tapUndo(tester);
@@ -321,9 +326,7 @@ void main() {
     expect(
       await conjugationUnits(tester),
       formsBefore,
-      reason:
-          '«Отменить» left the six conjugation units behind: the word is back '
-          'in the Инбокс while six cards it never asked for are due',
+      reason: 'undo invented conjugation units that promotion never made',
     );
     expect(
       headwords(tester),

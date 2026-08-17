@@ -55,7 +55,10 @@ class ReviewHomeScreen extends StatefulWidget {
     ExerciseType.mcRecognition,
     ExerciseType.typedProduction,
     ExerciseType.cloze,
-    ExerciseType.conjugationDrill,
+    // `conjugationDrill` is deliberately absent. It could serve nothing here:
+    // `ReviewQueue` filters conjugation units out of every ordinary session, so
+    // pinning this mode produced an empty screen and a «пропущено» count.
+    // Conjugation has its own mode, with its own tense picker.
   ];
 
   @override

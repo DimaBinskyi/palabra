@@ -114,12 +114,13 @@ void main() {
       final hablar = await enrich('hablar');
       await repo.captureSense(enrichment: hablar, sense: hablar.senses.first);
 
-      // The reference grid is there immediately — the word card needs it.
+      // The reference paradigm is there immediately — the word card needs it.
+      // 123 rows for a regular verb, across all 25 tenses.
       final forms = await db.select(db.conjugationForms).get();
-      expect(forms, hasLength(6));
+      expect(forms, hasLength(123));
 
-      // Nothing schedulable, and above all nothing in the Inbox: 485 seed verbs
-      // x 6 forms would be 2910 decisions no human should be asked to make.
+      // Nothing schedulable. Reference rows are cheap; cards are not, and 485
+      // seed verbs x 123 forms would be ~59000 decisions nobody asked for.
       final conjugationUnits = await (db.select(
         db.learningUnits,
       )..where((u) => u.kind.equalsValue(UnitKind.conjugationForm))).get();
@@ -131,33 +132,37 @@ void main() {
     },
   );
 
-  test('createConjugationUnits is the promotion-time entry point', () async {
+  test('ensureUnitForForm makes exactly one unit, lazily', () async {
     final hablar = await enrich('hablar');
     final captured = await repo.captureSense(
       enrichment: hablar,
       sense: hablar.senses.first,
     );
 
-    final dueAt = clock.nowMs() + 86400000;
-    final created = await repo.createConjugationUnits(
-      captured.lemmaId,
-      dueAt: dueAt,
-    );
+    // One form out of the verb's 123 — `yo hablo`.
+    final hablo = await (db.select(
+      db.conjugationForms,
+    )..where((f) => f.form.equals('hablo'))).getSingle();
+    expect(hablo.lemmaId, captured.lemmaId);
 
-    expect(created, hasLength(6));
+    final dueAt = clock.nowMs() + 86400000;
+    final unitId = await repo.ensureUnitForForm(hablo.id, dueAt: dueAt);
 
     final units = await (db.select(
       db.learningUnits,
     )..where((u) => u.kind.equalsValue(UnitKind.conjugationForm))).get();
-    expect(units, hasLength(6));
-    // Directly active, never inbox: they are the consequence of a decision the
-    // user has already made about the verb.
-    expect(units.every((u) => u.status == UnitStatus.active), isTrue);
-    expect(units.every((u) => u.dueAt == dueAt), isTrue);
+    // ONE, not 123. This is the whole point of lazy creation: practising `hablo`
+    // must not enrol the other 122 forms of the verb.
+    expect(units, hasLength(1));
+    expect(units.single.id, unitId);
+    expect(units.single.conjugationFormId, hablo.id);
+    // Directly active, never inbox: practising the form IS the decision.
+    expect(units.single.status, UnitStatus.active);
+    expect(units.single.dueAt, dueAt);
 
-    // Idempotent — a second promotion of the same verb creates nothing.
-    expect(await repo.createConjugationUnits(captured.lemmaId), isEmpty);
-    expect(await db.select(db.learningUnits).get(), hasLength(7));
+    // Idempotent — asking for the same form again returns the same unit.
+    expect(await repo.ensureUnitForForm(hablo.id), unitId);
+    expect(await db.select(db.learningUnits).get(), hasLength(2));
   });
 
   test('folded columns are written on every insert path', () async {

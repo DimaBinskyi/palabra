@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../domain/conjugation/conjugation_paradigm.dart';
 import '../domain/text/text_fold.dart';
 import '../domain/time/clock.dart';
 import 'db/app_database.dart';
@@ -144,12 +145,19 @@ class VocabularyRepository {
     final forms = await (_db.select(
       _db.conjugationForms,
     )..where((f) => alive(f) & f.lemmaId.equals(lemmaId))).get();
-    // Pronoun order — yo, tú, él, nosotros, vosotros, ellos. Sorted here rather
-    // than in SQL because `ORDER BY number` puts `pl` before `sg`, which reads
-    // as a bug on the one screen a learner studies the grid on.
+    // Paradigm order: tense by the registry's display order, then pronoun order
+    // — yo, tú, él, nosotros, vosotros, ellos — inside each tense. Sorted here
+    // rather than in SQL because SQL can express neither: `ORDER BY number`
+    // puts `pl` before `sg` and `ORDER BY tense` puts `condicional` before
+    // `presente`, and both read as bugs on the one screen a learner studies a
+    // paradigm on. `ConjugationGrid` then groups the sorted list by walking it
+    // once, so this ordering IS the on-screen structure.
     forms.sort((a, b) {
+      final byTense = _tenseRank(a).compareTo(_tenseRank(b));
+      if (byTense != 0) return byTense;
       final byNumber = _numberRank(a.number).compareTo(_numberRank(b.number));
-      return byNumber != 0 ? byNumber : a.person.compareTo(b.person);
+      if (byNumber != 0) return byNumber;
+      return a.person.compareTo(b.person);
     });
 
     final senseIds = [for (final sense in senses) sense.id];
@@ -519,6 +527,16 @@ class VocabularyRepository {
 
   static int _numberRank(String number) => number == 'sg' ? 0 : 1;
 
+  /// Where a form's tense sits in the paradigm's display order.
+  ///
+  /// Unrecognised slots sort LAST rather than first: a newer bundle naming a
+  /// tense this build has never heard of should append a section to the word
+  /// card, not push `presente` down the screen.
+  static int _tenseRank(ConjugationForm form) {
+    final tense = ConjugationTense.fromDb(form.mood, form.tense);
+    return tense?.index ?? ConjugationTense.values.length;
+  }
+
   /// Strips the LIKE wildcards out of a user query.
   ///
   /// `%` and `_` mean nothing to someone searching for a Spanish word, and left
@@ -659,7 +677,12 @@ class SenseCard {
       sense.originalGloss != null && sense.originalGloss != sense.gloss;
 }
 
-/// One presente form, with its unit if the cascade created one.
+/// One inflected form, with its unit if the user has ever practised it.
+///
+/// The unit is usually null and that is the normal state, not a gap: a verb has
+/// 122 forms and units are created lazily, the first time a form is actually
+/// drilled. `unit == null` means «never practised», which is exactly what the
+/// grid's empty status marker says.
 class FormCard {
   const FormCard({required this.form, this.unit});
 

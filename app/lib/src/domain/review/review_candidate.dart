@@ -60,11 +60,17 @@ class ReviewCandidate {
   /// Set when `kind == conjugationForm`.
   final ConjugationForm? form;
 
-  /// Every presente form of the same verb, `yo` through `ellos`.
+  /// Every form of the same verb — the WHOLE paradigm, 123 rows across 25
+  /// tenses for a regular verb, not the six presente forms this used to hold.
   ///
-  /// A conjugation drill needs them as distractors, and the word card needs
-  /// them as a grid; loading them per card would be a query inside the
-  /// transition.
+  /// A conjugation drill needs them as distractors and the word card needs them
+  /// as a grid; loading them per card would be a query inside the transition.
+  ///
+  /// Consumers must filter. `ExerciseBuilder._siblingFormOptions` narrows to the
+  /// asked mood and tense, because `hablado` is not a wrong answer to «tú,
+  /// presente» — it is the answer to a different question. `ClozeBuilder` wants
+  /// the opposite and takes the lot: a sentence may contain any inflected form
+  /// of the verb.
   final List<ConjugationForm> siblingForms;
 
   /// Example sentences for [sense], best first. Empty for most units — 494 of

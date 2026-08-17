@@ -60,25 +60,48 @@ Every number below is read from the **shipped bundle's `meta` table** or measure
 shipped artifact. Where a planning document quoted a different figure, the measured one wins
 and the difference is called out.
 
-### 1. Conjugation units are created at PROMOTION, not at capture
+### 1. Conjugation units are created LAZILY, when a form is first practised
 
-*Resolves the question the 2026-08-13 entry deliberately left open. The locked 2026-06-26
-"auto-create, no per-form picking" decision is preserved — only the timing moved.*
+*Supersedes both earlier answers — «at capture» (2026-06-26) and «at promotion» (2026-08-14) —
+and with them the locked «auto-create, no per-form picking» decision. Superseded on 2026-08-17,
+when the bundle grew from `presente` to the full paradigm.*
 
-Capture still copies a verb's six `presente` reference rows into the user DB. It no longer
-creates learning units for them. `PromotionService` creates them at promotion, directly as
-`active` (never `inbox`), due one day behind the parent sense, gated by
-`AppSettings.autoConjugationOnPromote` (default true) plus a per-verb switch on the word card.
+The same arithmetic killed each timing in turn, and the third time it killed the idea of
+creating units in bulk at all. The bundle now carries **58471 forms across 477 verbs** — 25
+tenses, 123 forms for a regular verb.
 
-The arithmetic that decides it: the bundle carries **2850 presente forms across 475 verbs**.
-Under the old timing, importing the full seed would have put **2799 sense rows + 2850 form
-rows = 5649** items in the Inbox, over half of them `hablo`/`hablas`/`habla`. The Inbox is a
-queue of *decisions*; a row that carries no decision is noise, and no human should be asked
-2850 times whether they want the first-person singular of a verb they just said yes to.
+- At **capture**, importing the full seed would have put 2799 sense rows plus every form row in
+  the Inbox.
+- At **promotion**, one verb cost six cards. Tolerable at six forms per verb; at 123 a single
+  promoted verb becomes a hundred cards in the deck, most of them tenses the user has not
+  reached.
+- **Lazily**, the deck holds only the forms the user chose to drill.
 
-`_upgradeV1ToV2` hard-deletes the conjugation units the old capture path had already written
-to the Inbox — hard, not soft, because `deleted_at` does not exempt a row from the new unique
-index, and because that data never left the owner's phone.
+So capture copies the reference rows and stops; promotion creates one unit per meaning and
+nothing behind it; and a form gets a `LearningUnit` the first time the standalone conjugation
+mode asks it, through `CaptureRepository.ensureUnitForForm` — directly `active`, never `inbox`,
+because practising a form IS the decision. `ReviewQueue` filters conjugation units out of every
+ordinary session (`queries.dart isMeaningUnit`), so `due_at` on such a unit means «when the
+conjugation mode should ask again», not «put this in tomorrow's session».
+
+Consequences worth naming, because each was a visible behaviour that had to go:
+
+- `AppSettings.autoConjugationOnPromote` and the per-verb switch on the word card are gone. The
+  column stays, unread — dropping one rewrites the table.
+- `ExerciseType.conjugationDrill` left the ordinary mode selector. Pinned, it could serve
+  nothing: the queue filters its units out, so it produced an empty screen and a «пропущено»
+  count.
+- The Inbox's «+6 форм» line and the bulk sheet's «вместе с глаголами добавятся N форм» are
+  gone. They quoted a cascade that no longer runs, and the number would now read 123.
+- `is_irregular` became a **per-form** flag. It was one flag per verb, so `tenemos` was tinted
+  as an irregular stem beside `tengo`, and the «only irregular forms» filter would have been
+  useless.
+
+Two migrations touch these rows. `_upgradeV1ToV2` hard-deletes the conjugation units the
+capture-time path had already written to the Inbox — hard, not soft, because `deleted_at` does
+not exempt a row from the unique index. `_upgradeV2ToV3` backfills the 24 missing tenses onto
+already-captured verbs, matching on `(mood, tense, person, number)` and inserting only what is
+absent, so existing rows keep their ids and every unit hanging off one keeps its FSRS history.
 
 ### 2. FSRS is VENDORED into the repo, not taken as a dependency
 
@@ -197,10 +220,11 @@ gloss** and each is its lemma's only sense — a word the app cannot ask about i
 than imported and silently graded Again. Everything lands as `inbox`, never straight into SRS.
 The progress line reports the real number, not the round one.
 
-Promotion arithmetic, for the strings that quote it: promoting the 500-slice creates
-496 + 690 = **1186** units (115 of those lemmas are verbs with conjugations); promoting
-everything creates 2799 + 2850 = **5649**. At 10 introductions a day the confirm sheet can
-therefore state an honest last date instead of a reassuring lie.
+Promotion arithmetic, for the strings that quote it: promoting the 500-slice creates **496**
+units and promoting everything creates **2799** — one per meaning, nothing behind it. It used to
+be 1186 and 5649, because each verb cascaded six presente forms; see entry 1 for why that
+stopped. At 10 introductions a day the confirm sheet can state an honest last date instead of a
+reassuring lie, and now the honest date is also the simple one.
 
 `BundleBrowseScreen` in the Словарь tab is the permanent path to the rest, backed by a
 `DismissedLemmas` table for «я это уже знаю».
@@ -213,7 +237,7 @@ Rebuilt 2026-08-13 (`bundle_version = 2`, `built_at = 2026-08-13T15:14:22Z`, 1,4
 | | |
 | --- | --- |
 | lemmas / senses | 2920 / 5272 (5151 with a usable gloss) |
-| conjugation forms | 2850 across 475 verbs (485 verb lemmas exist; 10 have no generated forms) |
+| conjugation forms | **v3: 58471 across 477 verbs** — 25 tenses, 123 forms for a regular verb (485 verb lemmas exist; 8 are OCR artefacts like `hablado` and `fueron`, not infinitives). Was 2850 across 475 verbs in v2 |
 | example sentences | **512**, on 494 senses / 360 lemmas; 498 translated; **352 carry a blank** |
 | gender filled | **1695** (868 masc · 807 fem · 20 common), 1004 cross-checked |
 | IPA | 1438 lemmas |
@@ -407,8 +431,12 @@ which the native plugins need. To use them: `export PATH="/opt/homebrew/bin:$PAT
 *promotion*, and whether promoting a verb should cascade to its forms, is a question for the
 triage step (build order #5) — the answer depends on how triage actually feels to use.
 
-> **RESOLVED 2026-08-14: at promotion, cascading.** See §1 of the 2026-08-14 entry. Capture no
-> longer creates conjugation units at all; the migration deletes the ones it already made.
+> **RESOLVED 2026-08-14: at promotion, cascading.** Capture no longer creates conjugation units
+> at all; the migration deletes the ones it already made.
+>
+> **RE-RESOLVED 2026-08-17: lazily, when a form is first practised.** The bundle grew to the full
+> paradigm and 123 forms per verb made any bulk creation a flood. See §1 of the 2026-08-14 entry,
+> rewritten there rather than duplicated here.
 
 ## 2026-07-10 — Free-first, fully-bundled architecture (no servers)
 

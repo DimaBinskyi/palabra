@@ -11,7 +11,7 @@ import '../../domain/text/text_fold.dart';
 /// Owns the lifecycle of the bundled, read-only `dictionary.sqlite`.
 ///
 /// This file is the offline enrichment engine — 2920 es->ru lemmas, 5272 senses,
-/// 2850 conjugations and 512 attested examples, built at dev time by
+/// 58471 conjugations and 512 attested examples, built at dev time by
 /// `tools/dictionary-pipeline`. It is never written to; captured words are
 /// *copied* out of it into the user database (see `CaptureRepository`).
 ///
@@ -39,7 +39,15 @@ class BundledDictionary {
   /// rebuild that forgot this line. A shape change is caught properly by
   /// [supportedSchemaVersion]; a same-shape content rebuild that forgets both is
   /// a stale copy on developer devices only, which is a `flutter clean` away.
-  static const bundleVersion = 2;
+  ///
+  /// **3: the full conjugation paradigm.** The table shape did not change — same
+  /// eight columns — so [supportedSchemaVersion] stays where it is and only the
+  /// content grew, from 2850 presente forms to 58471 across 25 tenses. That is
+  /// exactly the case this counter exists for: without the bump the app keeps
+  /// the 1.4MB copy it extracted months ago, and the new tenses would be present
+  /// in the shipped asset and invisible on every phone that had already run the
+  /// app once.
+  static const bundleVersion = 3;
 
   /// The bundle table shape this build knows how to read.
   ///
@@ -226,11 +234,26 @@ class BundledDictionary {
   /// Callers must try [findLemma] first: 114 forms in the bundle are also
   /// headwords in their own right (`habla` is both a verb form and a noun), and
   /// the headword reading is the one the user more likely meant.
+  /// AMBIGUITY IS NORMAL HERE, and the ORDER BY is what makes the answer
+  /// honest rather than arbitrary. Now that the bundle carries 25 tenses, one
+  /// surface form routinely fills several slots: `hablamos` is both the present
+  /// and the preterite first person plural, `hablaba` is both the first and the
+  /// third person imperfect. `LIMIT 1` with no ordering returned whichever row
+  /// SQLite happened to reach, so capture could announce «hablamos — это
+  /// nosotros, pretérito indefinido» one launch and «presente» the next.
+  ///
+  /// Present indicative wins, because it is what a learner typing a verb form
+  /// overwhelmingly means; everything else falls back to the row id, which is
+  /// stable across rebuilds. The remaining ties are genuinely ambiguous in
+  /// Spanish and no ordering can resolve them — this only guarantees the app
+  /// gives the same answer twice.
   Row? findByForm(String form) {
     final q = form.trim().toLowerCase();
     if (q.isEmpty) return null;
     final rows = db.select(
-      'SELECT * FROM conjugation WHERE lower(form) = ? LIMIT 1',
+      'SELECT * FROM conjugation WHERE lower(form) = ? '
+      "ORDER BY CASE WHEN mood = 'indicative' AND tense = 'presente' "
+      'THEN 0 ELSE 1 END, id LIMIT 1',
       [q],
     );
     return rows.isEmpty ? null : rows.first;
@@ -246,9 +269,20 @@ class BundledDictionary {
     [lemmaId],
   );
 
+  /// Every form of one verb — 123 of them for a regular verb, across 25 tenses.
+  ///
+  /// Ordered by SLOT, not for display. It used to promise pronoun order so «the
+  /// UI can render a conjugation table without sorting it itself», and that
+  /// promise died with the single-tense bundle: sorting by number and person
+  /// alone leaves every tense's first-person singular tied, and SQLite is free
+  /// to return them in any order. The meaningful ordering now lives in
+  /// `ConjugationTense`, which `VocabularyRepository.wordCard` applies in Dart —
+  /// SQL cannot express it, because it would have to know that `presente` comes
+  /// before `condicional`. What this ORDER BY still guarantees is DETERMINISM,
+  /// which the copy at capture time and the tests both rely on.
   ResultSet conjugationsFor(String lemmaId) => db.select(
     'SELECT * FROM conjugation WHERE lemma_id = ? '
-    "ORDER BY CASE number WHEN 'sg' THEN 0 ELSE 1 END, person",
+    "ORDER BY mood, tense, CASE number WHEN 'sg' THEN 0 ELSE 1 END, person",
     [lemmaId],
   );
 
@@ -295,7 +329,7 @@ class BundledDictionary {
     final conjugations = <String, List<Row>>{};
     for (final row in db.select(
       'SELECT c.* FROM conjugation c JOIN lemma l ON l.id = c.lemma_id '
-      "WHERE $range ORDER BY c.lemma_id, "
+      "WHERE $range ORDER BY c.lemma_id, c.mood, c.tense, "
       "CASE c.number WHEN 'sg' THEN 0 ELSE 1 END, c.person",
       bounds,
     )) {

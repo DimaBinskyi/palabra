@@ -144,9 +144,8 @@ void main() {
   /// test in this run already introduced today.
   Future<List<String>> promoteDue(
     PalabraServices services,
-    List<String> words, {
-    bool withConjugations = false,
-  }) async {
+    List<String> words,
+  ) async {
     // Everything else on the device stops being due first. See [emptyTheDay]:
     // without it these cases only pass in the position they were written in.
     await emptyTheDay(services);
@@ -169,7 +168,7 @@ void main() {
       );
       ids.add(result.learningUnitId);
     }
-    await services.promotion.promote(ids, withConjugations: withConjugations);
+    await services.promotion.promote(ids);
     await makeDue(services, ids);
     return ids;
   }

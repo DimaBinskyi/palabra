@@ -110,7 +110,6 @@ class TriageRepository {
       ...formLemmas.keys,
     };
     final senseCounts = await _senseCountByLemma(lemmaIds);
-    final formCounts = await _formCountByLemma(lemmaIds);
 
     final byId = <String, InboxEntry>{};
     for (final row in rows) {
@@ -131,7 +130,6 @@ class TriageRepository {
         partOfSpeech: pos,
         frequencyRank: lemma?.frequencyRank,
         senseCount: senseCounts[lemma?.id] ?? (sense == null ? 0 : 1),
-        conjugationFormCount: formCounts[lemma?.id] ?? 0,
         dataSource:
             sense?.dataSource ??
             phrase?.dataSource ??
@@ -229,21 +227,6 @@ class TriageRepository {
     };
   }
 
-  /// `lemma_id -> live conjugation form count`, for the «+6 форм» line.
-  Future<Map<String, int>> _formCountByLemma(Set<String> lemmaIds) async {
-    if (lemmaIds.isEmpty) return const {};
-    final f = _db.conjugationForms;
-    final count = countAll();
-    final query = _db.selectOnly(f)
-      ..addColumns([f.lemmaId, count])
-      ..where(alive(f) & f.lemmaId.isIn(lemmaIds))
-      ..groupBy([f.lemmaId]);
-    return {
-      for (final row in await query.get())
-        row.read(f.lemmaId)!: row.read(count) ?? 0,
-    };
-  }
-
   Expression<bool> _sourcePredicate(InboxSource source) => switch (source) {
     InboxSource.all => const Constant(true),
     InboxSource.mine => _hasLessonSource().not(),
@@ -329,7 +312,6 @@ class InboxEntry {
     required this.gloss,
     required this.partOfSpeech,
     required this.senseCount,
-    required this.conjugationFormCount,
     required this.dataSource,
     required this.createdAt,
     this.lemmaId,
@@ -355,10 +337,6 @@ class InboxEntry {
   /// Senses of this lemma, live. More than one renders «+2 значения» — the
   /// signal that promoting this row promotes ONE meaning, not the word.
   final int senseCount;
-
-  /// Copied presente forms. Renders «+6 форм» on a verb so the promotion
-  /// cascade is never a surprise.
-  final int conjugationFormCount;
 
   final DataSource dataSource;
   final int createdAt;

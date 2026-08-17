@@ -76,7 +76,10 @@ class SettingsScreen extends StatefulWidget {
     ExerciseType.mcRecognition,
     ExerciseType.typedProduction,
     ExerciseType.cloze,
-    ExerciseType.conjugationDrill,
+    // `conjugationDrill` is deliberately absent. It could serve nothing here:
+    // `ReviewQueue` filters conjugation units out of every ordinary session, so
+    // pinning this mode produced an empty screen and a «пропущено» count.
+    // Conjugation has its own mode, with its own tense picker.
     ExerciseType.listening,
   ];
 
@@ -422,12 +425,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           onSelected: services.settings.setDailyReviewLimit,
         ),
 
-        SwitchListTile(
-          title: Text(l10n.settingsConjugationOnPromote),
-          value: settings.autoConjugationOnPromote,
-          onChanged: (value) =>
-              services.settings.setAutoConjugationOnPromote(value: value),
-        ),
+        // «Учить формы presente при добавлении» used to sit here. It went with
+        // the promotion cascade: conjugation units are created lazily by the
+        // conjugation mode now, so there is no longer a moment for this switch
+        // to be about. The `auto_conjugation_on_promote` column stays in the
+        // schema, unread — dropping a column is a table rewrite, and this one
+        // costs a byte.
 
         _Choices<ExerciseType?>(
           label: l10n.settingsDefaultMode,

@@ -192,9 +192,12 @@ Android comes later.
 ## 8. Feature roadmap by version
 
 - **V1 — MVP (0–6 mo):** main capture screen; typing + Siri + Share Sheet; basic SRS; auto-translation;
-  Inbox + Dictionary; verb conjugation (presente); 2–3 topics. For self and close circle only.
+  Inbox + Dictionary; verb conjugation; 2–3 topics. For self and close circle only.
+  *(Shipped 2026-08-17: conjugation is the FULL paradigm, all 25 tenses, not `presente` only —
+  the V2 «full conjugation grid» item below arrived early because the generator is rule-based
+  and cost nothing to extend.)*
 - **V2 — Beating Notes (6–12 mo):** conversation recording; photo capture; home-screen widget;
-  contextual return; full conjugation grid; topic expansion.
+  contextual return; ~~full conjugation grid~~ (done, see V1); topic expansion.
 - **V3 — Hands-free & topics (Year 2):** hands-free mode; CarPlay; Drill mode; Apple Watch;
   all 15+ topics; language map.
 - **V4 — Reading & groups (Year 3):** text reading; unknown-word highlighting; family/teacher

@@ -10,6 +10,8 @@ import 'package:palabra/src/data/vocabulary_repository.dart';
 import 'package:palabra/src/domain/enrichment/local_dictionary_provider.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 
+import 'conjugation_fixture.dart';
+
 /// «Словарь» is the user's library, and its unit of display is the WORD.
 ///
 /// The assertion this file exists for is the first one: a promoted verb owns
@@ -72,9 +74,7 @@ void main() {
 
   test('a promoted verb is ONE row carrying all seven of its units', () async {
     final hablar = await collect('hablar');
-    final created = await capture.createConjugationUnits(
-      hablar.lemmaId,
-      dueAt: clock.nowMs() + kMsPerDay,
+    final created = await enrolPresente(db, capture, hablar.lemmaId, dueAt: clock.nowMs() + kMsPerDay,
     );
     expect(created, hasLength(6));
 
@@ -235,7 +235,7 @@ void main() {
 
   test('the word card assembles senses, forms, examples and encounters', () async {
     final hablar = await collect('hablar');
-    await capture.createConjugationUnits(hablar.lemmaId);
+    await enrolPresente(db, capture, hablar.lemmaId);
     await capture.addSource(
       learningUnitId: hablar.learningUnitId,
       kind: SourceKind.conversation,
@@ -257,8 +257,15 @@ void main() {
     expect(card.senses.first.examples, hasLength(2));
     expect(card.senses.first.isEdited, isFalse);
 
-    expect(card.forms, hasLength(6));
-    expect(card.forms.map((f) => f.pronoun), [
+    // The whole paradigm, in the order the accordion renders it.
+    expect(card.forms, hasLength(123));
+
+    // Presente de indicativo comes FIRST and in pronoun order. Both halves are
+    // load-bearing: `ConjugationGrid` groups by walking this list once, so the
+    // ordering here IS the on-screen structure, and SQL can express neither —
+    // `ORDER BY tense` puts `condicional` before `presente` and `ORDER BY
+    // number` puts `pl` before `sg`.
+    expect(card.forms.take(6).map((f) => f.pronoun), [
       'yo',
       'tú',
       'él/ella',
@@ -266,7 +273,25 @@ void main() {
       'vosotros',
       'ellos/ellas',
     ]);
-    expect(card.forms.every((f) => f.unit != null), isTrue);
+    expect(card.forms.take(6).map((f) => f.form.form), [
+      'hablo',
+      'hablas',
+      'habla',
+      'hablamos',
+      'habláis',
+      'hablan',
+    ]);
+    expect(
+      card.forms.take(6).every(
+        (f) => f.form.mood == 'indicative' && f.form.tense == 'presente',
+      ),
+      isTrue,
+    );
+
+    // Only the six forms the fixture enrolled carry a unit. The other 117 are
+    // reference rows — «never practised», which is what the grid's empty status
+    // marker says — because units are created lazily, one per form drilled.
+    expect(card.forms.where((f) => f.unit != null), hasLength(6));
 
     expect(card.sources, hasLength(1));
     expect(card.sources.single.contextPhrase, 'No hablo español muy bien.');

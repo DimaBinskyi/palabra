@@ -27,16 +27,21 @@ import 'settings_repository.dart';
 
 /// Builds the ordered queue for one review session.
 ///
-/// SIBLING SPACING, stated once. After the promotion cascade a verb owns seven
-/// units on one lemma — the sense plus six presente forms — and they come due
-/// on the same day. Back to back they are answerable by pattern rather than by
-/// memory, and the sense unit gives every conjugation away. So units are keyed
-/// on THE LEMMA behind them (`sense.lemma_id`, `conjugation_form.lemma_id`, or
-/// a phrase's head lemma) and the guarantee is: **two units of the same lemma
-/// are separated by at least [siblingMinGap] other cards for as long as any
-/// non-sibling card remains**. When the tail of the session is nothing but
-/// siblings they do become adjacent, which is correct — burying them to
-/// tomorrow instead would strand five of six forms every single day.
+/// **This queue serves MEANINGS only.** Every method here filters on
+/// [isMeaningUnit], so a verb's inflected forms never appear however due they
+/// are — see that predicate for why, and [conjugationEntries] for the queue
+/// that does serve them.
+///
+/// SIBLING SPACING, stated once. A lemma can still own several units — a word
+/// with three senses is three cards — and they can come due on the same day.
+/// Back to back they are answerable by pattern rather than by memory, and one
+/// sense of a word narrows the others. So units are keyed on THE LEMMA behind
+/// them (`sense.lemma_id`, `conjugation_form.lemma_id`, or a phrase's head
+/// lemma) and the guarantee is: **two units of the same lemma are separated by
+/// at least [siblingMinGap] other cards for as long as any non-sibling card
+/// remains**. When the tail of the session is nothing but siblings they do
+/// become adjacent, which is correct — burying them to tomorrow instead would
+/// strand them every single day.
 class ReviewQueue {
   ReviewQueue(this._db, {required this.scheduler});
 
@@ -159,6 +164,7 @@ class ReviewQueue {
           ..addColumns([lemmaKey])
           ..where(
             _targetIsLive() &
+                isMeaningUnit(u) &
                 ((dueBy(u, scheduler.instantDueBoundMs(at: now)) &
                         u.fsrsState.isInValues(const [
                           FsrsState.learning,
@@ -216,13 +222,12 @@ class ReviewQueue {
   /// caps the total: the day serves at most the number the app quotes, and now
   /// also at least as many as it can honestly find.
   ///
-  /// ONE rule survives the pull-forward, because it is the whole reason the
-  /// cascade defers at all: **a verb's presente forms wait until the meaning
-  /// they are forms of has had a night to settle.** `hablo` on the same screen
-  /// as «hablar — говорить» is a spelling exercise, not a memory one. So a form
-  /// whose lemma still has a sense unit the user has not met — or met earlier
-  /// today — is skipped here and arrives in its own position tomorrow, which is
-  /// exactly where `PromotionService` put it.
+  /// This used to carry one extra rule — a verb's presente forms had to wait a
+  /// night behind the meaning they were forms of, because `hablo` on the same
+  /// screen as «hablar — говорить» is a spelling exercise rather than a memory
+  /// one. That rule is gone with the thing it protected against: forms are not
+  /// promoted alongside their sense any more and never enter this queue at all,
+  /// so there is no ordering left to get wrong.
   Future<List<QueueEntry>> freshAhead(int limit) async {
     if (limit <= 0) return const [];
 
@@ -233,29 +238,7 @@ class ReviewQueue {
     final l = _db.lemmas;
 
     final now = scheduler.clock.nowUtc();
-    final today = ReviewDay.of(now, cutoffHour: scheduler.dayCutoffHour);
     final lemmaKey = coalesce([s.lemmaId, f.lemmaId, p.headLemmaId]);
-
-    // Lemmas whose MEANING the user has not met, or met today. Deliberately NOT
-    // correlated: it is one small set — the words promoted and not yet settled
-    // — read once, rather than a subquery re-run for every candidate row.
-    final pendingUnit = u.createAlias('pending_unit');
-    final pendingSense = s.createAlias('pending_sense');
-    final lemmasAwaitingTheirSense = _db.selectOnly(pendingUnit)
-      ..addColumns([pendingSense.lemmaId])
-      ..join([
-        innerJoin(
-          pendingSense,
-          pendingSense.id.equalsExp(pendingUnit.senseId) & alive(pendingSense),
-        ),
-      ])
-      ..where(
-        inDictionary(pendingUnit) &
-            (pendingUnit.fsrsState.equalsValue(FsrsState.fresh) |
-                pendingUnit.lastReviewedAt.isBiggerOrEqualValue(
-                  today.startMs,
-                )),
-      );
 
     final query =
         _db.select(u).join([
@@ -268,13 +251,12 @@ class ReviewQueue {
           ..where(
             _targetIsLive() &
                 inDictionary(u) &
+                isMeaningUnit(u) &
                 u.fsrsState.equalsValue(FsrsState.fresh) &
                 // Strictly AFTER today's bound, so this can never return a unit
                 // `dueEntries` already handed over — no de-duplication needed,
                 // and none that could rot.
-                u.dueAt.isBiggerThanValue(scheduler.dayDueBoundMs(at: now)) &
-                (u.conjugationFormId.isNull() |
-                    f.lemmaId.isNotInQuery(lemmasAwaitingTheirSense)),
+                u.dueAt.isBiggerThanValue(scheduler.dayDueBoundMs(at: now)),
           )
           ..orderBy([
             // Queue position first: the introduction order the user's own
@@ -371,6 +353,7 @@ class ReviewQueue {
           ..where(
             _targetIsLive() &
                 inDictionary(u) &
+                isMeaningUnit(u) &
                 u.id.isInQuery(askedToday),
           );
 

@@ -15,6 +15,8 @@ import 'package:palabra/src/domain/srs/grade_derivation.dart';
 import 'package:palabra/src/domain/srs/palabra_scheduler.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 
+import 'conjugation_fixture.dart';
+
 /// The single write path, held to the promise that makes it single.
 ///
 /// `review_logs` is the only record from which FSRS parameters could ever be
@@ -499,10 +501,12 @@ void main() {
       expect(candidate.lemmaHasOtherSenseUnit, isTrue);
     });
 
-    test('a conjugation unit carries all six sibling forms', () async {
+    test('a conjugation unit carries the whole paradigm', () async {
       await capturePromoted('hablar');
       final lemma = await db.select(db.lemmas).getSingle();
-      final created = await capture.createConjugationUnits(
+      final created = await enrolPresente(
+        db,
+        capture,
         lemma.id,
         dueAt: clock.nowMs(),
       );
@@ -515,8 +519,15 @@ void main() {
       expect(first.kind, UnitKind.conjugationForm);
       expect(first.form!.form, isNotEmpty);
       expect(first.targetSurface, first.form!.form);
-      // `hago`, never `hacer`: the drill needs the other five as distractors.
-      expect(first.siblingForms, hasLength(6));
+      // ALL 123 forms, not the six the unit's own tense has. The repository
+      // hands over the paradigm and the consumers narrow it — the drill to the
+      // asked tense, so `hablado` is never offered as a wrong `tú, presente`;
+      // cloze to whatever the sentence actually contains.
+      expect(first.siblingForms, hasLength(123));
+      expect(
+        first.siblingForms.map((f) => f.form),
+        containsAll(['hablo', 'hablé', 'hablado']),
+      );
       expect(first.promptGloss, isNull);
       expect(first.lemma!.word, 'hablar');
     });
@@ -526,7 +537,9 @@ void main() {
       final unitId = (await db.select(db.learningUnits).get()).single.id;
 
       final candidate = (await repo.loadCandidates([unitId])).single;
-      expect(candidate.siblingForms, hasLength(6));
+      // A verb's SENSE unit carries the paradigm too — cloze needs it to spot
+      // any inflected form of the verb in a sentence.
+      expect(candidate.siblingForms, hasLength(123));
       expect(candidate.lemmaHasOtherSenseUnit, isFalse);
     });
 

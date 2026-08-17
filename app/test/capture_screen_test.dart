@@ -245,12 +245,12 @@ void main() {
     ) async {
       await pump(tester);
       // `leer` rather than `hablar`: one sense, so the whole answer — the sense
-      // to tap and the line about the presente forms — is on screen at once,
-      // which is the layout the benchmark actually depends on.
+      // to tap and the line about the paradigm — is on screen at once, which is
+      // the layout the benchmark actually depends on.
       await type(tester, 'leer');
 
-      // Stated, not silently done: the six presente forms are created at
-      // PROMOTION now, so the old «вместе с ним в инбокс попадут 6 форм» would
+      // Stated, not silently done: no form becomes a card at capture, so the
+      // old «вместе с ним в инбокс попадут 6 форм» would
       // be a lie about what this tap is doing.
       expect(find.text(l10n.captureVerbHint), findsOneWidget);
 
@@ -265,9 +265,12 @@ void main() {
         isEmpty,
         reason: 'promotion creates these, not capture',
       );
-      // The reference forms ARE copied, because the word card needs the grid the
-      // moment the word exists.
-      expect(await db.select(db.conjugationForms).get(), hasLength(6));
+      // The reference forms ARE copied, because the word card needs the whole
+      // paradigm the moment the word exists. `leer` is irregular in the
+      // preterite and the participle, so its count is its own.
+      final forms = await db.select(db.conjugationForms).get();
+      expect(forms, hasLength(123));
+      expect(forms.map((f) => f.form), containsAll(['leo', 'leyó', 'leído']));
       await shutdown(tester);
     });
 

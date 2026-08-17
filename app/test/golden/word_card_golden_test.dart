@@ -119,7 +119,7 @@ void main() {
       // extent, and at 2x the paradigm is already past it — which is the point
       // of taking the picture at three scales in the first place.
       if (scale == 1) {
-        expect(find.text(l10n.wordCardSectionPresente), findsOneWidget);
+        expect(find.text(l10n.wordCardSectionConjugation), findsOneWidget);
       }
       expect(
         find.descendant(
@@ -137,7 +137,7 @@ void main() {
     });
   }
 
-  testWidgets('the card scrolls, so the presente grid survives 3x', (
+  testWidgets('the card scrolls, so the conjugation grid survives 3x', (
     tester,
   ) async {
     // The card is several screens long at AX5 and the paradigm is at the
@@ -147,11 +147,11 @@ void main() {
     expect(find.byType(Scrollable), findsWidgets);
 
     await tester.scrollUntilVisible(
-      find.text(l10n.wordCardSectionPresente),
+      find.text(l10n.wordCardSectionConjugation),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text(l10n.wordCardSectionPresente), findsOneWidget);
+    expect(find.text(l10n.wordCardSectionConjugation), findsOneWidget);
     await disposeGolden(tester);
   });
 

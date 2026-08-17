@@ -36,7 +36,7 @@ void main() {
   setUp(() => tempDir = Directory.systemTemp.createTempSync('palabra_mig'));
   tearDown(() => tempDir.deleteSync(recursive: true));
 
-  group('v1 -> v2', () {
+  group('v1 -> latest', () {
     test('preserves every row', () async {
       final file = _createV1Database(tempDir, 'fresh.sqlite');
       _seedV1(file);
@@ -47,13 +47,82 @@ void main() {
       expect(await _count(db, 'lemmas'), 5);
       expect(await _count(db, 'senses'), 4);
       expect(await _count(db, 'phrases'), 1);
-      expect(await _count(db, 'conjugation_forms'), 6);
+      // The six presente rows the fixture seeds, plus the 117 slots the v3
+      // backfill adds: a regular verb has 123 forms in the current bundle —
+      // nine simple tenses and nine compound ones at six persons each, two
+      // imperatives at five, and five non-finite forms.
+      expect(await _count(db, 'conjugation_forms'), 123);
 
       final words = await _column<String>(db, 'SELECT text FROM lemmas');
       expect(
         words,
         containsAll(['Corazón', 'cuenta', 'casa', 'hablar', 'año']),
       );
+    });
+
+    test('the paradigm backfill leaves the existing rows untouched', () async {
+      // THE contract of the v3 backfill. Every learning unit points at a
+      // `conjugation_forms.id`, so re-inserting a slot the user already has —
+      // or renumbering one — would detach a card from the FSRS history the user
+      // spent weeks building. Nothing may change but the row count.
+      final file = _createV1Database(tempDir, 'paradigm.sqlite');
+      _seedV1(file);
+
+      final db = await _migrate(file);
+      addTearDown(db.close);
+
+      final kept = await _column<String>(
+        db,
+        "SELECT id FROM conjugation_forms WHERE id LIKE 'form-%' ORDER BY id",
+      );
+      expect(
+        kept,
+        ['form-1', 'form-2', 'form-3', 'form-4', 'form-5', 'form-6'],
+        reason: 'the pre-existing rows kept their ids',
+      );
+
+      // And they still hold the fixture's own forms, not the bundle's.
+      final forms = await _column<String>(
+        db,
+        "SELECT form FROM conjugation_forms WHERE id = 'form-1'",
+      );
+      expect(forms, ['hablo-1']);
+
+      // No slot is doubled: `(mood, tense, person, number)` is unique per lemma
+      // after the backfill, which is what "insert only what is missing" means.
+      final duplicates = await _column<int>(
+        db,
+        'SELECT COUNT(*) AS n FROM conjugation_forms '
+        'GROUP BY lemma_id, mood, tense, person, number HAVING n > 1',
+      );
+      expect(duplicates, isEmpty);
+
+      // Tenses the v1 bundle never had are now there.
+      final subjunctive = await _column<String>(
+        db,
+        "SELECT form FROM conjugation_forms WHERE mood = 'subjunctive' "
+        "AND tense = 'presente' AND person = 1 AND number = 'sg'",
+      );
+      expect(subjunctive, ['hable']);
+    });
+
+    test('the backfill is idempotent', () async {
+      // A second upgrade cannot happen through drift once `user_version` is
+      // current, but the method must still be safe to re-run: it is the only
+      // thing standing between a future re-invocation and 123 duplicate rows.
+      final file = _createV1Database(tempDir, 'twice.sqlite');
+      _seedV1(file);
+
+      final first = await _migrate(file);
+      final before = await _count(first, 'conjugation_forms');
+      await first.close();
+
+      final again = AppDatabase(
+        executor: NativeDatabase(file),
+        dictionaryPath: _bundlePath,
+      );
+      addTearDown(again.close);
+      expect(await _count(again, 'conjugation_forms'), before);
     });
 
     test('populates the folded columns SQL cannot compute', () async {
@@ -254,7 +323,7 @@ void main() {
       );
     });
 
-    test('produces the same schema as creating v2 from scratch', () async {
+    test('produces the same schema as creating it from scratch', () async {
       final file = _createV1Database(tempDir, 'schema.sqlite');
       _seedV1(file);
 
@@ -548,7 +617,9 @@ Future<AppDatabase> _migrate(File file) async {
   );
   // Drift opens lazily; the first query is what runs the migration.
   final version = await db.customSelect('PRAGMA user_version').getSingle();
-  expect(version.read<int>('user_version'), 2);
+  // The CURRENT version, not a literal: a v1 database walks every step, and a
+  // migration that stopped halfway would otherwise pass this helper silently.
+  expect(version.read<int>('user_version'), db.schemaVersion);
   return db;
 }
 
