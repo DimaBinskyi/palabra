@@ -33,7 +33,14 @@ PDF_SRC = Path(os.environ.get("PALABRA_PDFS") or Path.home() / "Downloads" / "Pa
 OCR_DIR = BASE / "ocr"
 LEMMA_LIST = BASE / "lemmatization-es.txt"  # michmech/lemmatization-lists, ODbL
 RU_WIKT = BASE / "ru_wikt_es.jsonl"  # ru-Wiktionary via kaikki.org, CC BY-SA
+FREQ_WORDS = BASE / "es_50k.txt"  # hermitdave/FrequencyWords es 2018, see docs/legal/
 AI_FILL = PIPELINE / "ai_fill.tsv"  # hand-authored, committed, not regenerable
+AI_LEVELS = PIPELINE / "ai_levels.tsv"  # (text, pos, level) — ALL lemmas
+AI_FILL_V3 = PIPELINE / "ai_fill_v3.tsv"  # (text, pos, gloss) — new-lemma gaps
+AI_SENSE_FILL = PIPELINE / "ai_sense_fill.tsv"  # (text, pos, gloss) — the 121 empty senses
+AI_EXAMPLES = PIPELINE / "ai_examples.tsv"  # (text, pos, es_marked, ru)
+AI_TAGS = PIPELINE / "ai_tags.tsv"  # (text, pos, slug[,slug...])
+TOPICS = PIPELINE / "topics.tsv"  # slug -> label_ru, committed
 
 # --- intermediates ----------------------------------------------------------
 ALL_WORDS = BASE / "all_words.tsv"
@@ -46,6 +53,9 @@ CLEAN_GAPS = BASE / "clean_gaps.tsv"
 GAP_NAMES = BASE / "gap_names.tsv"
 GAP_JUNK = BASE / "gap_junk.tsv"
 NEW_LEMMAS = BASE / "new_lemmas.tsv"
+NEW_DICT_RU = BASE / "new_dict_ru.jsonl"  # new lemmas WITH ru-Wikt glosses
+NEW_GAPS = BASE / "new_gaps.tsv"  # new lemmas needing AI translation
+FREQ_GLOBAL = BASE / "freq_global.tsv"  # text -> global rank, ALL lemmas
 
 # --- outputs ----------------------------------------------------------------
 DB = BASE / "dictionary.sqlite"
