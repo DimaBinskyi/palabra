@@ -42,6 +42,10 @@ scratch directory.
   Spanish subset:
   `https://kaikki.org/ruwiktionary/Испанский/kaikki.org-dictionary-Испанский.jsonl`, CC BY-SA.
   Save it as `$PALABRA_BUILD/ru_wikt_es.jsonl`.
+- **Word frequency (subtitles)** — hermitdave/FrequencyWords Spanish 2018 list
+  (`https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt`),
+  MIT — see `docs/legal/FREQUENCYWORDS.md`. Save it as `$PALABRA_BUILD/es_50k.txt`. Dev-time
+  only: the raw list never ships, it feeds the v3 inventory stage (`inventory.py`).
 
 ## Stages
 
