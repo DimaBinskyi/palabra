@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../data/db/tables.dart' show ExerciseType, SourceKind;
 import '../../diagnostics/error_log.dart';
+import '../../domain/conjugation/conjugation_paradigm.dart';
 import '../../domain/review/exercise.dart';
 import '../../domain/review/exercise_answer.dart' show AnswerFeedback;
 import '../../l10n/generated/app_localizations.dart';
@@ -38,6 +39,7 @@ class ReviewSessionScreen extends StatefulWidget {
   const ReviewSessionScreen({
     this.only,
     this.practice = false,
+    this.conjugation,
     this.seed,
     super.key,
   });
@@ -49,6 +51,10 @@ class ReviewSessionScreen extends StatefulWidget {
   /// «Ещё раз» — today's words again, with nothing written to the schedule.
   /// See [ReviewSessionController.practice].
   final bool practice;
+
+  /// Set by the conjugation mode, and the one session that draws inflected forms
+  /// rather than meanings. Names the tenses the user ticked in the picker.
+  final ConjugationDrillFilter? conjugation;
 
   /// Pins the option shuffles. Set by tests; null means "seed from the clock".
   final int? seed;
@@ -108,10 +114,14 @@ class _ReviewSessionScreenState extends State<ReviewSessionScreen> {
           review: services.review,
           dictionary: services.dictionary,
           vocabulary: services.vocabulary,
+          // Only the conjugation mode writes units while a session is being
+          // assembled, and only for the forms it is about to ask.
+          capture: services.capture,
           tts: services.tts,
         ),
         only: widget.only,
         practice: widget.practice,
+        conjugation: widget.conjugation,
         seed: widget.seed,
       );
 

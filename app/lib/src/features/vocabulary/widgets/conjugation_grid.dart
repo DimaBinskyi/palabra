@@ -6,6 +6,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../../../theme/palabra_colors.dart';
 import '../../../theme/palabra_spacing.dart';
 import '../../../theme/palabra_typography.dart';
+import '../../../ui/conjugation_labels.dart';
 import '../../../ui/spanish_text.dart';
 import 'sense_row.dart';
 
@@ -62,7 +63,9 @@ class _ConjugationGridState extends State<ConjugationGrid> {
         for (final group in _groupByMood(sections)) ...[
           _MoodHeading(
             spanish: group.mood?.spanish ?? l10n.conjugationOtherForms,
-            russian: group.mood == null ? '' : _moodGloss(l10n, group.mood!),
+            russian: group.mood == null
+                ? ''
+                : conjugationMoodGloss(l10n, group.mood!),
           ),
           for (final section in group.sections)
             _TenseSection(
@@ -123,13 +126,6 @@ class _ConjugationGridState extends State<ConjugationGrid> {
     return out;
   }
 
-  static String _moodGloss(AppLocalizations l10n, ConjugationMood mood) =>
-      switch (mood) {
-        ConjugationMood.indicative => l10n.conjugationMoodIndicative,
-        ConjugationMood.subjunctive => l10n.conjugationMoodSubjunctive,
-        ConjugationMood.imperative => l10n.conjugationMoodImperative,
-        ConjugationMood.impersonal => l10n.conjugationMoodImpersonal,
-      };
 }
 
 class _MoodGroup {
@@ -201,7 +197,7 @@ class _TenseSection extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final tense = section.tense;
     final title = tense?.spanish ?? section.key;
-    final gloss = tense == null ? '' : _tenseGloss(l10n, tense);
+    final gloss = tense == null ? '' : conjugationTenseGloss(l10n, tense);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,53 +262,6 @@ class _TenseSection extends StatelessWidget {
     );
   }
 
-  static String _tenseGloss(AppLocalizations l10n, ConjugationTense tense) =>
-      switch (tense) {
-        ConjugationTense.presenteIndicativo =>
-          l10n.conjugationTensePresenteIndicativo,
-        ConjugationTense.preteritoIndefinido =>
-          l10n.conjugationTensePreteritoIndefinido,
-        ConjugationTense.preteritoImperfecto =>
-          l10n.conjugationTensePreteritoImperfecto,
-        ConjugationTense.futuro => l10n.conjugationTenseFuturo,
-        ConjugationTense.condicional => l10n.conjugationTenseCondicional,
-        ConjugationTense.preteritoPerfecto =>
-          l10n.conjugationTensePreteritoPerfecto,
-        ConjugationTense.preteritoPluscuamperfecto =>
-          l10n.conjugationTensePreteritoPluscuamperfecto,
-        ConjugationTense.futuroPerfecto => l10n.conjugationTenseFuturoPerfecto,
-        ConjugationTense.condicionalPerfecto =>
-          l10n.conjugationTenseCondicionalPerfecto,
-        ConjugationTense.preteritoAnterior =>
-          l10n.conjugationTensePreteritoAnterior,
-        ConjugationTense.presenteSubjuntivo =>
-          l10n.conjugationTensePresenteSubjuntivo,
-        ConjugationTense.imperfectoSubjuntivoRa =>
-          l10n.conjugationTenseImperfectoSubjuntivoRa,
-        ConjugationTense.imperfectoSubjuntivoSe =>
-          l10n.conjugationTenseImperfectoSubjuntivoSe,
-        ConjugationTense.perfectoSubjuntivo =>
-          l10n.conjugationTensePerfectoSubjuntivo,
-        ConjugationTense.pluscuamperfectoSubjuntivoRa =>
-          l10n.conjugationTensePluscuamperfectoSubjuntivoRa,
-        ConjugationTense.pluscuamperfectoSubjuntivoSe =>
-          l10n.conjugationTensePluscuamperfectoSubjuntivoSe,
-        ConjugationTense.futuroSubjuntivo =>
-          l10n.conjugationTenseFuturoSubjuntivo,
-        ConjugationTense.futuroPerfectoSubjuntivo =>
-          l10n.conjugationTenseFuturoPerfectoSubjuntivo,
-        ConjugationTense.imperativoAfirmativo =>
-          l10n.conjugationTenseImperativoAfirmativo,
-        ConjugationTense.imperativoNegativo =>
-          l10n.conjugationTenseImperativoNegativo,
-        ConjugationTense.infinitivo => l10n.conjugationTenseInfinitivo,
-        ConjugationTense.gerundio => l10n.conjugationTenseGerundio,
-        ConjugationTense.participio => l10n.conjugationTenseParticipio,
-        ConjugationTense.infinitivoCompuesto =>
-          l10n.conjugationTenseInfinitivoCompuesto,
-        ConjugationTense.gerundioCompuesto =>
-          l10n.conjugationTenseGerundioCompuesto,
-      };
 }
 
 class _FormRow extends StatelessWidget {

@@ -203,7 +203,9 @@ verbs**: all 25 tenses, 123 of them for a regular verb.
 > Capture copies the reference rows and stops there. Promotion creates nothing. A form gets a
 > `LearningUnit` the first time the standalone conjugation mode asks it, through
 > `CaptureRepository.ensureUnitForForm` — directly `active`, never `inbox`, because practising a
-> form IS the decision.
+> form IS the decision. `ReviewQueue.conjugationSlots` selects the forms and
+> `ReviewSessionController._conjugationUnitIds` is the one place that creates them, bounded by the
+> session size: twenty forms drilled makes twenty units, never the 123 a verb owns.
 >
 > The reason each timing fell is arithmetic, and the same arithmetic each time. At capture, the
 > full seed would have put 2799 sense rows plus every form row in the Inbox. At promotion, one

@@ -17,6 +17,7 @@ import 'dart:math' as math;
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
+import '../domain/conjugation/conjugation_paradigm.dart';
 import '../domain/srs/fsrs_memory.dart';
 import '../domain/srs/palabra_scheduler.dart';
 import '../domain/time/clock.dart';
@@ -29,7 +30,7 @@ import 'settings_repository.dart';
 ///
 /// **This queue serves MEANINGS only.** Every method here filters on
 /// [isMeaningUnit], so a verb's inflected forms never appear however due they
-/// are — see that predicate for why, and [conjugationEntries] for the queue
+/// are — see that predicate for why, and [conjugationSlots] for the queue
 /// that does serve them.
 ///
 /// SIBLING SPACING, stated once. A lemma can still own several units — a word
@@ -390,6 +391,178 @@ class ReviewQueue {
     );
   }
 
+  /// Cards one conjugation session holds.
+  ///
+  /// A fixed number, and deliberately NOT `dailyReviewLimit`: the conjugation
+  /// mode is opened on purpose, outside the mix, and it must neither be bounded
+  /// by the mix's pacing nor spend it. Twenty slots is a session somebody
+  /// finishes.
+  static const conjugationSessionSize = 20;
+
+  /// What the conjugation mode may ask, in the order it will ask it.
+  ///
+  /// The OTHER queue, and it is shaped by a different question. [build] asks
+  /// «what is due»; this asks «what did the user choose to practise», because
+  /// the mode exists to be opened deliberately with a tense selection in hand.
+  /// Three consequences follow, and each is a deliberate difference from the
+  /// ordinary session:
+  ///
+  /// * **Forms with no card yet are returned.** A verb owns 123 forms and almost
+  ///   none of them has a `LearningUnit` — units are created lazily, when a form
+  ///   is first practised — so a queue that only returned existing units would
+  ///   be empty for every verb the user has never drilled. [ConjugationSlot]
+  ///   therefore carries a nullable `unitId`, and the caller creates the missing
+  ///   ones through `CaptureRepository.ensureUnitForForm` before the session
+  ///   starts.
+  /// * **Nothing is capped by the day's budget.** `dailyNewUnitLimit` paces the
+  ///   words the app introduces on its own schedule. This is the user asking.
+  /// * **Not-yet-due cards are not served.** Due forms first, then never-drilled
+  ///   ones. With 123 forms per verb the second group is effectively inexhaustible,
+  ///   so the mode has material without ever re-asking a card early.
+  ///
+  /// Only verbs the user has actually decided to learn are drawn from: the lemma
+  /// must own a live `active` sense unit. Conjugating a word still sitting in the
+  /// Inbox would be drilling a decision the user has not made.
+  Future<List<ConjugationSlot>> conjugationSlots(
+    ConjugationDrillFilter filter, {
+    int limit = conjugationSessionSize,
+  }) async {
+    if (filter.isEmpty || limit <= 0) return const [];
+
+    final f = _db.conjugationForms;
+    final u = _db.learningUnits;
+    final l = _db.lemmas;
+
+    final now = scheduler.clock.nowUtc();
+
+    // Lemmas whose MEANING is in the deck. Read as a subquery rather than a
+    // join so the outer query stays one row per form.
+    final senseUnit = u.createAlias('learned_unit');
+    final sense = _db.senses.createAlias('learned_sense');
+    final learnedLemmas = _db.selectOnly(senseUnit)
+      ..addColumns([sense.lemmaId])
+      ..join([
+        innerJoin(sense, sense.id.equalsExp(senseUnit.senseId) & alive(sense)),
+      ])
+      ..where(inDictionary(senseUnit));
+
+    final query =
+        _db.select(f).join([
+            innerJoin(l, l.id.equalsExp(f.lemmaId) & alive(l)),
+            // Joined on liveness ALONE, and the status is judged in Dart below.
+            // Joining on `inDictionary` instead was a bug worth naming: a
+            // suspended unit simply failed to join, so the form read as «never
+            // practised» and was offered as a new card — the drill handing back
+            // the exact form the user had just put away.
+            leftOuterJoin(u, u.conjugationFormId.equalsExp(f.id) & alive(u)),
+          ])
+          ..where(
+            alive(f) &
+                // Person 0 is an impersonal form: infinitive, gerund,
+                // participle. There is no pronoun to prompt with, so there is
+                // no question to ask.
+                f.person.isBiggerThanValue(0) &
+                f.lemmaId.isInQuery(learnedLemmas) &
+                _matchesTenses(filter) &
+                (filter.irregularOnly
+                    ? f.isIrregular.equals(true)
+                    : const Constant(true)),
+          );
+
+    final due = <ConjugationSlot>[];
+    final fresh = <ConjugationSlot>[];
+    for (final row in await query.get()) {
+      final form = row.readTable(f);
+      final unit = row.readTableOrNull(u);
+      // A form the user suspended is not a form to offer, and it is not a new
+      // one either: skipped outright, so the drill cannot hand back what was
+      // deliberately put away.
+      if (unit != null && unit.status != UnitStatus.active) continue;
+      final tense = ConjugationTense.fromDb(form.mood, form.tense);
+      final slot = ConjugationSlot(
+        formId: form.id,
+        lemmaId: form.lemmaId,
+        unitId: unit?.id,
+        state: unit?.fsrsState,
+        retrievability: unit == null
+            ? 0
+            : scheduler.retrievability(FsrsMemory.fromRow(unit), at: now),
+        frequencyRank: row.readTableOrNull(l)?.frequencyRank,
+        tenseRank: tense?.index ?? ConjugationTense.values.length,
+        personRank: (form.number == 'sg' ? 0 : 3) + form.person,
+      );
+
+      if (unit == null) {
+        fresh.add(slot);
+        continue;
+      }
+      // The same two due predicates the ordinary queue uses, from the same two
+      // bounds, so «due» cannot come to mean two different things in one app.
+      final dueAt = unit.dueAt;
+      final onLadder =
+          unit.fsrsState == FsrsState.learning ||
+          unit.fsrsState == FsrsState.relearning;
+      final bound = onLadder
+          ? scheduler.instantDueBoundMs(at: now)
+          : scheduler.dayDueBoundMs(at: now);
+      if (dueAt != null && dueAt <= bound) due.add(slot);
+    }
+
+    // At-risk first, exactly as `orderTiers` ranks the review tier: once due_at
+    // is snapped to a day boundary it stops discriminating, and retrievability
+    // does not.
+    due.sort((a, b) {
+      final byRisk = a.retrievability.compareTo(b.retrievability);
+      return byRisk != 0 ? byRisk : a.formId.compareTo(b.formId);
+    });
+
+    // Never-drilled forms in TEACHING order: the most frequent verbs first, then
+    // the paradigm's own order, then pronoun order. So a learner meets
+    // `hablar` in the present before `abandonar` in the conditional.
+    fresh.sort((a, b) {
+      final byRank = (a.frequencyRank ?? 1 << 30).compareTo(
+        b.frequencyRank ?? 1 << 30,
+      );
+      if (byRank != 0) return byRank;
+      final byTense = a.tenseRank.compareTo(b.tenseRank);
+      if (byTense != 0) return byTense;
+      final byPerson = a.personRank.compareTo(b.personRank);
+      return byPerson != 0 ? byPerson : a.formId.compareTo(b.formId);
+    });
+
+    // Spaced by LEMMA, on the same rule and for a sharper version of the same
+    // reason as the ordinary queue: six forms of one verb back to back are
+    // answerable by pattern rather than by memory, and «выборочно, а не весь
+    // глагол сразу» is what the mode was asked for.
+    //
+    // SPACED BEFORE CAPPING, and the order matters. Capping first takes the top
+    // twenty by frequency, which is the first three verbs' whole paradigms — and
+    // no amount of reordering twenty cards drawn from three verbs can keep two
+    // of the same verb apart. Spacing the full set and then taking twenty gives
+    // twenty cards off twenty different verbs where the material allows it.
+    return spaceByKey(
+      [...due, ...fresh],
+      (slot) => slot.lemmaId,
+      minGap: siblingMinGap,
+    ).take(limit).toList();
+  }
+
+  /// `(mood, tense) IN (...)`, built as an OR of pairs.
+  ///
+  /// A pair and not two independent `IN` lists: `presente` names a tense in both
+  /// the indicative and the subjunctive, so `mood IN (...) AND tense IN (...)`
+  /// would admit combinations the user did not tick.
+  Expression<bool> _matchesTenses(ConjugationDrillFilter filter) {
+    final f = _db.conjugationForms;
+    Expression<bool>? matched;
+    for (final tense in filter.tenses) {
+      final pair =
+          f.mood.equals(tense.mood.dbValue) & f.tense.equals(tense.dbTense);
+      matched = matched == null ? pair : matched | pair;
+    }
+    return matched ?? const Constant(false);
+  }
+
   /// Sorts after every real rank, so an unranked word falls to the BOTTOM of a
   /// frequency tie instead of to the top, which is what a raw NULL would do in
   /// SQLite's ordering. Mirrors the `unranked` sentinel in [orderTiers].
@@ -408,6 +581,12 @@ class ReviewQueue {
   /// `new_stability IS NOT NULL` is what makes it "scheduled" — the same
   /// predicate `LearningUnits.reps` counts. An in-session re-exposure is
   /// evidence, not an introduction.
+  ///
+  /// **Conjugation units are excluded**, and leaving them in was a real bug on
+  /// the way here: this budget paces the words the app introduces on its own
+  /// schedule, while conjugation forms are introduced by the user opening a mode
+  /// and asking for them. Counting them would mean a ten-minute drill on the
+  /// subjunctive silently cancelled tomorrow's new words.
   Future<int> introducedToday() async {
     final day = ReviewDay.today(
       scheduler.clock,
@@ -415,8 +594,16 @@ class ReviewQueue {
     );
 
     final r = _db.reviewLogs;
+    final u = _db.learningUnits;
     final firstAt = r.reviewedAt.min();
-    final query = _db.selectOnly(r)
+
+    // An inner JOIN on the primary key, not `IN (SELECT ...)`. The subquery
+    // version was correct and measurably slow: it is uncorrelated, so SQLite
+    // scanned every learning unit once per call, and `build()` calls this on
+    // every session — which took the test suite from 1:23 to 3:08 on its own.
+    final query = _db.selectOnly(r).join([
+      innerJoin(u, u.id.equalsExp(r.learningUnitId) & isMeaningUnit(u)),
+    ])
       ..addColumns([r.learningUnitId, firstAt])
       ..where(alive(r) & r.newStability.isNotNull())
       ..groupBy(
@@ -507,6 +694,98 @@ class QueueEntry {
   @override
   String toString() =>
       'QueueEntry($unitId, ${state.name}, r=${retrievability.toStringAsFixed(3)})';
+}
+
+/// One form the conjugation mode may ask, card or no card.
+///
+/// The nullable [unitId] is the whole point: a verb has 123 forms and units are
+/// created lazily, so «this form has never been practised» is the normal state
+/// and has to be representable. A slot with no unit is what the session turns
+/// into one, through `CaptureRepository.ensureUnitForForm`.
+@immutable
+class ConjugationSlot {
+  const ConjugationSlot({
+    required this.formId,
+    required this.lemmaId,
+    required this.unitId,
+    required this.state,
+    required this.retrievability,
+    required this.frequencyRank,
+    required this.tenseRank,
+    required this.personRank,
+  });
+
+  final String formId;
+
+  /// The verb. Also the spacing key — never the form id, which is unique per
+  /// slot and would space against nothing.
+  final String lemmaId;
+
+  /// Null when this form has never been practised.
+  final String? unitId;
+
+  final FsrsState? state;
+
+  /// Predicted recall right now. Zero for a form with no card, which is correct
+  /// rather than a sentinel: nothing has been learned, so nothing has decayed.
+  final double retrievability;
+
+  final int? frequencyRank;
+
+  /// Position of this form's tense in `ConjugationTense`'s display order.
+  final int tenseRank;
+
+  /// `yo` before `tú` before `él`, singular before plural.
+  final int personRank;
+
+  bool get isFresh => unitId == null;
+
+  @override
+  String toString() =>
+      'ConjugationSlot($formId, ${isFresh ? 'fresh' : unitId})';
+}
+
+/// Separates adjacent items sharing a [key] by at least [minGap] others.
+///
+/// Extracted so [spaceSiblings] and [ReviewQueue.conjugationSlots] cannot drift
+/// apart: the guarantee is a product decision about how a session FEELS, and two
+/// copies of it is how one queue quietly stops honouring it.
+///
+/// Greedy and stable: at each position it takes the first remaining item whose
+/// key is not among the last [minGap] emitted, and falls back to the first
+/// remaining item when every candidate collides. That fallback is the «while
+/// non-sibling cards remain» half of the guarantee — at the tail of a session
+/// there is nothing else left to interleave with, and asking the last two forms
+/// back to back is better than not asking them at all.
+List<T> spaceByKey<T>(
+  List<T> items,
+  String? Function(T) key, {
+  required int minGap,
+}) {
+  if (minGap < 1) return [...items];
+
+  final remaining = [...items];
+  final out = <T>[];
+  final recent = <String?>[];
+
+  while (remaining.isNotEmpty) {
+    var pick = 0;
+    for (var i = 0; i < remaining.length; i++) {
+      final candidate = key(remaining[i]);
+      // A keyless item has no siblings and can never be the card that gives
+      // another one away.
+      if (candidate == null || !recent.contains(candidate)) {
+        pick = i;
+        break;
+      }
+    }
+
+    final chosen = remaining.removeAt(pick);
+    out.add(chosen);
+    recent.add(key(chosen));
+    if (recent.length > minGap) recent.removeAt(0);
+  }
+  return out;
 }
 
 /// Sorts the due units into the three tiers a session is made of.
@@ -640,38 +919,10 @@ List<QueueEntry> interleaveFresh(
 
 /// Separates units of the same lemma by at least [minGap] other cards.
 ///
-/// Greedy and stable: at each position it takes the first remaining card whose
-/// lemma is not among the last [minGap] emitted, and falls back to the first
-/// remaining card when every candidate collides. That fallback is the "while
-/// non-sibling cards remain" half of the guarantee — at the tail of a session
-/// there is nothing else left to interleave with, and asking the last two forms
-/// back to back is better than not asking them at all.
+/// The rule itself lives in [spaceByKey]; this names the key. A headless phrase
+/// has a null `siblingKey` and therefore no siblings, which is why the generic
+/// version treats null as «never collides».
 List<QueueEntry> spaceSiblings(
   List<QueueEntry> entries, {
   int minGap = ReviewQueue.siblingMinGap,
-}) {
-  if (minGap < 1) return [...entries];
-
-  final remaining = [...entries];
-  final out = <QueueEntry>[];
-  final recent = <String?>[];
-
-  while (remaining.isNotEmpty) {
-    var pick = 0;
-    for (var i = 0; i < remaining.length; i++) {
-      final key = remaining[i].siblingKey;
-      // A headless phrase has no lemma and therefore no siblings; it can never
-      // be the card that gives another one away.
-      if (key == null || !recent.contains(key)) {
-        pick = i;
-        break;
-      }
-    }
-
-    final chosen = remaining.removeAt(pick);
-    out.add(chosen);
-    recent.add(chosen.siblingKey);
-    if (recent.length > minGap) recent.removeAt(0);
-  }
-  return out;
-}
+}) => spaceByKey(entries, (entry) => entry.siblingKey, minGap: minGap);

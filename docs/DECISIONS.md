@@ -90,7 +90,7 @@ Consequences worth naming, because each was a visible behaviour that had to go:
   column stays, unread — dropping one rewrites the table.
 - `ExerciseType.conjugationDrill` left the ordinary mode selector. Pinned, it could serve
   nothing: the queue filters its units out, so it produced an empty screen and a «пропущено»
-  count.
+  count. It lives in the standalone mode instead — see below.
 - The Inbox's «+6 форм» line and the bulk sheet's «вместе с глаголами добавятся N форм» are
   gone. They quoted a cascade that no longer runs, and the number would now read 123.
 - `is_irregular` became a **per-form** flag. It was one flag per verb, so `tenemos` was tinted
@@ -102,6 +102,47 @@ capture-time path had already written to the Inbox — hard, not soft, because `
 not exempt a row from the unique index. `_upgradeV2ToV3` backfills the 24 missing tenses onto
 already-captured verbs, matching on `(mood, tense, person, number)` and inserting only what is
 absent, so existing rows keep their ids and every unit hanging off one keeps its FSRS history.
+
+### 1b. The standalone conjugation mode
+
+The other half of entry 1: if conjugation leaves the mix, it needs somewhere to go.
+
+**A screen, not a chip.** The «Сегодня» mode chips pin how the day's due cards are ASKED;
+this mode chooses WHAT is asked, out of 123 forms per verb, and that needs 21 rows and a
+filter. Wording it as a peer of the chips is exactly the mistake that had `conjugationDrill`
+sitting among them, pinnable and unable to serve a single card. So it is a text button below
+them, and deliberately carries **no count**: what is due in the conjugation pool depends on
+tenses the user has not chosen yet.
+
+`ReviewQueue.conjugationSlots` is the second queue, and it differs from `build()` in four ways,
+each on purpose:
+
+| | ordinary session | conjugation mode |
+|---|---|---|
+| draws | units | **forms**, most of which have no unit yet |
+| bounded by | `dailyReviewLimit` + `dailyNewUnitLimit` | a fixed 20 |
+| spends the day's pace | yes | **no** — `introducedToday()` skips conjugation units |
+| serves not-yet-due cards | no | no; with 123 forms per verb the never-drilled pool is inexhaustible |
+
+Only verbs whose MEANING is already `active` are drawn from: conjugating a word still sitting in
+the Инбокс would drill a decision the user has not made. Impersonal forms (person 0) are never
+asked — «hablar — ?, gerundio» is not a question — and neither are the two archaic tenses, which
+stay visible on the word card because a reference table should be complete while a drill should
+be useful.
+
+Three bugs this shook out, all found by its tests rather than by using it:
+
+1. `introducedToday()` counted conjugation answers, so a ten-minute drill on the subjunctive
+   silently cancelled tomorrow's new words. Now joined against `isMeaningUnit`.
+2. The slot query joined the unit on `inDictionary`, so a **suspended** form failed to join, read
+   as «never practised» and was offered as a new card — the drill handing back the exact form the
+   user had just put away. Now joined on liveness alone, with the status judged in Dart.
+3. Slots were capped before being spaced, so the twenty cards came off the first three verbs and
+   no reordering could keep two forms of one verb apart. Spacing now runs over the full set.
+
+The first version of `introducedToday()`'s fix used `IN (SELECT ...)`, which is correct and
+uncorrelated — SQLite scanned every learning unit once per call, on every session build, and took
+the test suite from 1:23 to 3:08. It is an inner join on the primary key now.
 
 ### 2. FSRS is VENDORED into the repo, not taken as a dependency
 

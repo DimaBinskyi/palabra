@@ -187,11 +187,19 @@ void main() {
       reason: 're-exposures were written as evidence, without a rep',
     );
 
-    // A pure scheduler and a pure queue mean a year of history is cheap enough
-    // to keep this as a regression test rather than a one-off script.
+    // A SMOKE TEST for pathological slowness — an accidental O(n²) in the
+    // scheduler or a query that scans the log table per answer — and not a
+    // benchmark. It is deliberately loose, because it is a WALL-CLOCK assertion
+    // inside a suite that runs its files in parallel: the same run that takes
+    // ~24s alone takes half again as long with a dozen other files competing for
+    // the same cores, and a budget tight enough to be a benchmark just fails on
+    // a busy machine.
+    //
+    // 90s over 10197 answers is ~9ms each, which no correct implementation of
+    // this write path can exceed. If this ever fires, profile — do not raise it.
     expect(
       elapsed.elapsed,
-      lessThan(const Duration(seconds: 30)),
+      lessThan(const Duration(seconds: 90)),
       reason: '${logs.length} answers took ${elapsed.elapsedMilliseconds}ms',
     );
   }, timeout: const Timeout(Duration(minutes: 2)));

@@ -27,10 +27,12 @@ import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 
+import '../../data/capture_repository.dart';
 import '../../data/db/tables.dart';
 import '../../data/dictionary/bundled_dictionary.dart';
 import '../../data/review_repository.dart';
 import '../../data/vocabulary_repository.dart';
+import '../../domain/conjugation/conjugation_paradigm.dart';
 import '../../domain/review/distractor_pool.dart';
 import '../../domain/review/exercise.dart';
 import '../../domain/review/exercise_answer.dart';
@@ -78,6 +80,7 @@ class ReviewSessionDeps {
     required this.review,
     required this.dictionary,
     required this.vocabulary,
+    this.capture,
     this.tts,
   });
 
@@ -90,6 +93,15 @@ class ReviewSessionDeps {
   /// Only for `capturedLemmaKeys()`, which turns on the user-known distractor
   /// boost.
   final VocabularyRepository vocabulary;
+
+  /// The one writer of learning units, needed ONLY by the conjugation mode.
+  ///
+  /// That mode draws forms which mostly have no card yet — units are created the
+  /// first time a form is practised — so assembling its session is the one place
+  /// in the review stack that writes a unit. Null everywhere else, which is why
+  /// it is optional rather than required: an ordinary session must not be able to
+  /// create anything.
+  final CaptureRepository? capture;
 
   /// Absent on a device with no speech. Probed ONLY for a listening-only
   /// session — see [ReviewSessionController.start].
@@ -520,18 +532,28 @@ class ReviewSessionController extends ChangeNotifier
     required ReviewSessionDeps deps,
     ExerciseType? only,
     bool practice = false,
+    ConjugationDrillFilter? conjugation,
     int? seed,
   }) async {
     final review = deps.review;
-    // The two queues are genuinely different questions — «what is due» and
-    // «what did today already ask» — and this is the only place that chooses
-    // between them. See [practice].
-    final entries = practice
-        ? await review.queue.practiceEntries()
-        : await review.queue.build();
-    final candidates = await review.loadCandidates([
-      for (final entry in entries) entry.unitId,
-    ]);
+    // THREE queues now, each answering a different question, and this is the only
+    // place that chooses between them:
+    //
+    // * [conjugation] — «what did the user pick to drill», over forms that mostly
+    //   have no card yet;
+    // * [practice] — «what did today already ask», scheduling nothing;
+    // * otherwise — «what is due».
+    final unitIds = conjugation != null
+        ? await _conjugationUnitIds(deps, conjugation)
+        : [
+            for (final entry in practice
+                ? await review.queue.practiceEntries()
+                : await review.queue.build())
+              entry.unitId,
+          ];
+    // Order-preserving — `loadCandidates` returns candidates in the order the
+    // ids arrive, which is how the queue's ordering survives into the session.
+    final candidates = await review.loadCandidates(unitIds);
 
     final pool = DistractorPool.fromBundle(
       deps.dictionary,
@@ -554,10 +576,54 @@ class ReviewSessionController extends ChangeNotifier
         eligibility: ExerciseEligibility(ttsAvailable: ttsAvailable),
       ),
       candidates: candidates,
-      only: only,
+      only: conjugation != null ? ExerciseType.conjugationDrill : only,
       practice: practice,
       seed: seed,
     );
+  }
+
+  /// The units a conjugation session will ask, creating the missing ones.
+  ///
+  /// THIS is where "units are created lazily" actually happens. The queue hands
+  /// over slots, most of which have never been practised and therefore have no
+  /// card; each one gets a unit here, and only here, bounded by the session size.
+  /// Twenty forms drilled makes twenty units — never the 123 a verb owns.
+  ///
+  /// A slot whose unit cannot be created is dropped rather than fatal: the
+  /// session is worth serving with nineteen cards, and a form whose row went
+  /// away between the query and the write is a race, not a bug worth crashing a
+  /// screen over.
+  static Future<List<String>> _conjugationUnitIds(
+    ReviewSessionDeps deps,
+    ConjugationDrillFilter filter,
+  ) async {
+    final capture = deps.capture;
+    assert(
+      capture != null,
+      'a conjugation session needs CaptureRepository to create the units for '
+      'forms that have never been practised',
+    );
+    if (capture == null) return const [];
+
+    final slots = await deps.review.queue.conjugationSlots(filter);
+    final ids = <String>[];
+    for (final slot in slots) {
+      final existing = slot.unitId;
+      if (existing != null) {
+        ids.add(existing);
+        continue;
+      }
+      // Due now: the user asked for this form, so there is nothing to wait for.
+      // The introduction budget is deliberately not consulted — see
+      // `ReviewQueue.conjugationSlots`.
+      ids.add(
+        await capture.ensureUnitForForm(
+          slot.formId,
+          dueAt: deps.review.scheduler.clock.nowMs(),
+        ),
+      );
+    }
+    return ids;
   }
 
   // --- what the widgets read -------------------------------------------------

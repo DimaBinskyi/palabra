@@ -318,6 +318,27 @@ class _ReviewHomeScreenState extends State<ReviewHomeScreen> {
               Text(l10n.reviewPracticeHint, style: PalabraTypography.label),
             ],
 
+            // Below the chips and visually apart from them, because it is NOT a
+            // peer of theirs: the chips pin how the day's due cards are asked,
+            // this opens a different session over a different pool — the verb
+            // forms the ordinary queue deliberately never serves. Wording it as
+            // one more chip is exactly the mistake that had `conjugationDrill`
+            // sitting in that row, pinnable and unable to serve a single card.
+            //
+            // Always offered, never counted. There is no «N к повторению» beside
+            // it on purpose: what is due in the conjugation pool depends on the
+            // tenses the user has not chosen yet, and any number here would be
+            // answering a question they have not asked.
+            const SizedBox(height: PalabraSpacing.xl),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () =>
+                    unawaited(PalabraRoutes.conjugationPicker(context)),
+                child: Text(l10n.reviewModeConjugationEntry),
+              ),
+            ),
+
             const SizedBox(height: PalabraSpacing.xxl),
             // The archive, in three numbers and no adjectives. Tabular figures
             // so a count that ticks does not make the line jitter.

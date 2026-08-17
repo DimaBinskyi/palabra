@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../domain/conjugation/conjugation_paradigm.dart';
 import '../domain/time/clock.dart';
 import 'db/app_database.dart';
 import 'db/tables.dart';
@@ -101,8 +102,46 @@ class SettingsRepository {
   Future<void> setDesiredRetention(double value) =>
       _write(AppSettingsCompanion(desiredRetention: Value(value)));
 
-  Future<void> setAutoConjugationOnPromote({required bool value}) =>
-      _write(AppSettingsCompanion(autoConjugationOnPromote: Value(value)));
+  /// What the conjugation mode drills, as the user last left the picker.
+  ///
+  /// Stored as the enum NAMES rather than their indices: a `ConjugationTense`
+  /// added in the middle of the list would silently re-point every stored index
+  /// at a different tense, and the user would open the picker to find they had
+  /// apparently chosen the subjunctive.
+  Future<void> setConjugationFilter(ConjugationDrillFilter filter) => _write(
+    AppSettingsCompanion(
+      conjugationTenses: Value(
+        filter.tenses.map((tense) => tense.name).join(','),
+      ),
+      conjugationIrregularOnly: Value(filter.irregularOnly),
+    ),
+  );
+
+  /// The stored filter, or the defaults when the picker has never been opened.
+  ///
+  /// An empty column means «never chosen» — see `AppSettings.conjugationTenses`
+  /// for why it is not pre-filled. Unknown names are dropped rather than thrown
+  /// on: a name written by a newer build and read by an older one is a tense
+  /// this build has no entry for, and losing one selection is better than
+  /// refusing to open the mode.
+  static ConjugationDrillFilter conjugationFilterOf(AppSetting settings) {
+    final stored = settings.conjugationTenses.trim();
+    if (stored.isEmpty) {
+      return ConjugationDrillFilter(
+        tenses: ConjugationDrillFilter.defaults().tenses,
+        irregularOnly: settings.conjugationIrregularOnly,
+      );
+    }
+    final byName = {
+      for (final tense in ConjugationTense.values) tense.name: tense,
+    };
+    return ConjugationDrillFilter(
+      tenses: {
+        for (final name in stored.split(',')) ?byName[name.trim()],
+      },
+      irregularOnly: settings.conjugationIrregularOnly,
+    );
+  }
 
   /// Stamped after a successful export. Shown next to the export button: with
   /// no server and no sync, the date of the last copy is the most honest number

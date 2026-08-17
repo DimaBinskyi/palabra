@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../data/backup/archive_service.dart';
 import '../data/db/tables.dart' show ExerciseType;
+import '../domain/conjugation/conjugation_paradigm.dart';
+import '../features/review/conjugation_picker_screen.dart';
 import '../features/review/review_session_controller.dart' show SessionSummary;
 import '../features/review/review_session_screen.dart';
 import '../features/review/review_summary_screen.dart';
@@ -59,7 +61,9 @@ abstract final class PalabraRoutes {
   ///
   /// [only] restricts the session to one exercise type — the mode selector on
   /// «Сегодня», and the opt-in listening drill. [practice] runs today's words a
-  /// second time without touching the schedule — «Ещё раз».
+  /// second time without touching the schedule — «Ещё раз». [conjugation] runs
+  /// the standalone conjugation mode over the tenses it names, which is the one
+  /// session that draws forms rather than meanings.
   ///
   /// Generic in its result so the caller names the summary type it expects
   /// (`reviewSession<SessionSummary>(context)`): the session controller and the
@@ -69,12 +73,24 @@ abstract final class PalabraRoutes {
     BuildContext context, {
     ExerciseType? only,
     bool practice = false,
+    ConjugationDrillFilter? conjugation,
   }) {
     return _push<T>(
       context,
-      (context) => ReviewSessionScreen(only: only, practice: practice),
+      (context) => ReviewSessionScreen(
+        only: only,
+        practice: practice,
+        conjugation: conjugation,
+      ),
     );
   }
+
+  /// The conjugation mode's own screen: pick the tenses, then start.
+  ///
+  /// A screen and not a sheet on «Сегодня»: the tense list is 21 rows plus a
+  /// filter, and it is the one place the whole paradigm is chosen from.
+  static Future<void> conjugationPicker(BuildContext context) =>
+      _push<void>(context, (context) => const ConjugationPickerScreen());
 
   /// The summary of a finished session.
   ///

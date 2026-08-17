@@ -637,6 +637,42 @@ class AppLocalizationsRu extends AppLocalizations {
   String get conjugationTenseGerundioCompuesto => 'деепричастие совершенное';
 
   @override
+  String get conjugationModeTitle => 'Спряжение';
+
+  @override
+  String get conjugationModeIntro =>
+      'Отдельный режим: он не входит в «Сегодня» и не тратит дневной лимит новых слов. Отметьте времена — приложение будет спрашивать по одной форме за раз.';
+
+  @override
+  String get conjugationIrregularOnly => 'только нестандартные формы';
+
+  @override
+  String get conjugationIrregularOnlyHint => 'tengo и tienes, но не tenemos';
+
+  @override
+  String conjugationSelectedTenses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'выбрано $count времени',
+      many: 'выбрано $count времён',
+      few: 'выбрано $count времени',
+      one: 'выбрано $count время',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get conjugationPickAtLeastOne => 'отметьте хотя бы одно время';
+
+  @override
+  String get conjugationNothingToDrill =>
+      'По выбранным временам пока нечего спрашивать — отправьте в словарь хотя бы один глагол.';
+
+  @override
+  String get reviewModeConjugationEntry => 'Спряжение — отдельно';
+
+  @override
   String get conjugationOtherForms => 'прочие формы';
 
   @override
