@@ -589,6 +589,13 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // `lemmas`, NOT `seed_lemmas`: since bundle v3 this browser's default
+    // query (`BundledDictionary.browse` with no filter) is `SELECT * FROM
+    // lemma` — the whole CEFR catalog (9000), not the frozen textbook prefix
+    // (2920) the level/topic chips above filter it down from. The subtitle
+    // below describes THAT catalog rather than repeating the old
+    // textbook-frequency claim, which stopped being true of most of these
+    // rows the day the chips shipped.
     final total = int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
     final topics = _services?.dictionary.topics();
 
@@ -660,9 +667,12 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
             PalabraSpacing.gutter,
             0,
           ),
-          // MUST say «в учебниках A1–A2»: `frequency_rank` is derived from the
-          // owner's textbooks, and `pizza` sits around rank 1500 — which makes
-          // «самые частые слова испанского» visibly false on this very screen.
+          // This list is the whole v3 catalog now, filterable by level and
+          // topic — not the 2920-word textbook prefix it used to be — so the
+          // subtitle names the catalog and the AI-assigned levels rather than
+          // claiming every one of `total` words is «частых в учебниках
+          // A1–A2», which is false for most of them (see
+          // `bundleBrowseSubtitle`'s own description).
           child: PalabraSectionLabel(l10n.bundleBrowseSubtitle(total)),
         ),
         Expanded(

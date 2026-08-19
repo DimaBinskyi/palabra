@@ -342,6 +342,31 @@ void main() {
       await shutdown(tester);
     });
 
+    testWidgets(
+      'a catalog-level source names the level instead of a bare code',
+      (tester) async {
+        final casa = await capture('casa');
+        // `level_import_service.dart` stores the level code verbatim in
+        // `note` and leaves the formatting to the UI — this is the only
+        // place that formatting happens, so a regression here means the
+        // card goes back to showing a bare «B2» next to real context
+        // phrases like «un electrodoméstico nuevo».
+        await services.capture.addSource(
+          learningUnitId: casa.learningUnitId,
+          kind: SourceKind.catalogLevel,
+          note: 'B2',
+        );
+        await services.promotion.promote([casa.learningUnitId]);
+
+        await pump(tester, WordCardScreen(lemmaId: casa.lemmaId));
+        await pumpFrames(tester);
+
+        expect(find.text(l10n.wordCardSourceCatalog('B2')), findsOne);
+        expect(find.text('B2'), findsNothing);
+        await shutdown(tester);
+      },
+    );
+
     testWidgets('renders a long headword and a long gloss at 3x text scale', (
       tester,
     ) async {

@@ -155,7 +155,18 @@ class _EncounterRow extends StatelessWidget {
                 if (note != null && note.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: PalabraSpacing.xs),
-                    child: Text(note, style: PalabraTypography.label),
+                    // `catalogLevel`'s note is a bare level code
+                    // (`level_import_service.dart`: "the level code, verbatim:
+                    // the UI formats, data states") — `B2` alone reads as
+                    // noise next to a real context phrase, so this is the one
+                    // kind that gets sentence-cased through
+                    // `wordCardSourceCatalog` instead of appearing bare.
+                    child: Text(
+                      source.kind == SourceKind.catalogLevel
+                          ? l10n.wordCardSourceCatalog(note)
+                          : note,
+                      style: PalabraTypography.label,
+                    ),
                   ),
               ],
             ),

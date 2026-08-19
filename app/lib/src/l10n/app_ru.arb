@@ -327,9 +327,9 @@
   },
 
   "bundleBrowseTitle": "Словарь учебника",
-  "bundleBrowseSubtitle": "{count} слов, частых в учебниках A1–A2",
+  "bundleBrowseSubtitle": "{count} слов каталога, уровни A1–C2 оценены ИИ по частоте в субтитрах",
   "@bundleBrowseSubtitle": {
-    "description": "MUST say «в учебниках A1–A2». frequency_rank is textbook-derived, and claiming «самых частых слов испанского» is falsifiable in five seconds of scrolling.",
+    "description": "Bundle v3: this browser lists the whole CEFR catalog (9000), not the frozen 2920-word textbook prefix the old «частых в учебниках A1–A2» line described — that claim is false for most of these rows now that level/topic chips filter the full catalog. MUST say «уровни … оценены ИИ» (the level claim) and, since it also claims a frequency, MUST name its source with «в субтитрах» (freq_global, the honest one for catalog rows) rather than «в учебниках» (frequency_rank, true only of the frozen prefix).",
     "placeholders": {
       "count": {"type": "int"}
     }

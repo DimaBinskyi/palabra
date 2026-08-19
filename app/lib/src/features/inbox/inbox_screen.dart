@@ -796,8 +796,15 @@ class InboxScreenState extends State<InboxScreen> {
     }
 
     final services = _services;
+    // `seed_lemmas`, NOT `lemmas`: since bundle v3, `lemmas` counts the whole
+    // CEFR catalog (9000), while `_seedImportedRank` is a high-water mark
+    // over the frozen textbook prefix only — the same distinction
+    // `_bundleRemaining` in `capture_screen.dart` makes for the same reason.
+    // This offered «Ещё 9000 слов из учебника →» to a user who had already
+    // imported all 2920 of them, which named the seed import's own bundle by
+    // a number belonging to a different, larger list.
     final bundleWords =
-        int.tryParse(services?.dictionary.meta['lemmas'] ?? '') ?? 0;
+        int.tryParse(services?.dictionary.meta['seed_lemmas'] ?? '') ?? 0;
     final remaining = bundleWords - _seedImportedRank;
 
     return PalabraEmptyState(

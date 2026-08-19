@@ -453,7 +453,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String bundleBrowseSubtitle(int count) {
-    return '$count слов, частых в учебниках A1–A2';
+    return '$count слов каталога, уровни A1–C2 оценены ИИ по частоте в субтитрах';
   }
 
   @override
