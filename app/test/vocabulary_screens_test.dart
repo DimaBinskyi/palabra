@@ -202,6 +202,14 @@ void main() {
     testWidgets('«Все слова» switches to the bundle without leaving the tab', (
       tester,
     ) async {
+      // Taller than this file's other cases: the level and topic filter rows
+      // now sit above the list in this segment too, and at the default test
+      // canvas they push the third row below the fold before this test even
+      // gets to assert on it.
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       final casa = await capture('casa');
       await services.promotion.promote([casa.learningUnitId]);
 

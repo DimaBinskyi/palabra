@@ -13,6 +13,7 @@ import '../../data/queries.dart';
 import '../../diagnostics/error_log.dart';
 import '../../domain/enrichment/enrichment_provider.dart';
 import '../../domain/enrichment/local_dictionary_provider.dart';
+import '../../domain/level/cefr_level.dart';
 import '../../domain/text/gloss_text.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/palabra_spacing.dart';
@@ -110,6 +111,11 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
   bool _exhausted = false;
   bool _loading = false;
   String _query = '';
+
+  /// The v3 catalog filters. Null means "no filter" for either — the same
+  /// meaning [BundledDictionary.browse] gives them.
+  String? _level;
+  int? _topicId;
 
   /// Monotonic token per reload.
   ///
@@ -258,6 +264,28 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
     }
   }
 
+  /// Applies a new level and/or topic filter.
+  ///
+  /// Deliberately NOT [_reset]: the exclusion set has not changed — only which
+  /// slice of the bundle is being paged through — so re-reading it would be an
+  /// avoidable round trip on every chip tap. But the cursor and loaded rows DO
+  /// belong to the previous filter, and mixing pages from two filters would
+  /// show duplicates or gaps, so those reset exactly as a new search query
+  /// does. Both filters are passed on every call, not just the one that
+  /// changed, because `null` is itself a meaningful value ("no filter") and
+  /// cannot double as "leave this one alone".
+  void _refilter({required String? level, required int? topicId}) {
+    setState(() {
+      _level = level;
+      _topicId = topicId;
+      _rows = [];
+      _bundleOffset = 0;
+      _exhausted = false;
+      _generation++;
+    });
+    unawaited(_loadMore(force: true));
+  }
+
   /// Appends one page, over-fetching until [_pageSize] rows survive.
   Future<void> _loadMore({bool force = false}) async {
     final services = _services;
@@ -305,6 +333,8 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
           final page = dictionary.browse(
             offset: _bundleOffset,
             limit: _fetchSize,
+            level: _level,
+            topicId: _topicId,
           );
           if (page.length < _fetchSize) _exhausted = true;
           if (page.isEmpty) break;
@@ -505,10 +535,62 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
     unawaited(_reset());
   }
 
+  /// One horizontally scrollable filter row: a reset chip plus one chip per
+  /// option, in the `_Choices` spirit (`settings_screen.dart`) but scrollable
+  /// rather than wrapped, because the topic row does not fit 25 labels on one
+  /// line. Shared by the level row and the topic row so the two stay visually
+  /// identical.
+  Widget _filterRow({
+    required String label,
+    required Key allKey,
+    required String allLabel,
+    required bool allSelected,
+    required List<ChoiceChip> chips,
+    required VoidCallback onAllSelected,
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      PalabraSpacing.gutter,
+      PalabraSpacing.sm,
+      0,
+      0,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: PalabraTypography.label),
+        const SizedBox(height: PalabraSpacing.xs),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(right: PalabraSpacing.gutter),
+          child: Row(
+            children: [
+              ChoiceChip(
+                key: allKey,
+                label: Text(allLabel),
+                selected: allSelected,
+                // Re-tapping the current choice does nothing: `onSelected`
+                // fires with `false` on deselect, same rule as `_Choices` in
+                // `settings_screen.dart`.
+                onSelected: (chosen) {
+                  if (chosen) onAllSelected();
+                },
+              ),
+              for (final chip in chips) ...[
+                const SizedBox(width: PalabraSpacing.xs),
+                chip,
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final total = int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
+    final topics = _services?.dictionary.topics();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -531,6 +613,45 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
               decoration: InputDecoration(hintText: l10n.bundleSearchHint),
               onChanged: _onQueryChanged,
             ),
+          ),
+        _filterRow(
+          label: l10n.bundleFilterLevel,
+          allKey: const ValueKey('browse-level-all'),
+          allLabel: l10n.bundleFilterAll,
+          allSelected: _level == null,
+          chips: [
+            for (final level in cefrLevels)
+              ChoiceChip(
+                key: ValueKey('browse-level-$level'),
+                label: Text(level),
+                selected: _level == level,
+                onSelected: (chosen) {
+                  if (chosen) _refilter(level: level, topicId: _topicId);
+                },
+              ),
+          ],
+          onAllSelected: () => _refilter(level: null, topicId: _topicId),
+        ),
+        if (topics != null && topics.isNotEmpty)
+          _filterRow(
+            label: l10n.bundleFilterTopic,
+            allKey: const ValueKey('browse-topic-all'),
+            allLabel: l10n.bundleFilterAll,
+            allSelected: _topicId == null,
+            chips: [
+              for (final row in topics)
+                ChoiceChip(
+                  key: ValueKey('browse-topic-${row['id']}'),
+                  label: Text(row['label_ru']! as String),
+                  selected: _topicId == row['id'] as int,
+                  onSelected: (chosen) {
+                    if (chosen) {
+                      _refilter(level: _level, topicId: row['id']! as int);
+                    }
+                  },
+                ),
+            ],
+            onAllSelected: () => _refilter(level: _level, topicId: null),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
