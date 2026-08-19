@@ -374,6 +374,10 @@ def main():
         ("schema_version", "3"), ("bundle_version", "3"), ("built_at", built_at()),
         ("lang", "es"), ("gloss_lang", "ru"),
         ("lemmas", str(total)), ("senses", str(n_sense)),
+        # The frozen textbook prefix's own count, now that `lemmas` means the
+        # whole catalog: the app's «из учебника» copy (capture, settings,
+        # onboarding) needs the seed-only number, not the catalog total.
+        ("seed_lemmas", str(len(ordered))),
         ("open_data", str(n_open)), ("ai_filled", str(n_ai)),
         ("nouns", str(n_nouns)), ("gender_filled", str(n_gender)),
         ("gender_masculine", str(genders["m"])), ("gender_feminine", str(genders["f"])),

@@ -64,6 +64,19 @@ def main():
         "SELECT COUNT(*) FROM example WHERE data_source='ai-filled'").fetchone()[0]
     cur.execute("INSERT OR REPLACE INTO meta VALUES ('examples_ai', ?)", (str(total_ai),))
     cur.execute("INSERT OR REPLACE INTO meta VALUES ('examples', ?)", (str(total),))
+    # examples.py wrote these four before this script's inserts existed, so they
+    # went stale the moment a single AI example landed. Recomputed straight from
+    # the example table — the same source examples_bundle_test.dart's manifest
+    # contract test reads — so they stay correct no matter how many stages ran.
+    for key, sql in (
+            ("examples_with_blank",
+             "SELECT COUNT(*) FROM example WHERE blank_start IS NOT NULL"),
+            ("examples_with_translation",
+             "SELECT COUNT(*) FROM example WHERE translation IS NOT NULL"),
+            ("example_senses", "SELECT COUNT(DISTINCT sense_id) FROM example"),
+            ("example_lemmas", "SELECT COUNT(DISTINCT lemma_id) FROM example")):
+        value = cur.execute(sql).fetchone()[0]
+        cur.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, str(value)))
     con.commit()
     con.close()
     print(f"ai examples: {len(rows)} inserted, {skipped} skipped, {total} total")
