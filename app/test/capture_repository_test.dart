@@ -108,6 +108,17 @@ void main() {
     expect(lemma.gender, 'f');
   });
 
+  test('a captured word carries its CEFR level and global rank', () async {
+    final casa = await enrich('casa');
+    await repo.captureSense(enrichment: casa, sense: casa.senses.first);
+
+    final lemma = await (db.select(
+      db.lemmas,
+    )..where((l) => l.word.equals('casa'))).getSingle();
+    expect(lemma.level, isNotNull);
+    expect(lemma.freqGlobal, isNotNull);
+  });
+
   test(
     'capturing a verb creates NO conjugation units but copies the forms',
     () async {
@@ -340,6 +351,24 @@ void main() {
       expect((await db.select(db.lemmas).getSingle()).gender, 'f');
     },
   );
+
+  test('re-capturing fills level onto a lemma that predates v4', () async {
+    final casa = await enrich('casa');
+    await repo.captureSense(enrichment: casa, sense: casa.senses.first);
+    // Simulate a pre-v4 row the migration could not match (or a restored
+    // backup): the columns exist but are empty.
+    await db.customStatement(
+      "UPDATE lemmas SET level = NULL, freq_global = NULL WHERE text = 'casa'",
+    );
+
+    await repo.captureSense(enrichment: casa, sense: casa.senses.first);
+
+    final lemma = await (db.select(
+      db.lemmas,
+    )..where((l) => l.word.equals('casa'))).getSingle();
+    expect(lemma.level, isNotNull);
+    expect(lemma.freqGlobal, isNotNull);
+  });
 
   test(
     'findUnitForLemma resolves a live unit and ignores a removed one',

@@ -30,6 +30,8 @@ class LemmaEnrichment {
     this.gender,
     this.ipa,
     this.frequencyRank,
+    this.level,
+    this.freqGlobal,
     this.conjugations = const [],
     this.matchedForm,
   });
@@ -52,6 +54,12 @@ class LemmaEnrichment {
 
   /// 1 = most frequent in the source corpus.
   final int? frequencyRank;
+
+  /// CEFR level code (`A1`..`C2`), null when the source has none.
+  final String? level;
+
+  /// 1 = most frequent in the global subtitle corpus.
+  final int? freqGlobal;
 
   final DataSource dataSource;
   final List<SenseEnrichment> senses;

@@ -135,6 +135,8 @@ class LocalDictionaryProvider implements EnrichmentProvider {
       // The pipeline writes '' rather than NULL where it found no IPA.
       ipa: _nullIfBlank(lemma['ipa'] as String?),
       frequencyRank: lemma['frequency_rank'] as int?,
+      level: lemma['level'] as String?,
+      freqGlobal: lemma['freq_global'] as int?,
       dataSource: _dataSource(lemma['data_source'] as String?),
       senses: [
         for (final row in _dictionary.sensesFor(id))

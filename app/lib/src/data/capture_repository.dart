@@ -164,6 +164,8 @@ class CaptureRepository {
             gender: Value(enrichment.gender),
             ipa: Value(enrichment.ipa),
             frequencyRank: Value(enrichment.frequencyRank),
+            level: Value(enrichment.level),
+            freqGlobal: Value(enrichment.freqGlobal),
             dataSource: enrichment.dataSource,
             createdAt: now,
             updatedAt: now,
@@ -198,24 +200,36 @@ class CaptureRepository {
 
   /// Backfills reference facts a previously-copied lemma predates.
   ///
-  /// `gender` arrived with bundle v2, so every word captured before it has
-  /// none — and gender is one of the densest error classes for a Russian
-  /// speaker, which makes a permanently-null column on words the user captured
-  /// first exactly the wrong outcome. Only ever fills a NULL: this must not
-  /// overwrite anything, and reference data the user has edited is marked
-  /// [DataSource.user] and is not touched here at all.
+  /// `gender` arrived with bundle v2, `level`/`freqGlobal` with v4 — same
+  /// rule for all three: gender is one of the densest error classes for a
+  /// Russian speaker, and a word's level/global rank is knowable the moment
+  /// the bundle carries it, so a permanently-null column on a word the user
+  /// captured first is exactly the wrong outcome. Only ever fills a NULL:
+  /// this must not overwrite anything, and reference data the user has
+  /// edited is marked [DataSource.user] and is not touched here at all.
   Future<void> _fillMissingReference(
     Lemma existing,
     LemmaEnrichment enrichment,
   ) async {
-    final gender = enrichment.gender;
-    if (gender == null || existing.gender != null) return;
     if (existing.dataSource == DataSource.user) return;
+
+    final fillGender = existing.gender == null && enrichment.gender != null;
+    final fillLevel = existing.level == null && enrichment.level != null;
+    final fillFreq =
+        existing.freqGlobal == null && enrichment.freqGlobal != null;
+    if (!fillGender && !fillLevel && !fillFreq) return;
 
     await (_db.update(
       _db.lemmas,
     )..where((l) => l.id.equals(existing.id))).write(
-      LemmasCompanion(gender: Value(gender), updatedAt: Value(_now())),
+      LemmasCompanion(
+        gender: fillGender ? Value(enrichment.gender) : const Value.absent(),
+        level: fillLevel ? Value(enrichment.level) : const Value.absent(),
+        freqGlobal: fillFreq
+            ? Value(enrichment.freqGlobal)
+            : const Value.absent(),
+        updatedAt: Value(_now()),
+      ),
     );
   }
 
