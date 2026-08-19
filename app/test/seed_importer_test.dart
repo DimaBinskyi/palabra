@@ -6,6 +6,7 @@ import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/seed/seed_importer.dart';
 import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/domain/enrichment/local_dictionary_provider.dart';
+import 'package:palabra/src/domain/level/cefr_level.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 
 /// Drives the seed import against the REAL shipped bundle and an in-memory
@@ -244,6 +245,24 @@ void main() {
         expect(result.highWaterRank, 500);
       },
     );
+
+    test('copy the CEFR level and global frequency onto every lemma', () async {
+      await import(0, 500);
+
+      final lemmas = await db.select(db.lemmas).get();
+      for (final lemma in lemmas) {
+        expect(
+          cefrLevels,
+          contains(lemma.level),
+          reason: '${lemma.word} arrived without its level',
+        );
+        expect(
+          lemma.freqGlobal,
+          isNotNull,
+          reason: '${lemma.word} arrived without its global rank',
+        );
+      }
+    });
 
     test('report determinate progress that ends at the total', () async {
       final ticks = <List<int>>[];

@@ -2,13 +2,13 @@ import 'package:drift/drift.dart';
 import 'package:sqlite3/sqlite3.dart' show Row;
 import 'package:uuid/uuid.dart';
 
-import '../../domain/text/text_fold.dart';
 import '../../domain/time/clock.dart';
 import '../db/app_database.dart';
 import '../db/tables.dart';
 import '../dictionary/bundled_dictionary.dart';
 import '../queries.dart';
 import '../settings_repository.dart';
+import 'bundle_lemma_copier.dart';
 
 /// Progress of a running import: how many seed lemmas of [total] are done.
 ///
@@ -95,14 +95,14 @@ class SeedImporter {
       // `(language, text, part_of_speech)` does not exempt soft-deleted rows, so
       // a "removed" lemma is still a collision, and inserting past it would
       // abort the whole import rather than quietly duplicate.
-      final knownKeys = await _existingLemmaKeys(db);
+      final knownKeys = await existingLemmaKeys(db);
 
       // «Я это уже знаю» is an answer about the WORD, not about the browser it
       // was given in. The bundle browser filters on captured ∪ dismissed
       // (`VocabularyRepository.excludedLemmaKeys`); without the same set here, a
       // later top-up import would hand every dismissed word straight back into
       // the Inbox — as a decision the user has already taken, and taken against.
-      final dismissedKeys = await _dismissedLemmaKeys(db);
+      final dismissedKeys = await dismissedLemmaKeys(db);
 
       final slice = dictionary.seedSlice(
         fromRankExclusive: fromRankExclusive,
@@ -110,10 +110,7 @@ class SeedImporter {
       );
       final examplesBySense = _examplesBySense();
 
-      final lemmas = <LemmasCompanion>[];
-      final senses = <SensesCompanion>[];
-      final examples = <ExampleSentencesCompanion>[];
-      final forms = <ConjugationFormsCompanion>[];
+      final copies = BundleCopyBatch();
       final units = <LearningUnitsCompanion>[];
       final sources = <SourcesCompanion>[];
       var alreadyPresent = 0;
@@ -162,103 +159,26 @@ class SeedImporter {
         final unitSense = slice.firstUsableSense(bundleLemmaId);
         if (unitSense == null) continue;
 
-        final lemmaId = _uuid.v4();
-        lemmas.add(
-          LemmasCompanion.insert(
-            id: lemmaId,
-            word: word,
-            // Written on EVERY insert path. A row without it is invisible to
-            // search, silently and forever, because SQLite's `lower()` is
-            // ASCII-only and cannot derive it in a query.
-            wordFolded: Value(foldEs(word)),
-            language: language,
-            partOfSpeech: partOfSpeech,
-            gender: Value(_nullIfBlank(lemma['gender'] as String?)),
-            ipa: Value(_nullIfBlank(lemma['ipa'] as String?)),
-            frequencyRank: Value(lemma['frequency_rank'] as int?),
-            // Preserved, not flattened: `openData` rows are Wiktionary-derived
-            // and carry CC BY-SA obligations the attribution screen states, and
-            // `aiFilled` ones are marked as such on the word card.
-            dataSource: _dataSource(lemma['data_source'] as String?),
-            createdAt: importedAt,
-            updatedAt: importedAt,
-          ),
+        // Reference rows only. Units for the six presente forms are created at
+        // PROMOTION, by `PromotionService`: 115 verbs sit in ranks 1–500 alone,
+        // and 690 extra Inbox rows — over half of them `hablo`/`hablas`/
+        // `habla` — would each demand a decision no human should make.
+        final copied = copyBundleLemma(
+          batch: copies,
+          lemma: lemma,
+          senses: slice.sensesByLemma[bundleLemmaId] ?? const <Row>[],
+          conjugations: slice.conjugationsByLemma[bundleLemmaId] ?? const <Row>[],
+          examplesBySense: examplesBySense,
+          unitSense: unitSense,
+          nowMs: importedAt,
         );
-
-        String? unitSenseId;
-        for (final sense
-            in slice.sensesByLemma[bundleLemmaId] ?? const <Row>[]) {
-          final senseId = _uuid.v4();
-          final gloss = sense['gloss'] as String;
-          // Every sense is copied, including the unusable ones: they belong on
-          // the word's reference card even though nothing can be asked about
-          // them. Only ONE of them becomes a learning unit.
-          senses.add(
-            SensesCompanion.insert(
-              id: senseId,
-              lemmaId: lemmaId,
-              gloss: gloss,
-              glossFolded: Value(foldRu(gloss)),
-              orderIndex: Value(sense['order_index'] as int? ?? 0),
-              dataSource: _dataSource(sense['data_source'] as String?),
-              createdAt: importedAt,
-              updatedAt: importedAt,
-            ),
-          );
-          if (sense['id'] == unitSense['id']) unitSenseId = senseId;
-
-          for (final example in examplesBySense[sense['id']] ?? const <Row>[]) {
-            examples.add(
-              ExampleSentencesCompanion.insert(
-                id: _uuid.v4(),
-                senseId: senseId,
-                sentence: example['text'] as String,
-                translation: Value(
-                  _nullIfBlank(example['translation'] as String?),
-                ),
-                // Copied verbatim. The offsets were computed at build time
-                // against this exact string; recomputing them here would be a
-                // second definition of "where the blank goes".
-                blankStart: Value(example['blank_start'] as int?),
-                blankEnd: Value(example['blank_end'] as int?),
-                attribution: Value(_nullIfBlank(example['ref'] as String?)),
-                orderIndex: Value(example['order_index'] as int? ?? 0),
-                dataSource: _dataSource(example['data_source'] as String?),
-                createdAt: importedAt,
-                updatedAt: importedAt,
-              ),
-            );
-          }
-        }
-
-        for (final form
-            in slice.conjugationsByLemma[bundleLemmaId] ?? const <Row>[]) {
-          // Reference rows only. Units for the six presente forms are created at
-          // PROMOTION, by `PromotionService`: 115 verbs sit in ranks 1–500 alone,
-          // and 690 extra Inbox rows — over half of them `hablo`/`hablas`/
-          // `habla` — would each demand a decision no human should make.
-          forms.add(
-            ConjugationFormsCompanion.insert(
-              id: _uuid.v4(),
-              lemmaId: lemmaId,
-              form: form['form'] as String,
-              tense: form['tense'] as String,
-              mood: form['mood'] as String,
-              person: form['person'] as int,
-              number: form['number'] as String,
-              isIrregular: Value((form['is_irregular'] as int? ?? 0) != 0),
-              createdAt: importedAt,
-              updatedAt: importedAt,
-            ),
-          );
-        }
 
         final unitId = _uuid.v4();
         units.add(
           LearningUnitsCompanion.insert(
             id: unitId,
             kind: UnitKind.sense,
-            senseId: Value(unitSenseId),
+            senseId: Value(copied.unitSenseId),
             // Inbox with a null `dueAt`: an import is not a decision. Nothing
             // the seed brings in enters the review rotation until the user
             // promotes it, which is what stops «вот вам 500 карточек» on the
@@ -294,13 +214,13 @@ class SeedImporter {
       //
       // Every companion of a table carries the same set of columns, so each
       // table costs exactly one prepared statement rather than one per shape.
-      if (lemmas.isNotEmpty) {
+      if (copies.lemmas.isNotEmpty) {
         await db.batch((batch) {
           batch
-            ..insertAll(db.lemmas, lemmas)
-            ..insertAll(db.senses, senses)
-            ..insertAll(db.exampleSentences, examples)
-            ..insertAll(db.conjugationForms, forms)
+            ..insertAll(db.lemmas, copies.lemmas)
+            ..insertAll(db.senses, copies.senses)
+            ..insertAll(db.exampleSentences, copies.examples)
+            ..insertAll(db.conjugationForms, copies.forms)
             ..insertAll(db.learningUnits, units)
             ..insertAll(db.sources, sources);
         });
@@ -327,10 +247,10 @@ class SeedImporter {
       }
 
       return SeedImportResult(
-        lemmasImported: lemmas.length,
-        sensesCopied: senses.length,
-        examplesCopied: examples.length,
-        conjugationFormsCopied: forms.length,
+        lemmasImported: copies.lemmas.length,
+        sensesCopied: copies.senses.length,
+        examplesCopied: copies.examples.length,
+        conjugationFormsCopied: copies.forms.length,
         unitsCreated: units.length,
         alreadyPresent: alreadyPresent,
         dismissed: dismissed,
@@ -341,38 +261,6 @@ class SeedImporter {
 
     onProgress?.call(considered, considered);
     return result;
-  }
-
-  /// The keys behind «Слова, которые я знаю».
-  ///
-  /// Read straight from [DismissedLemmas] rather than through
-  /// `VocabularyRepository.dismissedLemmaKeys()` on purpose: this class is the
-  /// half of the import that runs inside drift's isolate, where it holds nothing
-  /// but the `AppDatabase` it was handed, and pulling a repository in would drag
-  /// a `Clock` and the whole vocabulary query surface across the port with it.
-  /// The two must agree: `restraint_and_data_consistency_test.dart` asserts this
-  /// set is exactly the dismissed half of
-  /// `VocabularyRepository.excludedLemmaKeys()`.
-  Future<Set<String>> _dismissedLemmaKeys(AppDatabase db) async {
-    final table = db.dismissedLemmas;
-    final query = db.selectOnly(table)..addColumns([table.lemmaKey]);
-    return {for (final row in await query.get()) row.read(table.lemmaKey)!};
-  }
-
-  /// `language|text|part_of_speech` for every lemma already in [db].
-  Future<Set<String>> _existingLemmaKeys(AppDatabase db) async {
-    final table = db.lemmas;
-    final query = db.selectOnly(table)
-      ..addColumns([table.language, table.word, table.partOfSpeech]);
-
-    return {
-      for (final row in await query.get())
-        lemmaKeyOf(
-          language: row.read(table.language)!,
-          text: row.read(table.word)!,
-          partOfSpeech: row.read(table.partOfSpeech)!,
-        ),
-    };
   }
 
   /// Every example sentence in the bundle, grouped by the sense it belongs to.
@@ -396,18 +284,6 @@ class SeedImporter {
     }
     return grouped;
   }
-
-  /// The bundle spells provenance `open-data`; the user database stores the Dart
-  /// enum name, because that is what `textEnum` reads back.
-  static DataSource _dataSource(String? raw) => switch (raw) {
-    'ai-filled' => DataSource.aiFilled,
-    'user' => DataSource.user,
-    _ => DataSource.openData,
-  };
-
-  /// The pipeline writes `''` rather than NULL where it found nothing.
-  static String? _nullIfBlank(String? s) =>
-      (s == null || s.trim().isEmpty) ? null : s;
 }
 
 /// What one [SeedImporter.import] actually wrote.
