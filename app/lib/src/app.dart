@@ -9,6 +9,7 @@ import 'data/db/app_database.dart';
 import 'data/dictionary/bundled_dictionary.dart';
 import 'data/editing_repository.dart';
 import 'data/review_repository.dart';
+import 'data/seed/level_import_service.dart';
 import 'data/seed/seed_import_runner.dart';
 import 'data/seed/seed_importer.dart';
 import 'data/settings_repository.dart';
@@ -86,6 +87,7 @@ class PalabraServices {
     required this.archive,
     required this.tts,
     required this.importSeed,
+    required this.levelImport,
   });
 
   final AppDatabase db;
@@ -124,6 +126,14 @@ class PalabraServices {
   /// Runs a seed slice. See [SeedImportCall].
   final SeedImportCall importSeed;
 
+  /// Feeds the introduction queue from the enabled CEFR levels.
+  ///
+  /// Two callers by design: the Settings levels screen calls
+  /// [LevelImportService.topUpIfNeeded] when a level is toggled, and
+  /// [boot] fires the same check once per launch for the queue-ran-dry
+  /// case. Both are cheap no-ops while the queue is fed.
+  final LevelImportService levelImport;
+
   /// Opens the bundle and the database and wires everything to them.
   ///
   /// Ordered so that the failure a user can actually hit comes first and comes
@@ -153,12 +163,27 @@ class PalabraServices {
       ]),
     );
 
-    return wire(
+    final services = await wire(
       db: db,
       dictionary: dictionary,
       databasePath: await ArchiveService.liveDatabasePath(),
       clock: clock,
     );
+
+    // The endless-feed half of the level catalog: if levels are enabled and
+    // the introduction queue has run dry, quietly refill it. Fire-and-forget
+    // for the same reason as the backup exclusion above — nothing on screen
+    // may wait for it, and a failed top-up costs one launch's worth of new
+    // words, never the boot.
+    unawaited(() async {
+      try {
+        await services.levelImport.topUpIfNeeded();
+      } catch (error, stack) {
+        ErrorLog.installed?.record(error, stack, context: 'level top-up');
+      }
+    }());
+
+    return services;
   }
 
   /// Builds the graph over an already-open [db] and [dictionary].
@@ -224,6 +249,7 @@ class PalabraServices {
       importSeed:
           importSeed ??
           SeedImportRunner(db, dictionaryPath: dictionary.path).run,
+      levelImport: LevelImportService(db, dictionary, clock: clock),
     );
   }
 
