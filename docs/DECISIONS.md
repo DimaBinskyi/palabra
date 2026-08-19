@@ -58,7 +58,8 @@ the Inbox** entirely — words from enabled levels flow straight into the paced 
 introduction queue, ordered by global frequency across every enabled level. Full design:
 [`superpowers/specs/2026-08-17-cefr-word-levels-design.md`](superpowers/specs/2026-08-17-cefr-word-levels-design.md).
 Owner decision (grilled that session), 2026-08-17. Data pipeline (subsystem 1, this entry)
-is done; the app schema/UX (subsystems 2–3) are separate plans, not yet built.
+is done; the app schema/UX and the bundle browser's level/topic filters (subsystems 2–3)
+shipped the same day (2026-08-19).
 
 **The positioning shift, said out loud.** Every other word in this product enters SRS only
 after a triage decision in the Inbox — "quiet archive, not a course" has meant that since the

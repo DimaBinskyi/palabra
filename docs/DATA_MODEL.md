@@ -88,10 +88,10 @@ row rather than fork it.
 >    computes frequency per lemma from the A1/A2 textbooks; no per-sense frequency data exists
 >    to fill a Sense-level column with.
 
-> **Bundle schema v3** (2026-08-19, `tools/dictionary-pipeline/build_sqlite.py`; built, but
-> not yet shipped — bundle v3 ships only atomically with the app's `bundleVersion` /
-> `supportedSchemaVersion` gate bump, see `DECISIONS.md` 2026-08-19) adds two more columns,
-> both set on **every** lemma, old and new:
+> **Bundle schema v3** (2026-08-19, `tools/dictionary-pipeline/build_sqlite.py`; shipped the
+> same day, atomically with the app's `bundleVersion` bump to **4** and the
+> `supportedSchemaVersion` gate bump to **3** — see `DECISIONS.md` 2026-08-19) adds two more
+> columns, both set on **every** lemma, old and new:
 >
 > | Field | Type | Notes |
 > |-------|------|-------|
@@ -213,9 +213,11 @@ it yet, the same "shipped but unwritten" status as `Phrase`.
 > `COUNT(*) FROM lemma WHERE level = ...` — one of `build_all.sh`'s data gates), `topics`
 > (row count of the `topic` table, 25), `freq_corpus`
 > (`hermitdave-frequencywords-es-2018 (OpenSubtitles)`), `empty_senses_filled` (how many of
-> the 121 empty-gloss senses `ai_sense_fill.tsv` repaired) and `examples_ai` (how many
+> the 121 empty-gloss senses `ai_sense_fill.tsv` repaired), `examples_ai` (how many
 > examples `ai_examples.py` added on top of the ru-Wiktionary harvest, folded into the
-> existing `examples` total).
+> existing `examples` total) and `seed_lemmas` — the frozen textbook prefix's own count
+> (2920), now that `lemmas` counts the whole catalog (9000) and no longer means the same
+> thing it used to.
 
 ### ConjugationForm — a single inflected verb form
 Generated **algorithmically** (Spanish conjugation rules + curated irregular tables) at dev time
@@ -337,7 +339,7 @@ Why the product feels different. One unit can have several sources (you met the 
 |-------|------|-------|
 | id | uuid | |
 | learning_unit_id | uuid → LearningUnit | |
-| kind | enum | manual / lesson / photo / conversation / chat / topic |
+| kind | enum | manual / lesson / photo / conversation / chat / topic / pdfImport / catalogLevel |
 | captured_at | int | ms epoch |
 | latitude / longitude | real? | geolocation (optional) |
 | place_name | text? | "Valencia" |
@@ -350,9 +352,12 @@ Why the product feels different. One unit can have several sources (you met the 
 | created_at / updated_at / deleted_at | | |
 
 `kind` is `manual` \| `lesson` \| `photo` \| `conversation` \| `chat` \| `topic` \|
-`pdfImport`. The last one is retained although PDF import was cut — removing an enum value
-would be a migration for nothing, and a future importer wants it back. `ExerciseType.listening`
-survives for the same reason and is, unlike `pdfImport`, actually reachable.
+`pdfImport` \| `catalogLevel`. `pdfImport` is retained although PDF import was cut — removing an
+enum value would be a migration for nothing, and a future importer wants it back.
+`ExerciseType.listening` survives for the same reason and is, unlike `pdfImport`, actually
+reachable. **`catalogLevel` (v4)** marks a unit the CEFR level feed introduced rather than the
+Inbox; `note` carries the level code verbatim (`level_import_service.dart`), and the word card
+formats it through `wordCardSourceCatalog` rather than showing the bare code.
 
 > **Honest scope note.** As shipped, only `captured_at`, `context_phrase` (the «где / от кого»
 > line), `kind` and `note` are ever written. `latitude`/`longitude`, `audio_path` and its two
@@ -414,6 +419,7 @@ later against real history without having thrown the evidence away.
 | **conjugation_tenses** | text | **v3.** Comma-separated `ConjugationTense` names for the conjugation mode. **Empty means «never chosen»** and resolves to `ConjugationDrillFilter.defaults()` at read time — deliberately not pre-filled, so a later release changing which tenses count as core reaches every user who never opened the picker |
 | **conjugation_irregular_only** | bool | **v3.** Restrict the conjugation drill to forms that deviate from the pattern |
 | **last_export_at** | int? | **v2.** ms epoch, null = never. Shown next to the export button |
+| **enabled_levels** | text | **v4.** Comma-separated CEFR codes (`A1,B1`) feeding the level import's introduction queue. Empty is the default and the state every pre-v4 user migrates into: nothing flows until a level is enabled, which is the decision that replaces Inbox triage for catalog words |
 | created_at / updated_at / deleted_at | | |
 
 > **Supersedes the old note that daily limits and target retention were "not MVP".** They
@@ -448,18 +454,31 @@ There are **two** SQLite databases, and only one of them is ever written to.
 | DB | Access | Holds |
 |----|--------|-------|
 | `app/assets/dictionary/dictionary.sqlite` | **read-only**, shipped in the app bundle | reference subset: `lemma`, `sense`, `conjugation`, `example`, `meta` |
-| user DB (Drift) | read-write | everything above **plus** `LearningUnit`, `Source`, `ReviewLog`, `AppSettings`, `DismissedLemmas` |
+| user DB (Drift) | read-write | everything above **plus** `LearningUnit`, `Source`, `ReviewLog`, `AppSettings`, `DismissedLemmas`, `LevelImportCursors` |
 
-The shipped bundle is **v3** (`BundledDictionary.bundleVersion = 3`, 8,400,896 bytes — 1.7MB
-gzipped, which is what ships over the wire): 2920 lemmas · 5272 senses (121 with an empty gloss,
-skipped on import) · **58471 conjugation forms across 477 verbs**, 25 tenses and 123 forms for a
-regular verb · 512 example sentences (352 with a blank) · gender on 1695 lemmas · IPA on 1438 ·
-2716 open-data and 204 ai-filled. The conjugation table is 7MB of the 8.4MB.
+> **v4 additions to the user DB**, alongside the bundle-side `level`/`freq_global` columns
+> above: the copied `Lemmas` table gained its own **`level`** (nullable — null for a user's own
+> capture the bundle never heard of) and **`freqGlobal`** columns, next to rather than replacing
+> `frequencyRank`; `AppSettings` gained **`enabledLevels`**; `Source.kind` gained
+> **`catalogLevel`**; and a new single-purpose table, **`LevelImportCursors`**
+> (`level` text primary key, `importedFreqGlobal` int, default 0), tracks how far the level
+> import has read into each enabled level's `freq_global` ordering — one row per level, so a
+> later top-up never re-introduces a word it already queued.
 
-`meta.schema_version` stays **2**: the full paradigm changed the table's CONTENTS, not its shape,
-so `BundledDictionary.supportedSchemaVersion` is unmoved and only `bundleVersion` had to be bumped
-— without that bump every phone that had already run the app would keep the copy it extracted
-months ago and the new tenses would be invisible on all of them. There is no `phrase` table in the bundle: the
+The shipped bundle is **v4** (`BundledDictionary.bundleVersion = 4`, 29,868,032 bytes — 6.6MB
+gzipped, which is what ships over the wire): 9000 lemmas — 2920 of them the frozen textbook
+prefix (`seed_lemmas`), the rest the CEFR catalog addition — · 12648 senses (121 with an empty
+gloss, repaired by `ai_sense_fill.tsv`) · **181617 conjugation forms across 1479 verbs**, 25
+tenses and 122 forms for a regular verb · 9213 example sentences (8994 with a blank) · gender on
+4842 lemmas · IPA on 2163 · 6421 open-data and 2579 ai-filled. The conjugation table is ~14.5MB
+of the ~28.5MB.
+
+`meta.schema_version` moved to **3** with this bump. The v2→v3 conjugation-paradigm rebuild grew
+the table's CONTENTS only and left `BundledDictionary.supportedSchemaVersion` alone; this one adds
+`level`/`freq_global` columns and the `topic`/`lemma_topic` tables, which changed the SHAPE, so
+`supportedSchemaVersion` bumped to 3 alongside `bundleVersion`'s bump to 4 — without that gate a
+phone on the old shape would crash on the first query touching a column that was not there,
+instead of getting the one-sentence refusal `_openVerified` throws. There is no `phrase` table in the bundle: the
 user DB has one, but no open source filled it. **Read every one of these numbers from
 `meta`, never from a plan document** — several planning figures were wrong and were corrected
 by measurement.
