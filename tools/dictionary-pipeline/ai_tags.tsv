@@ -6289,7 +6289,6 @@ existencial	adj	abstracto
 mote	noun	comunicacion
 proletariado	noun	sociedad,trabajo
 siamés	adj	naturaleza
-bienaventurado	verb	religion
 guzmán	noun	abstracto
 zarigüeya	noun	naturaleza
 ocurrencia	noun	comunicacion,abstracto
@@ -7449,7 +7448,6 @@ contagiar	unknown	salud
 escritura	unknown	educacion,derecho
 coreano	unknown	sociedad
 indicio	unknown	derecho,abstracto
-comporta	unknown	abstracto
 honorario	unknown	dinero,trabajo
 quemado	unknown	salud,comida
 feto	unknown	salud,familia
@@ -7783,7 +7781,6 @@ espinaca	unknown	comida
 respaldar	unknown	abstracto,sociedad
 alistar	unknown	sociedad,trabajo
 tornillo	unknown	casa,trabajo
-porta	unknown	abstracto
 checo	unknown	sociedad
 casino	unknown	ocio,dinero
 fósil	unknown	ciencia,naturaleza
@@ -7833,7 +7830,6 @@ multiplicar	unknown	educacion,ciencia
 elfo	unknown	arte
 propagar	unknown	ciencia,comunicacion
 tostador	unknown	casa,comida
-ofenda	unknown	emociones,comunicacion
 quisquilloso	unknown	emociones
 mozo	unknown	trabajo,comida
 domar	unknown	naturaleza,ocio
@@ -7939,7 +7935,6 @@ hindú	unknown	religion,sociedad
 aspirante	unknown	trabajo,educacion
 lunar	unknown	salud,ciencia
 advertencia	unknown	comunicacion,derecho
-buscarla	unknown	abstracto
 hazaña	unknown	deporte,abstracto
 gozo	unknown	emociones
 oyente	unknown	comunicacion,educacion
@@ -8705,7 +8700,6 @@ desarrollado	unknown	sociedad
 rebanada	unknown	comida
 voltereta	unknown	deporte
 transplante	unknown	salud
-dobla	unknown	dinero
 marítimo	unknown	viajes,naturaleza
 campista	unknown	viajes,ocio
 indagar	unknown	derecho,ciencia
@@ -8937,7 +8931,6 @@ pertinente	unknown	abstracto
 cavernícola	unknown	sociedad,ciencia
 traducción	unknown	comunicacion,educacion
 calza	unknown	ropa
-salio	unknown	abstracto
 minucioso	unknown	abstracto,trabajo
 proposición	unknown	trabajo,abstracto
 juguetear	unknown	ocio,emociones

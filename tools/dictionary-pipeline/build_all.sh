@@ -116,16 +116,16 @@ fail() { echo "FAIL: $1"; exit 1; }
 #                        (an imperative form of amar), leaked in as its own
 #                        lemma alongside the genuine noun "ama" (housekeeper)
 #
-# Deliberately NOT on this list: 7 more lemmas in the APPENDED inventory
-# (lem_02921+) that fail the same check today — comporta/porta/ofenda/dobla/
-# salio (ai_fill_v3.tsv glosses that literally say "form of comportar(se)" /
-# "form of doblar" / "form of salir"), buscarla (buscar + the clitic "la"),
-# and bienaventurado (an adjective/participle mis-tagged as a verb by the
-# open-data extraction). Unlike the 8 above, these are OUR data, appended
-# after the frozen prefix, and free to correct — so this gate is deliberately
-# left to fail on them rather than quietly growing the exception list. See
-# the build_all.sh Task 7 report for the investigation; the fix belongs in
-# ai_fill_v3.tsv / the open-data extraction, not in this gate.
+# Deliberately NOT on this list: 7 lemmas that used to leak into the
+# APPENDED inventory (lem_02921+) and fail this same check — comporta/
+# porta/ofenda/dobla/salio (inflected forms of comportar(se)/portar/
+# doblar/ofender/salir), buscarla (buscar + the clitic "la"), and
+# bienaventurado (an adjective/participle mis-tagged as a verb by the
+# open-data extraction). Unlike the 8 above, these were OUR data, appended
+# after the frozen prefix, and free to correct — so instead of growing
+# this exception list, inventory.py's LEAKED_FORMS denylist now excludes
+# all seven from the inventory outright. See DECISIONS.md 2026-08-19 for
+# the investigation.
 FROZEN_VERB_POS_EXCEPTIONS="'lem_00441','lem_00506','lem_00614','lem_00649','lem_01246','lem_01619','lem_01640','lem_01752'"
 [ "$(sqlite3 "$BUILT_DB" "SELECT COUNT(*) FROM lemma l WHERE part_of_speech LIKE '%verb%'
      AND l.id NOT IN ($FROZEN_VERB_POS_EXCEPTIONS)
