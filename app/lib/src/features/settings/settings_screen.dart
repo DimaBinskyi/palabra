@@ -20,6 +20,7 @@ import '../../ui/palabra_empty_state.dart';
 import '../../ui/palabra_messenger.dart';
 import '../../ui/palabra_scaffold.dart';
 import '../../ui/spanish_text.dart';
+import '../levels/levels_screen.dart';
 import 'backup_screen.dart';
 import 'error_log_screen.dart';
 
@@ -336,6 +337,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             _honesty(context, l10n, settings),
             _review(l10n, services, settings),
+            _levels(context, l10n),
             _data(context, l10n, services, settings),
             _about(context, l10n, services),
           ],
@@ -495,6 +497,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// The catalog channel's entry point, ABOVE the legacy textbook seed: this
+  /// is where the app now sends someone who wants more words, and it has to
+  /// outrank the demoted flow rather than sit below it.
+  Widget _levels(BuildContext context, AppLocalizations l10n) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _group(l10n.levelsTitle),
+      ListTile(
+        key: const ValueKey('settings-levels'),
+        title: Text(l10n.settingsLevelsRow),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _push(context, const LevelsScreen()),
+      ),
+    ],
+  );
+
   Widget _data(
     BuildContext context,
     AppLocalizations l10n,
@@ -517,7 +535,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _group(l10n.settingsGroupData),
+        // Demoted to legacy, not removed: `_levels` above is where new words
+        // come from now, and this heading says so rather than pretending the
+        // seed is still the answer to "Данные".
+        _group(l10n.settingsSeedLegacy),
 
         Padding(
           padding: const EdgeInsets.symmetric(
@@ -575,7 +596,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
 
-        const SizedBox(height: PalabraSpacing.md),
+        // The rows below are general data management, not about the seed:
+        // "Данные" is their own heading now that the seed has its own above.
+        _group(l10n.settingsGroupData),
         ListTile(
           title: Text(l10n.settingsRemovedWords),
           trailing: const Icon(Icons.chevron_right),

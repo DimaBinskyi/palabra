@@ -16,6 +16,7 @@ import 'package:palabra/src/data/seed/seed_importer.dart';
 import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/domain/speech/tts_service.dart';
 import 'package:palabra/src/domain/time/clock.dart';
+import 'package:palabra/src/features/levels/levels_screen.dart';
 import 'package:palabra/src/features/settings/attribution_screen.dart';
 import 'package:palabra/src/features/settings/backup_screen.dart';
 import 'package:palabra/src/features/settings/settings_screen.dart';
@@ -452,6 +453,54 @@ void main() {
         findsOneWidget,
       );
 
+      await shutdown(tester);
+    });
+
+    testWidgets('the Levels row exists above the legacy seed, and pushes '
+        'LevelsScreen', (tester) async {
+      // AppScope has to sit ABOVE MaterialApp here, unlike every other test in
+      // this file: `_push` puts LevelsScreen on the ROOT navigator, which
+      // makes the pushed screen a SIBLING of `home`, not its descendant — see
+      // the note on `PalabraApp._bootGate`. `pump()`'s shape (AppScope inside
+      // `home`) is fine for every test that never follows a push back into
+      // AppScope-dependent content, which is every test before this one.
+      tester.view.physicalSize = const Size(1000, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        AppScope(
+          services: services,
+          child: MaterialApp(
+            locale: const Locale('ru'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: PalabraTheme.light,
+            home: const SettingsScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await frames(tester);
+
+      expect(find.text(l10n.settingsLevelsRow), findsOneWidget);
+      // The seed is demoted, not removed: its own heading names it as legacy,
+      // and the general "Данные" heading still covers the unrelated rows
+      // below it (removed words, known words, restore).
+      expect(find.text(l10n.settingsSeedLegacy), findsOneWidget);
+      expect(find.text(l10n.settingsGroupData), findsOneWidget);
+
+      final levelsRow = tester.getTopLeft(
+        find.text(l10n.settingsLevelsRow),
+      );
+      final legacySeed = tester.getTopLeft(find.text(l10n.settingsSeedLegacy));
+      expect(levelsRow.dy, lessThan(legacySeed.dy));
+
+      await tester.tap(find.byKey(const ValueKey('settings-levels')));
+      await frames(tester);
+
+      expect(find.byType(LevelsScreen), findsOneWidget);
       await shutdown(tester);
     });
 
