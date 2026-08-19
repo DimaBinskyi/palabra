@@ -173,5 +173,6 @@ class _EncounterRow extends StatelessWidget {
     SourceKind.chat => Icons.chat_bubble_outline,
     SourceKind.topic => Icons.label_outline,
     SourceKind.pdfImport => Icons.description_outlined,
+    SourceKind.catalogLevel => Icons.stairs_outlined,
   };
 }

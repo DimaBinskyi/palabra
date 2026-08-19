@@ -36,8 +36,19 @@ enum ExerciseType {
   conjugationDrill,
 }
 
-/// How a word entered the app — the provenance that powers "emotional return".
-enum SourceKind { manual, lesson, photo, conversation, chat, topic, pdfImport }
+/// How a word entered the app — the provenance that powers "emotional
+/// return". `catalogLevel` (v4) marks words the CEFR level feed introduced;
+/// the level code itself travels in `Sources.note`.
+enum SourceKind {
+  manual,
+  lesson,
+  photo,
+  conversation,
+  chat,
+  topic,
+  pdfImport,
+  catalogLevel,
+}
 
 /// Columns every table carries, per the conventions in `DATA_MODEL.md`.
 ///
