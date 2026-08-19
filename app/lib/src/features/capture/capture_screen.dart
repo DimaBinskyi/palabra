@@ -736,8 +736,13 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// same: this screen offered «Ещё 2920 слов из учебника →» to a user who had
   /// already imported all 2920, which is the app inviting somebody to do a thing
   /// it has already done.
+  ///
+  /// `seed_lemmas`, NOT `lemmas`: since bundle v3, `lemmas` counts the whole
+  /// CEFR catalog (9000), while the seed import only ever offers the frozen
+  /// textbook prefix `seedImportedRank` is a high-water mark over.
   int _bundleRemaining(_Recent recent) {
-    final words = int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0;
+    final words =
+        int.tryParse(_services?.dictionary.meta['seed_lemmas'] ?? '') ?? 0;
     final remaining = words - recent.seedImportedRank;
     return remaining < 0 ? 0 : remaining;
   }

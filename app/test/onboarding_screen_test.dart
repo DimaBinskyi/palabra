@@ -211,9 +211,10 @@ void main() {
 
       final settings = await services.settings.read();
       expect(settings.seedImportedRank, OnboardingScreen.firstSliceRank);
-      // MEASURED against the shipped bundle: ranks 1–500 yield 496 importable
-      // lemmas — four of them ship with no usable gloss at all.
-      expect(await db.select(db.learningUnits).get(), hasLength(496));
+      // MEASURED against the shipped bundle: ranks 1–500 yield all 500
+      // lemmas importable in bundle v3 — `ai_fill_v3.tsv` filled the four
+      // that shipped with no usable gloss at all in bundle v2.
+      expect(await db.select(db.learningUnits).get(), hasLength(500));
       await shutdown(tester);
     });
   });

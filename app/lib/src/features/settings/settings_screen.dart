@@ -503,7 +503,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   ) {
     // From the bundle's own manifest, never a constant: a rebuilt bundle must
     // change every number this screen states without anybody remembering to.
-    final total = int.tryParse(services.dictionary.meta['lemmas'] ?? '') ?? 0;
+    // `seed_lemmas`, NOT `lemmas`: since bundle v3, `lemmas` counts the whole
+    // CEFR catalog, while this progress bar is over the frozen textbook seed
+    // `seedImportedRank` actually walks.
+    final total =
+        int.tryParse(services.dictionary.meta['seed_lemmas'] ?? '') ?? 0;
     final imported = settings.seedImportedRank;
     final remaining = total - imported;
     final step = remaining < SettingsScreen.seedStep

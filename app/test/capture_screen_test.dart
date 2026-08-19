@@ -25,7 +25,7 @@ import 'package:path/path.dart' as p;
 /// actually broken: focus stolen on every tab return, «дом» answered with «НЕТ В
 /// СЛОВАРЕ», and an IPA row that ran off the right edge at large text scales.
 /// The bundle is real because the interesting inputs are facts about it:
-/// `casa` has one sense, `hablar` has six and six presente forms, and `pareja`
+/// `casa` has one sense, `hablar` has six and six presente forms, and `drama`
 /// ships with no usable gloss at all.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -327,9 +327,11 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      // Correction B4. `pareja` is one of the 122 senses that ship empty; it is
-      // rank 281, so the user would meet it early.
-      await type(tester, 'pareja');
+      // Correction B4. In bundle v2 this was `pareja` (rank 281), one of 122
+      // senses that shipped empty. Bundle v3's `ai_fill_v3.tsv` filled all of
+      // those; the one sense left bundle-wide with an unusable gloss is
+      // `drama`'s (the Wiktionary artifact `[[]]`), at textbook rank 1665.
+      await type(tester, 'drama');
 
       expect(find.text(l10n.captureNoGloss), findsOneWidget);
       expect(find.text(l10n.captureNotInDictionary), findsNothing);
@@ -337,7 +339,7 @@ void main() {
       // The WORD is in the bundle — only its translation is missing — so what
       // the bundle does know stays on screen.
       expect(
-        find.textContaining(l10n.captureRankInTextbooks(281)),
+        find.textContaining(l10n.captureRankInTextbooks(1665)),
         findsOneWidget,
       );
       await shutdown(tester);
@@ -352,7 +354,16 @@ void main() {
       // unknown. The save button was enabled and `_captureManual` returned on
       // the empty gloss, so this tap used to do NOTHING — no row, no error, no
       // message.
-      await type(tester, 'chapuza');
+      //
+      // `chapucilla` (a plausible-looking diminutive of the old fixture
+      // `chapuza`, "botched job"), not `chapuza` itself: bundle v3 appended
+      // the verb `chapuzar`, whose 3sg-presente/2sg-imperativo conjugated
+      // form is spelled exactly `chapuza` — so `.lookup()`'s `findByForm`
+      // fallback now resolves it as a known inflected form instead of
+      // missing it. Verified against the shipped bundle that `chapucilla`
+      // matches no `lemma.text` and no `conjugation.form`, exactly nor
+      // folded.
+      await type(tester, 'chapucilla');
 
       expect(find.text(l10n.captureNotInDictionary), findsOneWidget);
       // The line that makes a blank field legible as an optional one.
@@ -366,7 +377,7 @@ void main() {
       expect(saved.single.status, UnitStatus.inbox);
 
       final lemma = await db.select(db.lemmas).getSingle();
-      expect(lemma.word, 'chapuza');
+      expect(lemma.word, 'chapucilla');
       expect(lemma.language, dictionary.lang);
       final sense = await db.select(db.senses).getSingle();
       expect(
@@ -376,7 +387,7 @@ void main() {
       );
 
       // Confirmed and reset, exactly like every other capture.
-      expect(find.text(l10n.captureAdded('chapuza')), findsOneWidget);
+      expect(find.text(l10n.captureAdded('chapucilla')), findsOneWidget);
       expect(
         tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         isEmpty,
@@ -388,7 +399,7 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      await type(tester, 'chapuza');
+      await type(tester, 'chapucilla');
       await tester.tap(find.text(l10n.captureSaveToInbox));
       await settle(tester);
 
@@ -401,7 +412,7 @@ void main() {
 
     testWidgets('is never chosen for a graded exercise', (tester) async {
       await pump(tester);
-      await type(tester, 'chapuza');
+      await type(tester, 'chapucilla');
       await tester.tap(find.text(l10n.captureSaveToInbox));
       await settle(tester);
 
@@ -421,7 +432,7 @@ void main() {
     ) async {
       await pump(tester);
       for (var i = 0; i < 2; i++) {
-        await type(tester, 'chapuza');
+        await type(tester, 'chapucilla');
         await tester.tap(find.text(l10n.captureSaveToInbox));
         await settle(tester);
       }
@@ -431,25 +442,29 @@ void main() {
       expect(await units(), hasLength(1));
       expect(await db.select(db.lemmas).get(), hasLength(1));
       expect(await db.select(db.sources).get(), hasLength(2));
-      expect(find.text(l10n.captureAlreadyThere('chapuza')), findsOneWidget);
+      expect(find.text(l10n.captureAlreadyThere('chapucilla')), findsOneWidget);
       await shutdown(tester);
     });
   });
 
   group('a bundled word with no usable gloss', () {
-    // What the bundle really holds for `pareja`: rank 281, feminine, a noun,
-    // and one sense whose gloss is empty. Every one of those facts is what the
-    // manual path used to throw away.
+    // What the bundle really holds for `drama`: textbook rank 1665, no
+    // gender on file, a noun, and one sense whose gloss is the Wiktionary
+    // artifact `[[]]` (bundle v2's equivalent fixture was `pareja`, rank
+    // 281, feminine — `ai_fill_v3.tsv` filled its gloss along with the other
+    // 120 that shipped literally empty, leaving `drama` as the one lemma
+    // bundle-wide this scenario can still be demonstrated on). Every one of
+    // these facts is what the manual path used to throw away.
     Future<void> expectBundleLemmaIntact() async {
       final lemma = await db.select(db.lemmas).getSingle();
-      expect(lemma.word, 'pareja');
+      expect(lemma.word, 'drama');
       expect(
         lemma.partOfSpeech,
         'noun',
         reason: 'captureManual would have filed this as «unknown»',
       );
-      expect(lemma.gender, 'f');
-      expect(lemma.frequencyRank, 281);
+      expect(lemma.gender, isNull);
+      expect(lemma.frequencyRank, 1665);
       expect(lemma.dataSource, DataSource.openData);
     }
 
@@ -457,21 +472,21 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      await type(tester, 'pareja');
+      await type(tester, 'drama');
       expect(find.text(l10n.captureNoGloss), findsOneWidget);
 
-      await tester.enterText(find.byType(TextField).at(1), 'пара');
+      await tester.enterText(find.byType(TextField).at(1), 'драма');
       await tester.pump();
       await tester.tap(find.text(l10n.captureSaveToInbox));
       await settle(tester);
 
       // ONE lemma. `captureManual` filed a SECOND row for a word the bundle
-      // already has, so the user could meet «pareja» twice with two histories.
+      // already has, so the user could meet «drama» twice with two histories.
       expect(await db.select(db.lemmas).get(), hasLength(1));
       await expectBundleLemmaIntact();
 
       final sense = await db.select(db.senses).getSingle();
-      expect(sense.gloss, 'пара');
+      expect(sense.gloss, 'драма');
       // Written through EditingRepository, which is what records that the
       // dictionary itself had nothing to say here.
       expect(sense.dataSource, DataSource.user);
@@ -483,10 +498,10 @@ void main() {
       // The fork, made visible: meeting the same word again through the bundle
       // — the browser's «+», or a second capture — must land on the row that is
       // already there. Under `captureManual` this word was filed as
-      // `(es, pareja, unknown)` and the bundle's `(es, pareja, noun)` did not
-      // match it, so the user ended up with two «pareja»s and two histories.
+      // `(es, drama, unknown)` and the bundle's `(es, drama, noun)` did not
+      // match it, so the user ended up with two «drama»s and two histories.
       final fromBundle = await services.enrichment.lookup(
-        'pareja',
+        'drama',
         lang: dictionary.lang,
         glossLang: dictionary.glossLang,
       );
@@ -508,7 +523,7 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      await type(tester, 'pareja');
+      await type(tester, 'drama');
       await tester.tap(find.text(l10n.captureSaveToInbox));
       await settle(tester);
 
@@ -723,7 +738,7 @@ void main() {
 
       // The manual path: the translation field, the context field and the save
       // button, all on screen at once.
-      await type(tester, 'chapuza');
+      await type(tester, 'chapucilla');
       await settle(tester);
       expect(find.text(l10n.captureManualGlossHint), findsOneWidget);
       await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
@@ -743,7 +758,7 @@ void main() {
 
         final handle = tester.ensureSemantics();
         await pump(tester, textScale: 3);
-        await type(tester, 'chapuza');
+        await type(tester, 'chapucilla');
         await settle(tester);
 
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));

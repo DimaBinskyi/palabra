@@ -189,13 +189,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  /// How many words the shipped bundle actually holds.
+  /// How many textbook words the shipped bundle actually holds.
   ///
   /// Read from the bundle's own `meta` table rather than written into the copy:
   /// every number this screen states is a promise, and a rebuilt bundle must
   /// change the promise without anybody remembering to edit a constant.
+  ///
+  /// `seed_lemmas`, NOT `lemmas`: this screen's copy is specifically about the
+  /// Nuevo español en marcha textbooks, and since bundle v3 `lemmas` counts
+  /// the whole CEFR catalog instead of just that frozen prefix.
   int _bundleWordCount(BuildContext context) {
-    final meta = AppScope.of(context).dictionary.meta['lemmas'];
+    final meta = AppScope.of(context).dictionary.meta['seed_lemmas'];
     return int.tryParse(meta ?? '') ?? 0;
   }
 }
