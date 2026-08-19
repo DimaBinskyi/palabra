@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../domain/level/cefr_level.dart';
 import '../../domain/text/gloss_text.dart';
 import '../../domain/text/text_fold.dart';
 
@@ -369,15 +370,129 @@ class BundledDictionary {
   /// The caller over-fetches and filters out already-captured lemmas in memory:
   /// the bundle and the user database are two separate SQLite handles with no
   /// ATTACH between them, so the exclusion cannot be a join. See
-  /// `VocabularyRepository.excludedLemmaKeys`.
+  /// `VocabularyRepository.excludedLemmaKeys`. [level] and [topicId] are the
+  /// v3 catalog filters; null means "no filter", which is bundle-v2
+  /// behaviour exactly.
   ResultSet browse({
     int offset = 0,
     int limit = 50,
     BundleBrowseOrder orderBy = BundleBrowseOrder.frequency,
-  }) => db.select(
-    'SELECT * FROM lemma ORDER BY ${orderBy._sql} LIMIT ? OFFSET ?',
-    [limit, offset],
-  );
+    String? level,
+    int? topicId,
+  }) {
+    final where = <String>[];
+    final args = <Object>[];
+    if (level != null) {
+      where.add('level = ?');
+      args.add(level);
+    }
+    if (topicId != null) {
+      where.add('id IN (SELECT lemma_id FROM lemma_topic WHERE topic_id = ?)');
+      args.add(topicId);
+    }
+    final clause = where.isEmpty ? '' : 'WHERE ${where.join(' AND ')} ';
+    return db.select(
+      'SELECT * FROM lemma ${clause}ORDER BY ${orderBy._sql} LIMIT ? OFFSET ?',
+      [...args, limit, offset],
+    );
+  }
+
+  /// Topic filter rows for the browser: `id`, `label_ru`.
+  ResultSet topics() => db.select('SELECT * FROM topic ORDER BY label_ru');
+
+  /// Lemmas per CEFR level, read from the manifest rather than counted, so
+  /// the levels screen shows the number the pipeline actually recorded.
+  Map<String, int> get levelCounts => {
+    for (final level in cefrLevels)
+      if (meta['count_level_${level.toLowerCase()}'] != null)
+        level: int.parse(meta['count_level_${level.toLowerCase()}']!),
+  };
+
+  /// The next headwords the level import should consider, most frequent
+  /// first across every level in [cursorByLevel].
+  ///
+  /// One query: `(level = ? AND freq_global > ?)` OR-ed per level, ordered
+  /// by `freq_global` ascending — which is exactly what makes «most frequent
+  /// first across all enabled levels» true. A NULL `freq_global` can never
+  /// satisfy its cursor comparison, so unranked lemmas are not importable
+  /// through the level feed at all (they stay browsable); with the v3
+  /// pipeline computing a rank for every lemma this is a guard, not policy.
+  /// `id` breaks would-be ties so paging can never skip or repeat a row.
+  ResultSet levelLemmas({
+    required Map<String, int> cursorByLevel,
+    required int limit,
+  }) {
+    if (cursorByLevel.isEmpty || limit <= 0) {
+      return db.select('SELECT * FROM lemma WHERE 0');
+    }
+    final clauses = <String>[];
+    final args = <Object>[];
+    for (final entry in cursorByLevel.entries) {
+      clauses.add('(level = ? AND freq_global > ?)');
+      args
+        ..add(entry.key)
+        ..add(entry.value);
+    }
+    return db.select(
+      'SELECT * FROM lemma WHERE ${clauses.join(' OR ')} '
+      'ORDER BY freq_global, id LIMIT ?',
+      [...args, limit],
+    );
+  }
+
+  /// Reference rows for exactly [lemmas], shaped like [seedSlice].
+  ///
+  /// The level import picks its own lemma page first (see [levelLemmas]) and
+  /// then needs the same bulk reads the seed import gets; returning a
+  /// [SeedSlice] keeps `firstUsableSense` — the rule for WHICH sense becomes
+  /// the learning unit — defined once. A lemma whose every gloss is unusable
+  /// is dropped from `lemmas` exactly as [seedSlice] drops it; it has
+  /// already advanced the caller's cursor, which is correct — it is
+  /// unimportable forever, not postponed.
+  SeedSlice sliceForLemmas(List<Row> lemmas) {
+    if (lemmas.isEmpty) {
+      return const SeedSlice(
+        lemmas: [],
+        sensesByLemma: {},
+        conjugationsByLemma: {},
+      );
+    }
+    final ids = [for (final lemma in lemmas) lemma['id'] as String];
+    final marks = List.filled(ids.length, '?').join(', ');
+
+    final senses = <String, List<Row>>{};
+    for (final row in db.select(
+      'SELECT * FROM sense WHERE lemma_id IN ($marks) '
+      'ORDER BY lemma_id, order_index',
+      ids,
+    )) {
+      (senses[row['lemma_id'] as String] ??= []).add(row);
+    }
+
+    final conjugations = <String, List<Row>>{};
+    for (final row in db.select(
+      'SELECT * FROM conjugation WHERE lemma_id IN ($marks) '
+      "ORDER BY lemma_id, mood, tense, CASE number WHEN 'sg' THEN 0 ELSE 1 "
+      'END, person',
+      ids,
+    )) {
+      (conjugations[row['lemma_id'] as String] ??= []).add(row);
+    }
+
+    final importable = [
+      for (final lemma in lemmas)
+        if ((senses[lemma['id'] as String] ?? const <Row>[]).any(
+          (s) => !GlossText.isEmpty(s['gloss'] as String),
+        ))
+          lemma,
+    ];
+
+    return SeedSlice(
+      lemmas: importable,
+      sensesByLemma: senses,
+      conjugationsByLemma: conjugations,
+    );
+  }
 
   /// Headwords starting with [prefix], for the browser's search field.
   ///
