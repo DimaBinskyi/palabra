@@ -20,7 +20,7 @@ void main() {
   group('orderTiers', () {
     test('overdue learning precedes everything else', () {
       final ordered = orderTiers([
-        _entry('fresh', state: FsrsState.fresh, rank: 1),
+        _entry('fresh', state: FsrsState.fresh, freqGlobal: 1),
         _entry('review', state: FsrsState.review, stabilityProxy: 0.9),
         _entry('learning', state: FsrsState.learning, dueAt: 5000),
         _entry('relearning', state: FsrsState.relearning, dueAt: 1000),
@@ -49,11 +49,11 @@ void main() {
       );
     });
 
-    test('fresh units are ordered by frequency rank, unranked LAST', () {
+    test('fresh units are ordered by global frequency, unranked LAST', () {
       final ordered = orderTiers([
         _entry('mine', state: FsrsState.fresh),
-        _entry('rare', state: FsrsState.fresh, rank: 900),
-        _entry('common', state: FsrsState.fresh, rank: 3),
+        _entry('rare', state: FsrsState.fresh, freqGlobal: 900),
+        _entry('common', state: FsrsState.fresh, freqGlobal: 3),
       ]);
 
       expect(
@@ -529,14 +529,14 @@ QueueEntry _entry(
   String id, {
   required FsrsState state,
   int dueAt = 0,
-  int? rank,
+  int? freqGlobal,
   String? siblingKey,
   double stabilityProxy = 0,
 }) => QueueEntry(
   unitId: id,
   state: state,
   dueAt: dueAt,
-  frequencyRank: rank,
+  freqGlobal: freqGlobal,
   siblingKey: siblingKey,
   retrievability: stabilityProxy,
 );
@@ -563,7 +563,7 @@ class _Deck {
             word: word ?? id,
             language: 'es',
             partOfSpeech: 'noun',
-            frequencyRank: Value(rank),
+            freqGlobal: Value(rank),
             dataSource: DataSource.openData,
             createdAt: 0,
             updatedAt: 0,

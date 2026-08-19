@@ -194,7 +194,7 @@ class ReviewQueue {
           state: unit.fsrsState,
           dueAt: dueAt,
           siblingKey: row.read(lemmaKey),
-          frequencyRank: row.readTableOrNull(l)?.frequencyRank,
+          freqGlobal: row.readTableOrNull(l)?.freqGlobal,
           retrievability: scheduler.retrievability(
             FsrsMemory.fromRow(unit),
             at: now,
@@ -260,10 +260,9 @@ class ReviewQueue {
                 u.dueAt.isBiggerThanValue(scheduler.dayDueBoundMs(at: now)),
           )
           ..orderBy([
-            // Queue position first: the introduction order the user's own
-            // promotions and the textbook's frequency already agreed on.
+            // Queue position first, then global frequency.
             OrderingTerm.asc(u.dueAt),
-            OrderingTerm.asc(coalesce([l.frequencyRank, _unrankedLast])),
+            OrderingTerm.asc(coalesce([l.freqGlobal, _unrankedLast])),
             OrderingTerm.asc(u.id),
           ])
           ..limit(limit);
@@ -280,7 +279,7 @@ class ReviewQueue {
           state: unit.fsrsState,
           dueAt: dueAt,
           siblingKey: row.read(lemmaKey),
-          frequencyRank: row.readTableOrNull(l)?.frequencyRank,
+          freqGlobal: row.readTableOrNull(l)?.freqGlobal,
           // Fresh by definition: nothing has been learned, so there is no
           // memory to decay and `retrievability` is 0.
         ),
@@ -369,7 +368,7 @@ class ReviewQueue {
           // answered today always has a `due_at`. Zero is only a tiebreak.
           dueAt: unit.dueAt ?? 0,
           siblingKey: row.read(lemmaKey),
-          frequencyRank: row.readTableOrNull(l)?.frequencyRank,
+          freqGlobal: row.readTableOrNull(l)?.freqGlobal,
           retrievability: scheduler.retrievability(
             FsrsMemory.fromRow(unit),
             at: now,
@@ -563,9 +562,10 @@ class ReviewQueue {
     return matched ?? const Constant(false);
   }
 
-  /// Sorts after every real rank, so an unranked word falls to the BOTTOM of a
-  /// frequency tie instead of to the top, which is what a raw NULL would do in
-  /// SQLite's ordering. Mirrors the `unranked` sentinel in [orderTiers].
+  /// Sorts after every real `freq_global`, so an unranked word falls to the
+  /// BOTTOM of a frequency tie instead of to the top, which is what a raw
+  /// NULL would do in SQLite's ordering. Mirrors the `unranked` sentinel in
+  /// [orderTiers].
   static const _unrankedLast = Constant(1 << 30);
 
   /// How many units were introduced today — CLOSED-LOOP INTRODUCTION PACING.
@@ -662,7 +662,7 @@ class QueueEntry {
     required this.state,
     required this.dueAt,
     this.siblingKey,
-    this.frequencyRank,
+    this.freqGlobal,
     this.retrievability = 0,
   });
 
@@ -677,8 +677,10 @@ class QueueEntry {
   /// siblings by construction.
   final String? siblingKey;
 
-  /// Ordering key for fresh units: most frequent in the A1–A2 textbooks first.
-  final int? frequencyRank;
+  /// Ordering key for fresh units: most frequent in the global subtitle
+  /// corpus first, across every enabled level. Null for a word the bundle
+  /// has never ranked — the user's own coinages — which sorts LAST.
+  final int? freqGlobal;
 
   /// Predicted probability of recall right now, in [0, 1]. Zero for a unit that
   /// has never been reviewed.
@@ -798,9 +800,10 @@ List<T> spaceByKey<T>(
 ///    discriminating between them entirely; retrievability does not. Putting
 ///    the genuinely at-risk words first means a session cut short after six
 ///    cards loses the least.
-/// 3. `fresh`, by `frequency_rank` with unranked words LAST — a word the user
-///    captured themselves has no rank and belongs after the textbook words, not
-///    before all of them, which is what a raw NULL would do.
+/// 3. `fresh`, by `freq_global` with unranked words LAST — a word the user
+///    captured themselves has no rank and belongs after the words the global
+///    subtitle corpus has ranked, not before all of them, which is what a raw
+///    NULL would do.
 ///
 /// Every tie breaks on `unitId` so the order is total and reproducible.
 List<QueueEntry> orderTiers(List<QueueEntry> entries) {
@@ -821,8 +824,8 @@ List<QueueEntry> orderTiers(List<QueueEntry> entries) {
       final byRisk = a.retrievability.compareTo(b.retrievability);
       if (byRisk != 0) return byRisk;
     } else if (tierOf(a) == 2) {
-      final byRank = (a.frequencyRank ?? unranked).compareTo(
-        b.frequencyRank ?? unranked,
+      final byRank = (a.freqGlobal ?? unranked).compareTo(
+        b.freqGlobal ?? unranked,
       );
       if (byRank != 0) return byRank;
     }
