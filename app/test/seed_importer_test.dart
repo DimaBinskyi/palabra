@@ -28,11 +28,15 @@ void main() {
   late FixedClock clock;
   late SeedImporter importer;
 
-  /// Ranks 1–500 hold 500 lemmas, 4 of which (pareja, estilo, tenis, soltero)
-  /// have no usable gloss at all and are never importable.
-  const kFirstSliceLemmas = 496;
-  const kFirstSliceSenses = 1178;
-  const kFirstSliceExamples = 196;
+  /// Ranks 1–500 hold 500 lemmas. In bundle v2, 4 of them (pareja, estilo,
+  /// tenis, soltero) shipped with no usable gloss at all and were never
+  /// importable; `ai_fill_v3.tsv` filled all four, so v3 imports the whole
+  /// slice.
+  const kFirstSliceLemmas = 500;
+  const kFirstSliceSenses = 1182;
+  // Up from 196: `ai_examples.py` backfills a generated example onto every
+  // sense that shipped without one, not just the four newly-usable lemmas'.
+  const kFirstSliceExamples = 568;
   // 116, up from 115: the full-paradigm generator conjugates two infinitives the
   // presente-only one skipped, and one of them ranks inside the first 500.
   const kFirstSliceVerbs = 116;
@@ -161,7 +165,7 @@ void main() {
       // Without these, cloze would be impossible for every seeded word: the
       // v1→v2 backfill only runs on an upgrade, and a fresh install is created
       // at v2 and never upgrades.
-      expect(examples.where((e) => e.blankStart != null), hasLength(132));
+      expect(examples.where((e) => e.blankStart != null), hasLength(504));
 
       final casa = await (db.select(
         db.lemmas,
@@ -200,7 +204,7 @@ void main() {
       };
 
       // One timestamp for the whole batch is what makes the Inbox's default
-      // ordering stable; per-row `DateTime.now()` would scramble 496 words into
+      // ordering stable; per-row `DateTime.now()` would scramble 500 words into
       // whatever order the inserts happened to land in.
       expect(stamps, hasLength(1));
       expect(stamps.single, clock.nowMs());
@@ -208,20 +212,23 @@ void main() {
     });
 
     test('leave out the words nothing can ask about', () async {
-      await import(0, 500);
+      // Ranks 1-500 no longer hold a single such word — `ai_fill_v3.tsv`
+      // filled the four that used to (pareja, estilo, tenis, soltero) — so
+      // this reaches past them to rank 1665, `drama`, the one lemma left in
+      // the whole bundle whose only sense is the Wiktionary artifact `[[]]`
+      // rather than a literal empty string (the gate the pipeline runs only
+      // catches the latter). In the Inbox it would be a decision the user
+      // cannot make; in review it would be graded Again forever for a
+      // question the app never asked.
+      await import(0, 1665);
 
-      // Each of these four ships with an empty gloss as its only sense. In the
-      // Inbox they would be a decision the user cannot make; in review they
-      // would be graded Again forever for a question the app never asked.
-      for (final word in const ['pareja', 'estilo', 'tenis', 'soltero']) {
-        expect(
-          await (db.select(
-            db.lemmas,
-          )..where((l) => l.word.equals(word))).getSingleOrNull(),
-          isNull,
-          reason: '$word has no usable gloss and must not be imported',
-        );
-      }
+      expect(
+        await (db.select(
+          db.lemmas,
+        )..where((l) => l.word.equals('drama'))).getSingleOrNull(),
+        isNull,
+        reason: 'drama has no usable gloss and must not be imported',
+      );
     });
 
     test(
@@ -294,12 +301,13 @@ void main() {
       await import(0, 500);
       final topUp = await import(500, 1000);
 
-      // 11 of ranks 501–1000 have no usable gloss.
-      expect(topUp.lemmasImported, 489);
+      // Ranks 501-1000 held 11 no-usable-gloss lemmas in bundle v2; v3's
+      // gap fill leaves none, so the whole slice imports.
+      expect(topUp.lemmasImported, 500);
       expect(topUp.alreadyPresent, 0);
       expect(
         await db.select(db.lemmas).get(),
-        hasLength(kFirstSliceLemmas + 489),
+        hasLength(kFirstSliceLemmas + 500),
       );
       expect((await settings()).seedImportedRank, 1000);
 
@@ -378,17 +386,21 @@ void main() {
   });
 
   group('the whole bundle', () {
-    test('imports 2798 of the 2920 lemmas', () async {
+    test('imports 2919 of the 2920 lemmas', () async {
       final result = await import(0, 2920);
 
-      // 122 lemmas ship with no usable gloss; `seedImportedRank` is a rank
-      // high-water mark rather than a count, so the gap they leave is fine.
-      expect(result.lemmasImported, 2798);
-      expect(result.unitsCreated, 2798);
-      expect(result.sensesCopied, 5150);
-      expect(result.examplesCopied, 512);
-      // Every form of every verb in the bundle — 477 verbs across 25 tenses —
-      // and still not one conjugation unit.
+      // Only 1 lemma (`drama`, whose only sense is the Wiktionary artifact
+      // `[[]]`) ships with no usable gloss now — down from 122 in bundle v2,
+      // since `ai_fill_v3.tsv` filled the 121 that were literally empty.
+      // `seedImportedRank` is a rank high-water mark rather than a count, so
+      // the one-lemma gap it leaves is fine.
+      expect(result.lemmasImported, 2919);
+      expect(result.unitsCreated, 2919);
+      expect(result.sensesCopied, 5271);
+      expect(result.examplesCopied, 3071);
+      // Every form of every verb in the frozen textbook prefix — 477 verbs
+      // across 25 tenses — and still not one conjugation unit. `drama` is a
+      // noun, so excluding it does not touch this count.
       expect(result.conjugationFormsCopied, 58471);
       expect(
         await (db.select(

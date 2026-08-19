@@ -37,14 +37,17 @@ void main() {
 
   group('the pool', () {
     test('is the whole bundle, with the unusable senses marked', () {
-      expect(pool.entries, hasLength(2920));
-      // 122 senses ship unusable and each is its lemma's only sense, so the
-      // same 122 lemmas can never be an OPTION — while remaining perfectly
-      // valid answers whose other senses still have to be rejected against.
-      expect(pool.optionable, hasLength(2798));
+      expect(pool.entries, hasLength(9000));
+      // Bundle v3: only 1 sense ships unusable (`drama`'s only sense, the
+      // Wiktionary artifact `[[]]`) — down from 122 in bundle v2, since
+      // `ai_fill_v3.tsv` filled the 121 that were literally empty. That one
+      // lemma can never be an OPTION — while remaining a perfectly valid
+      // answer whose other senses (it has none) would still be rejected
+      // against.
+      expect(pool.optionable, hasLength(8999));
       expect(
         pool.entries.where((e) => !e.isOptionable).map((e) => e.lemmaId),
-        hasLength(122),
+        hasLength(1),
       );
     });
 

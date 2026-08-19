@@ -118,9 +118,10 @@ void main() {
       toRankInclusive: 500,
     );
 
-    // 496, not 500: four of the first 500 lemmas (`pareja`, `estilo`, `tenis`,
-    // `soltero`) ship with no usable gloss and are skipped rather than imported
-    // as words the app can never ask a question about.
+    // The full 500: `ai_fill_v3.tsv` filled the four lemmas (`pareja`,
+    // `estilo`, `tenis`, `soltero`) that bundle v2 shipped with no usable
+    // gloss and would have skipped rather than imported as words the app can
+    // never ask a question about.
     expect(imported.lemmasImported, _seedSliceLemmas);
     expect(imported.unitsCreated, _seedSliceLemmas);
     expect(imported.highWaterRank, 500);
@@ -144,7 +145,7 @@ void main() {
     // Every imported row carries ONE identical `createdAt`, so the default sort
     // (newest first, frequency as tie-break) degenerates to pure frequency
     // inside the seed — with no extra column and no "is this mine" flag. A
-    // per-row `DateTime.now()` would have scrambled 496 words into insertion
+    // per-row `DateTime.now()` would have scrambled 500 words into insertion
     // order, which is nobody's order.
     final head = await services.triage.hydrate(inboxIds.take(5).toList());
     expect(
@@ -162,7 +163,7 @@ void main() {
     final promotion = await services.promotion.promote(inboxIds);
 
     // Promotion creates NOTHING beyond the units it promotes. This used to be
-    // the opposite assertion — correction A8 had the cascade turning 496 lemmas
+    // the opposite assertion — correction A8 had the cascade turning 500 lemmas
     // into 1186 units, and the pacing arithmetic had to be quoted from that
     // larger number. The cascade is gone, so «500 words spread over 50 days» is
     // finally what actually happens.
@@ -652,11 +653,11 @@ void main() {
 
 /// Lemmas the `(0, 500]` seed slice really imports, from the shipped bundle.
 ///
-/// Four fewer than the range asks for: `pareja`, `estilo`, `tenis` and
-/// `soltero` are among the 121 senses that ship with an unusable gloss, and each
-/// is its lemma's only sense. Importing them would put four words in the Инбокс
-/// that no exercise could ever ask about.
-const _seedSliceLemmas = 496;
+/// The full 500, in bundle v3: `pareja`, `estilo`, `tenis` and `soltero` used
+/// to be four fewer, among the 121 senses that shipped with a literally empty
+/// gloss in bundle v2 (each is its lemma's only sense) — `ai_fill_v3.tsv`
+/// filled all four, so nothing in this range is skipped as unaskable anymore.
+const _seedSliceLemmas = 500;
 
 /// Reference conjugation rows those lemmas carry: 116 verbs, whole paradigms.
 ///
@@ -667,7 +668,7 @@ const _seedSliceLemmas = 496;
 /// **None of these becomes a unit.** They are reference data for the word card;
 /// a form gets a learning unit only when it is first practised in the
 /// conjugation mode, which is why the introduction budget below pays for the
-/// 496 meanings and nothing else.
+/// 500 meanings and nothing else.
 const _seedSliceForms = 14168;
 
 /// Units one verb's cascade may push past its reserved day.

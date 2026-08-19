@@ -206,7 +206,7 @@ void main() {
       // written at build time are disclosed rather than passed off as
       // Wiktionary's. Both numbers come from the bundle's own manifest.
       expect(find.text(l10n.attributionRedistribution), findsOneWidget);
-      expect(find.text(l10n.attributionAiFilled(204, 5272)), findsOneWidget);
+      expect(find.text(l10n.attributionAiFilled(2579, 12648)), findsOneWidget);
 
       await shutdown(tester);
     });

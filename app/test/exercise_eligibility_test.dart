@@ -10,10 +10,12 @@ import 'package:palabra/src/domain/text/gloss_text.dart';
 
 /// What a unit may be asked, and — when the answer is "nothing" — why.
 ///
-/// The defect path is the one that matters most. 122 senses ship with an
-/// unusable gloss and each is its lemma's only sense; grading such a unit
-/// `Again` would train FSRS to resurface, ever more often, a word the app has
-/// no question for.
+/// The defect path is the one that matters most. In bundle v3 exactly 1 sense
+/// still ships with an unusable gloss (the Wiktionary artifact `[[]]`, on
+/// `drama`'s only sense — down from 122 in bundle v2, since `ai_fill_v3.tsv`
+/// filled the 121 that were literally empty) and it is its lemma's only
+/// sense; grading such a unit `Again` would train FSRS to resurface, ever
+/// more often, a word the app has no question for.
 void main() {
   const rules = ExerciseEligibility();
   const withTts = ExerciseEligibility(ttsAvailable: true);
@@ -37,7 +39,7 @@ void main() {
         ))
           if (GlossText.isEmpty(row['gloss'] as String)) row['gloss'] as String,
       ];
-      expect(unusable, hasLength(122));
+      expect(unusable, hasLength(1));
 
       for (final gloss in unusable.take(20)) {
         final verdict = rules.evaluate(

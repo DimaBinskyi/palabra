@@ -123,9 +123,12 @@ void main() {
       expect(matcher.match('sur', 'sal'), AnswerMatch.wrong);
       expect(matcher.match('cosa', 'casa'), AnswerMatch.wrong);
       // `pero` is four letters, so the length rule settles this one before the
-      // known-word guard is consulted — which matters, because `pero` is a
-      // conjunction and is not among the bundle's 2920 headwords.
-      expect(bundle.findLemma('pero', language: 'es'), isNull);
+      // known-word guard is ever consulted — which is what this case actually
+      // proves now: in bundle v3 `pero` is itself a headword (rank 29 by
+      // global frequency, appended by `inventory.py` — it was not among
+      // bundle v2's 2920), so if the length rule did not fire first, the
+      // known-word guard would wave the typo through instead of refusing it.
+      expect(bundle.findLemma('pero', language: 'es'), isNotNull);
       expect(matcher.match('pero', 'perro'), AnswerMatch.wrong);
     });
 

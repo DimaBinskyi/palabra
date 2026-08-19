@@ -10,9 +10,9 @@ import '../../domain/text/text_fold.dart';
 
 /// Owns the lifecycle of the bundled, read-only `dictionary.sqlite`.
 ///
-/// This file is the offline enrichment engine — 2920 es->ru lemmas, 5272 senses,
-/// 58471 conjugations and 512 attested examples, built at dev time by
-/// `tools/dictionary-pipeline`. It is never written to; captured words are
+/// This file is the offline enrichment engine — 9000 es->ru lemmas, 12648
+/// senses, 181617 conjugations and 9213 attested examples, built at dev time
+/// by `tools/dictionary-pipeline`. It is never written to; captured words are
 /// *copied* out of it into the user database (see `CaptureRepository`).
 ///
 /// The asset has to be copied to a real file before SQLite can read it: Flutter
@@ -47,14 +47,19 @@ class BundledDictionary {
   /// the 1.4MB copy it extracted months ago, and the new tenses would be present
   /// in the shipped asset and invisible on every phone that had already run the
   /// app once.
-  static const bundleVersion = 3;
+  ///
+  /// **4: the CEFR catalog bundle.** ~3× the lemmas, `level`/`freq_global`
+  /// columns, topic tables. The shape moved too, so [supportedSchemaVersion]
+  /// bumps alongside — this counter still matters because it replaces the
+  /// on-disk copy proactively instead of through the open-fail-retry path.
+  static const bundleVersion = 4;
 
   /// The bundle table shape this build knows how to read.
   ///
   /// Separate from [bundleVersion] because they fail differently: a stale
   /// *content* copy is a missing word, a stale *shape* is a crash halfway
   /// through a query. [_openVerified] refuses the second outright.
-  static const supportedSchemaVersion = 2;
+  static const supportedSchemaVersion = 3;
 
   Map<String, String>? _meta;
 

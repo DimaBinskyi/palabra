@@ -180,10 +180,17 @@ void main() {
     });
 
     test('a sense with no attested sentence says so, quietly', () async {
-      // 4778 of 5272 senses have no example. That is the honest state of the
-      // data, not an error: no sentence is ever invented.
-      final sense = (await lookup('ordenador'))!.senses.single;
+      // 3464 of 12648 senses have no example — down from 4778 of 5272 in
+      // bundle v2, since `ai_examples.py` backfilled a generated example onto
+      // most gloss-bearing senses that shipped without one. It is thorough
+      // rather than exhaustive, one lemma at a time: `comer`'s first sense
+      // («есть, питаться») now has one and its second («обедать») still does
+      // not, so that second sense is what stands in for "no attested
+      // sentence" now. Either way, that remains the honest state of the data,
+      // not an error: no sentence is ever invented.
+      final sense = (await lookup('comer'))!.senses[1];
 
+      expect(sense.gloss, 'обедать');
       expect(sense.examples, isEmpty);
       expect(sense.clozeExample, isNull);
     });

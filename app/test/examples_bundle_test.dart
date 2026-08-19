@@ -30,8 +30,8 @@ void main() {
 
   group('bundle shape', () {
     test('is the schema version this build was written against', () {
-      expect(dictionary.meta['schema_version'], '2');
-      expect(dictionary.meta['bundle_version'], '2');
+      expect(dictionary.meta['schema_version'], '3');
+      expect(dictionary.meta['bundle_version'], '3');
       expect(
         dictionary.meta['schema_version'],
         '${BundledDictionary.supportedSchemaVersion}',
@@ -66,7 +66,7 @@ void main() {
             'message',
             allOf(
               contains('schema v1'),
-              contains('needs v2'),
+              contains('needs v3'),
               contains('tools/dictionary-pipeline/build_all.sh'),
             ),
           ),
@@ -253,7 +253,13 @@ void main() {
         for (final row in dictionary.searchLemmas('cas')) row['text'] as String,
       ];
       expect(cas, contains('casa'));
-      expect(cas, everyElement(startsWith('cas')));
+      // NOT `everyElement(startsWith('cas'))`: with only 31 lemmas whose RAW
+      // text starts with `cas` (bundle v3's larger catalog still falls short
+      // of `limit`), the folded fallback kicks in exactly as it does for
+      // `cafe`/`café` below — and now legitimately surfaces `cáscara`, whose
+      // FOLDED form starts with `cas` but whose accented raw form does not.
+      // The invariant the fallback actually promises is on the folded form.
+      expect(cas, everyElement(predicate<String>((w) => foldEs(w).startsWith('cas'))));
 
       // The indexed range scan is accent-sensitive by construction, so this can
       // only come from the folded fallback.
@@ -302,9 +308,10 @@ void main() {
         toRankInclusive: 500,
       );
 
-      // 4 of the first 500 ranks are dropped: every one of their senses ships
-      // with an unusable gloss, so no exercise could ever ask about them.
-      expect(slice.lemmas, hasLength(496));
+      // In bundle v2, 4 of the first 500 ranks were dropped: every one of
+      // their senses shipped with an unusable gloss. `ai_fill_v3.tsv` filled
+      // all four, so v3's first 500 ranks come back whole.
+      expect(slice.lemmas, hasLength(500));
       expect(
         slice.lemmas.map((l) => l['frequency_rank'] as int),
         everyElement(allOf(greaterThan(0), lessThanOrEqualTo(500))),
@@ -360,7 +367,12 @@ void main() {
         (id) => !kept.contains(id),
       );
 
-      expect(dropped, hasLength(4));
+      // Nothing left to drop in this slice: `ai_fill_v3.tsv` filled the 4
+      // that bundle v2 dropped here. The one bundle-wide lemma the filter
+      // still would drop (`drama`, rank 1665) sits outside ranks 1-500 — see
+      // `seed_importer_test.dart`'s "leave out the words nothing can ask
+      // about".
+      expect(dropped, isEmpty);
       for (final id in dropped) {
         expect(
           slice.sensesByLemma[id]!.every(
@@ -393,7 +405,11 @@ void main() {
 
         expect(a.intersection(b), isEmpty);
         expect(a.length + b.length, everything.lemmas.length);
-        expect(everything.lemmas, hasLength(metaInt('lemmas') - 122));
+        // NOT `metaInt('lemmas')`: that key is now the whole v3 catalog
+        // (9000), while this slice's range is capped at 2920 — the frozen
+        // textbook prefix, addressable by `frequency_rank` — so the literal
+        // count belongs here instead. Only `drama` (rank 1665) is dropped.
+        expect(everything.lemmas, hasLength(2920 - 1));
       },
     );
   });
