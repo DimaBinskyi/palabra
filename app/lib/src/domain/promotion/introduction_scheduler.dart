@@ -109,8 +109,8 @@ class IntroductionScheduler {
   /// asked for a queue that is four times as long, and leaving the old
   /// positions in place would ignore the request they just made.
   ///
-  /// Order is `(createdAt, frequencyRank, id)`: everything promoted in one
-  /// gesture shares a `createdAt`, so the seed slice self-orders by textbook
+  /// Order is `(createdAt, freqGlobal, id)`: everything promoted in one
+  /// gesture shares a `createdAt`, so the level import self-orders by global
   /// frequency inside its own batch while hand-captured words keep the order
   /// they were caught in. Returns the number of units moved.
   Future<int> rebalance({
@@ -207,7 +207,7 @@ class IntroductionScheduler {
     final senses = _db.senses;
     final forms = _db.conjugationForms;
     final lemmas = _db.lemmas;
-    final rank = coalesce([lemmas.frequencyRank, const Constant(_unranked)]);
+    final rank = coalesce([lemmas.freqGlobal, const Constant(_unranked)]);
 
     // The lemma arrives through `senses` for a sense unit and through
     // `conjugation_forms` for a conjugation one; a phrase unit has none and

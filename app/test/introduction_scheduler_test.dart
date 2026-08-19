@@ -41,7 +41,7 @@ void main() {
     int count, {
     required int dueAt,
     int createdAt = 1000,
-    int? frequencyRank,
+    int? freqGlobal,
     UnitStatus status = UnitStatus.active,
     String prefix = 'q',
     int reps = 0,
@@ -55,7 +55,7 @@ void main() {
             word: 'palabra-$prefix',
             language: 'es',
             partOfSpeech: 'noun',
-            frequencyRank: Value(frequencyRank),
+            freqGlobal: Value(freqGlobal),
             dataSource: DataSource.openData,
             createdAt: createdAt,
             updatedAt: createdAt,
@@ -216,37 +216,40 @@ void main() {
       expect(dueAt.sublist(6, 9), everyElement(dayStart + 2 * kMsPerDay));
     });
 
-    test('orders by createdAt, then frequency, then id', () async {
+    test('orders by createdAt, then GLOBAL frequency, then id', () async {
       await seedQueued(
         1,
         dueAt: dayStart,
         prefix: 'late',
         createdAt: 3000,
-        frequencyRank: 1,
+        freqGlobal: 1,
+      );
+      // Ids deliberately sort against frequency: under the old
+      // frequency_rank key these two are both "unranked" and `arare` would
+      // win on id.
+      await seedQueued(
+        1,
+        dueAt: dayStart,
+        prefix: 'zcommon',
+        createdAt: 1000,
+        freqGlobal: 2,
       );
       await seedQueued(
         1,
         dueAt: dayStart,
-        prefix: 'rare',
+        prefix: 'arare',
         createdAt: 1000,
-        frequencyRank: 900,
-      );
-      await seedQueued(
-        1,
-        dueAt: dayStart,
-        prefix: 'common',
-        createdAt: 1000,
-        frequencyRank: 2,
+        freqGlobal: 900,
       );
       await seedQueued(1, dueAt: dayStart, prefix: 'unranked', createdAt: 1000);
 
       await scheduler.rebalance(dailyLimit: 1);
 
-      // Hand-captured words sort above an imported batch because the importer
-      // stamps one shared `createdAt`; inside the batch, frequency decides; an
-      // unranked word falls to the BOTTOM of the tie rather than the top.
-      expect((await unit('common-unit-0')).dueAt, dayStart);
-      expect((await unit('rare-unit-0')).dueAt, dayStart + kMsPerDay);
+      // Hand-captured words still sort above an imported batch because the
+      // importer stamps one shared `createdAt`; inside the batch, global
+      // frequency decides; an unranked word falls to the BOTTOM of the tie.
+      expect((await unit('zcommon-unit-0')).dueAt, dayStart);
+      expect((await unit('arare-unit-0')).dueAt, dayStart + kMsPerDay);
       expect((await unit('unranked-unit-0')).dueAt, dayStart + 2 * kMsPerDay);
       expect((await unit('late-unit-0')).dueAt, dayStart + 3 * kMsPerDay);
     });
