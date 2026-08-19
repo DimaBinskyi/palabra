@@ -122,6 +122,26 @@ class $LemmasTable extends Lemmas with TableInfo<$LemmasTable, Lemma> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<String> level = GeneratedColumn<String>(
+    'level',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _freqGlobalMeta = const VerificationMeta(
+    'freqGlobal',
+  );
+  @override
+  late final GeneratedColumn<int> freqGlobal = GeneratedColumn<int>(
+    'freq_global',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<DataSource, String> dataSource =
       GeneratedColumn<String>(
@@ -144,6 +164,8 @@ class $LemmasTable extends Lemmas with TableInfo<$LemmasTable, Lemma> {
     gender,
     ipa,
     frequencyRank,
+    level,
+    freqGlobal,
     dataSource,
   ];
   @override
@@ -239,6 +261,18 @@ class $LemmasTable extends Lemmas with TableInfo<$LemmasTable, Lemma> {
         ),
       );
     }
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    }
+    if (data.containsKey('freq_global')) {
+      context.handle(
+        _freqGlobalMeta,
+        freqGlobal.isAcceptableOrUnknown(data['freq_global']!, _freqGlobalMeta),
+      );
+    }
     return context;
   }
 
@@ -292,6 +326,14 @@ class $LemmasTable extends Lemmas with TableInfo<$LemmasTable, Lemma> {
         DriftSqlType.int,
         data['${effectivePrefix}frequency_rank'],
       ),
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level'],
+      ),
+      freqGlobal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}freq_global'],
+      ),
       dataSource: $LemmasTable.$converterdataSource.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -336,6 +378,19 @@ class Lemma extends DataClass implements Insertable<Lemma> {
   /// textbooks, and no per-sense frequency data exists to put there. Kept where
   /// the real data lives rather than modelled where it cannot be filled.
   final int? frequencyRank;
+
+  /// CEFR level (`A1`..`C2`) copied from the bundle; null for a word the
+  /// bundle has never heard of (a user's own capture the dictionary
+  /// missed). **v4.**
+  final String? level;
+
+  /// Global corpus frequency, 1 = most frequent in the subtitle corpus.
+  ///
+  /// Lives NEXT TO [frequencyRank] rather than replacing it: the textbook
+  /// rank keeps the legacy seed top-up and its tests honest, while this is
+  /// the key the fresh tier and the introduction queue order by from v4
+  /// on. **v4.**
+  final int? freqGlobal;
   final DataSource dataSource;
   const Lemma({
     required this.id,
@@ -349,6 +404,8 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     this.gender,
     this.ipa,
     this.frequencyRank,
+    this.level,
+    this.freqGlobal,
     required this.dataSource,
   });
   @override
@@ -372,6 +429,12 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     }
     if (!nullToAbsent || frequencyRank != null) {
       map['frequency_rank'] = Variable<int>(frequencyRank);
+    }
+    if (!nullToAbsent || level != null) {
+      map['level'] = Variable<String>(level);
+    }
+    if (!nullToAbsent || freqGlobal != null) {
+      map['freq_global'] = Variable<int>(freqGlobal);
     }
     {
       map['data_source'] = Variable<String>(
@@ -400,6 +463,12 @@ class Lemma extends DataClass implements Insertable<Lemma> {
       frequencyRank: frequencyRank == null && nullToAbsent
           ? const Value.absent()
           : Value(frequencyRank),
+      level: level == null && nullToAbsent
+          ? const Value.absent()
+          : Value(level),
+      freqGlobal: freqGlobal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(freqGlobal),
       dataSource: Value(dataSource),
     );
   }
@@ -421,6 +490,8 @@ class Lemma extends DataClass implements Insertable<Lemma> {
       gender: serializer.fromJson<String?>(json['gender']),
       ipa: serializer.fromJson<String?>(json['ipa']),
       frequencyRank: serializer.fromJson<int?>(json['frequencyRank']),
+      level: serializer.fromJson<String?>(json['level']),
+      freqGlobal: serializer.fromJson<int?>(json['freqGlobal']),
       dataSource: $LemmasTable.$converterdataSource.fromJson(
         serializer.fromJson<String>(json['dataSource']),
       ),
@@ -441,6 +512,8 @@ class Lemma extends DataClass implements Insertable<Lemma> {
       'gender': serializer.toJson<String?>(gender),
       'ipa': serializer.toJson<String?>(ipa),
       'frequencyRank': serializer.toJson<int?>(frequencyRank),
+      'level': serializer.toJson<String?>(level),
+      'freqGlobal': serializer.toJson<int?>(freqGlobal),
       'dataSource': serializer.toJson<String>(
         $LemmasTable.$converterdataSource.toJson(dataSource),
       ),
@@ -459,6 +532,8 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     Value<String?> gender = const Value.absent(),
     Value<String?> ipa = const Value.absent(),
     Value<int?> frequencyRank = const Value.absent(),
+    Value<String?> level = const Value.absent(),
+    Value<int?> freqGlobal = const Value.absent(),
     DataSource? dataSource,
   }) => Lemma(
     id: id ?? this.id,
@@ -474,6 +549,8 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     frequencyRank: frequencyRank.present
         ? frequencyRank.value
         : this.frequencyRank,
+    level: level.present ? level.value : this.level,
+    freqGlobal: freqGlobal.present ? freqGlobal.value : this.freqGlobal,
     dataSource: dataSource ?? this.dataSource,
   );
   Lemma copyWithCompanion(LemmasCompanion data) {
@@ -495,6 +572,10 @@ class Lemma extends DataClass implements Insertable<Lemma> {
       frequencyRank: data.frequencyRank.present
           ? data.frequencyRank.value
           : this.frequencyRank,
+      level: data.level.present ? data.level.value : this.level,
+      freqGlobal: data.freqGlobal.present
+          ? data.freqGlobal.value
+          : this.freqGlobal,
       dataSource: data.dataSource.present
           ? data.dataSource.value
           : this.dataSource,
@@ -515,6 +596,8 @@ class Lemma extends DataClass implements Insertable<Lemma> {
           ..write('gender: $gender, ')
           ..write('ipa: $ipa, ')
           ..write('frequencyRank: $frequencyRank, ')
+          ..write('level: $level, ')
+          ..write('freqGlobal: $freqGlobal, ')
           ..write('dataSource: $dataSource')
           ..write(')'))
         .toString();
@@ -533,6 +616,8 @@ class Lemma extends DataClass implements Insertable<Lemma> {
     gender,
     ipa,
     frequencyRank,
+    level,
+    freqGlobal,
     dataSource,
   );
   @override
@@ -550,6 +635,8 @@ class Lemma extends DataClass implements Insertable<Lemma> {
           other.gender == this.gender &&
           other.ipa == this.ipa &&
           other.frequencyRank == this.frequencyRank &&
+          other.level == this.level &&
+          other.freqGlobal == this.freqGlobal &&
           other.dataSource == this.dataSource);
 }
 
@@ -565,6 +652,8 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
   final Value<String?> gender;
   final Value<String?> ipa;
   final Value<int?> frequencyRank;
+  final Value<String?> level;
+  final Value<int?> freqGlobal;
   final Value<DataSource> dataSource;
   final Value<int> rowid;
   const LemmasCompanion({
@@ -579,6 +668,8 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     this.gender = const Value.absent(),
     this.ipa = const Value.absent(),
     this.frequencyRank = const Value.absent(),
+    this.level = const Value.absent(),
+    this.freqGlobal = const Value.absent(),
     this.dataSource = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -594,6 +685,8 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     this.gender = const Value.absent(),
     this.ipa = const Value.absent(),
     this.frequencyRank = const Value.absent(),
+    this.level = const Value.absent(),
+    this.freqGlobal = const Value.absent(),
     required DataSource dataSource,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -615,6 +708,8 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     Expression<String>? gender,
     Expression<String>? ipa,
     Expression<int>? frequencyRank,
+    Expression<String>? level,
+    Expression<int>? freqGlobal,
     Expression<String>? dataSource,
     Expression<int>? rowid,
   }) {
@@ -630,6 +725,8 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
       if (gender != null) 'gender': gender,
       if (ipa != null) 'ipa': ipa,
       if (frequencyRank != null) 'frequency_rank': frequencyRank,
+      if (level != null) 'level': level,
+      if (freqGlobal != null) 'freq_global': freqGlobal,
       if (dataSource != null) 'data_source': dataSource,
       if (rowid != null) 'rowid': rowid,
     });
@@ -647,6 +744,8 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     Value<String?>? gender,
     Value<String?>? ipa,
     Value<int?>? frequencyRank,
+    Value<String?>? level,
+    Value<int?>? freqGlobal,
     Value<DataSource>? dataSource,
     Value<int>? rowid,
   }) {
@@ -662,6 +761,8 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
       gender: gender ?? this.gender,
       ipa: ipa ?? this.ipa,
       frequencyRank: frequencyRank ?? this.frequencyRank,
+      level: level ?? this.level,
+      freqGlobal: freqGlobal ?? this.freqGlobal,
       dataSource: dataSource ?? this.dataSource,
       rowid: rowid ?? this.rowid,
     );
@@ -703,6 +804,12 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
     if (frequencyRank.present) {
       map['frequency_rank'] = Variable<int>(frequencyRank.value);
     }
+    if (level.present) {
+      map['level'] = Variable<String>(level.value);
+    }
+    if (freqGlobal.present) {
+      map['freq_global'] = Variable<int>(freqGlobal.value);
+    }
     if (dataSource.present) {
       map['data_source'] = Variable<String>(
         $LemmasTable.$converterdataSource.toSql(dataSource.value),
@@ -728,6 +835,8 @@ class LemmasCompanion extends UpdateCompanion<Lemma> {
           ..write('gender: $gender, ')
           ..write('ipa: $ipa, ')
           ..write('frequencyRank: $frequencyRank, ')
+          ..write('level: $level, ')
+          ..write('freqGlobal: $freqGlobal, ')
           ..write('dataSource: $dataSource, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -6747,6 +6856,18 @@ class $AppSettingsTable extends AppSettings
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _enabledLevelsMeta = const VerificationMeta(
+    'enabledLevels',
+  );
+  @override
+  late final GeneratedColumn<String> enabledLevels = GeneratedColumn<String>(
+    'enabled_levels',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6765,6 +6886,7 @@ class $AppSettingsTable extends AppSettings
     conjugationTenses,
     conjugationIrregularOnly,
     lastExportAt,
+    enabledLevels,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6904,6 +7026,15 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('enabled_levels')) {
+      context.handle(
+        _enabledLevelsMeta,
+        enabledLevels.isAcceptableOrUnknown(
+          data['enabled_levels']!,
+          _enabledLevelsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -6980,6 +7111,10 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.int,
         data['${effectivePrefix}last_export_at'],
       ),
+      enabledLevels: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}enabled_levels'],
+      )!,
     );
   }
 
@@ -7074,6 +7209,13 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   /// Shown next to the export button: with no server and no sync, the date of
   /// the last copy is the single most honest number the app can display.
   final int? lastExportAt;
+
+  /// Catalog levels feeding the introduction queue, as comma-separated
+  /// CEFR codes (`'A1,B1'`). Empty means none — the default, and the state
+  /// every pre-v4 user migrates into: nothing flows until the user enables
+  /// a level, which is the decision that replaces Inbox triage for catalog
+  /// words. **v4.**
+  final String enabledLevels;
   const AppSetting({
     required this.id,
     required this.createdAt,
@@ -7091,6 +7233,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     required this.conjugationTenses,
     required this.conjugationIrregularOnly,
     this.lastExportAt,
+    required this.enabledLevels,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -7125,6 +7268,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     if (!nullToAbsent || lastExportAt != null) {
       map['last_export_at'] = Variable<int>(lastExportAt);
     }
+    map['enabled_levels'] = Variable<String>(enabledLevels);
     return map;
   }
 
@@ -7152,6 +7296,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       lastExportAt: lastExportAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastExportAt),
+      enabledLevels: Value(enabledLevels),
     );
   }
 
@@ -7182,6 +7327,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
         json['conjugationIrregularOnly'],
       ),
       lastExportAt: serializer.fromJson<int?>(json['lastExportAt']),
+      enabledLevels: serializer.fromJson<String>(json['enabledLevels']),
     );
   }
   @override
@@ -7212,6 +7358,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
         conjugationIrregularOnly,
       ),
       'lastExportAt': serializer.toJson<int?>(lastExportAt),
+      'enabledLevels': serializer.toJson<String>(enabledLevels),
     };
   }
 
@@ -7232,6 +7379,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     String? conjugationTenses,
     bool? conjugationIrregularOnly,
     Value<int?> lastExportAt = const Value.absent(),
+    String? enabledLevels,
   }) => AppSetting(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -7253,6 +7401,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     conjugationIrregularOnly:
         conjugationIrregularOnly ?? this.conjugationIrregularOnly,
     lastExportAt: lastExportAt.present ? lastExportAt.value : this.lastExportAt,
+    enabledLevels: enabledLevels ?? this.enabledLevels,
   );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
     return AppSetting(
@@ -7296,6 +7445,9 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       lastExportAt: data.lastExportAt.present
           ? data.lastExportAt.value
           : this.lastExportAt,
+      enabledLevels: data.enabledLevels.present
+          ? data.enabledLevels.value
+          : this.enabledLevels,
     );
   }
 
@@ -7317,7 +7469,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           ..write('autoConjugationOnPromote: $autoConjugationOnPromote, ')
           ..write('conjugationTenses: $conjugationTenses, ')
           ..write('conjugationIrregularOnly: $conjugationIrregularOnly, ')
-          ..write('lastExportAt: $lastExportAt')
+          ..write('lastExportAt: $lastExportAt, ')
+          ..write('enabledLevels: $enabledLevels')
           ..write(')'))
         .toString();
   }
@@ -7340,6 +7493,7 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     conjugationTenses,
     conjugationIrregularOnly,
     lastExportAt,
+    enabledLevels,
   );
   @override
   bool operator ==(Object other) =>
@@ -7360,7 +7514,8 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           other.autoConjugationOnPromote == this.autoConjugationOnPromote &&
           other.conjugationTenses == this.conjugationTenses &&
           other.conjugationIrregularOnly == this.conjugationIrregularOnly &&
-          other.lastExportAt == this.lastExportAt);
+          other.lastExportAt == this.lastExportAt &&
+          other.enabledLevels == this.enabledLevels);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
@@ -7380,6 +7535,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<String> conjugationTenses;
   final Value<bool> conjugationIrregularOnly;
   final Value<int?> lastExportAt;
+  final Value<String> enabledLevels;
   final Value<int> rowid;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
@@ -7398,6 +7554,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.conjugationTenses = const Value.absent(),
     this.conjugationIrregularOnly = const Value.absent(),
     this.lastExportAt = const Value.absent(),
+    this.enabledLevels = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AppSettingsCompanion.insert({
@@ -7417,6 +7574,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.conjugationTenses = const Value.absent(),
     this.conjugationIrregularOnly = const Value.absent(),
     this.lastExportAt = const Value.absent(),
+    this.enabledLevels = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -7438,6 +7596,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Expression<String>? conjugationTenses,
     Expression<bool>? conjugationIrregularOnly,
     Expression<int>? lastExportAt,
+    Expression<String>? enabledLevels,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7460,6 +7619,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       if (conjugationIrregularOnly != null)
         'conjugation_irregular_only': conjugationIrregularOnly,
       if (lastExportAt != null) 'last_export_at': lastExportAt,
+      if (enabledLevels != null) 'enabled_levels': enabledLevels,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7481,6 +7641,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Value<String>? conjugationTenses,
     Value<bool>? conjugationIrregularOnly,
     Value<int?>? lastExportAt,
+    Value<String>? enabledLevels,
     Value<int>? rowid,
   }) {
     return AppSettingsCompanion(
@@ -7502,6 +7663,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       conjugationIrregularOnly:
           conjugationIrregularOnly ?? this.conjugationIrregularOnly,
       lastExportAt: lastExportAt ?? this.lastExportAt,
+      enabledLevels: enabledLevels ?? this.enabledLevels,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7565,6 +7727,9 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     if (lastExportAt.present) {
       map['last_export_at'] = Variable<int>(lastExportAt.value);
     }
+    if (enabledLevels.present) {
+      map['enabled_levels'] = Variable<String>(enabledLevels.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7590,6 +7755,7 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
           ..write('conjugationTenses: $conjugationTenses, ')
           ..write('conjugationIrregularOnly: $conjugationIrregularOnly, ')
           ..write('lastExportAt: $lastExportAt, ')
+          ..write('enabledLevels: $enabledLevels, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7819,6 +7985,229 @@ class DismissedLemmasCompanion extends UpdateCompanion<DismissedLemma> {
   }
 }
 
+class $LevelImportCursorsTable extends LevelImportCursors
+    with TableInfo<$LevelImportCursorsTable, LevelImportCursor> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LevelImportCursorsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<String> level = GeneratedColumn<String>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _importedFreqGlobalMeta =
+      const VerificationMeta('importedFreqGlobal');
+  @override
+  late final GeneratedColumn<int> importedFreqGlobal = GeneratedColumn<int>(
+    'imported_freq_global',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [level, importedFreqGlobal];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'level_import_cursors';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LevelImportCursor> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_levelMeta);
+    }
+    if (data.containsKey('imported_freq_global')) {
+      context.handle(
+        _importedFreqGlobalMeta,
+        importedFreqGlobal.isAcceptableOrUnknown(
+          data['imported_freq_global']!,
+          _importedFreqGlobalMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {level};
+  @override
+  LevelImportCursor map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LevelImportCursor(
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level'],
+      )!,
+      importedFreqGlobal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}imported_freq_global'],
+      )!,
+    );
+  }
+
+  @override
+  $LevelImportCursorsTable createAlias(String alias) {
+    return $LevelImportCursorsTable(attachedDatabase, alias);
+  }
+}
+
+class LevelImportCursor extends DataClass
+    implements Insertable<LevelImportCursor> {
+  final String level;
+  final int importedFreqGlobal;
+  const LevelImportCursor({
+    required this.level,
+    required this.importedFreqGlobal,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['level'] = Variable<String>(level);
+    map['imported_freq_global'] = Variable<int>(importedFreqGlobal);
+    return map;
+  }
+
+  LevelImportCursorsCompanion toCompanion(bool nullToAbsent) {
+    return LevelImportCursorsCompanion(
+      level: Value(level),
+      importedFreqGlobal: Value(importedFreqGlobal),
+    );
+  }
+
+  factory LevelImportCursor.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LevelImportCursor(
+      level: serializer.fromJson<String>(json['level']),
+      importedFreqGlobal: serializer.fromJson<int>(json['importedFreqGlobal']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'level': serializer.toJson<String>(level),
+      'importedFreqGlobal': serializer.toJson<int>(importedFreqGlobal),
+    };
+  }
+
+  LevelImportCursor copyWith({String? level, int? importedFreqGlobal}) =>
+      LevelImportCursor(
+        level: level ?? this.level,
+        importedFreqGlobal: importedFreqGlobal ?? this.importedFreqGlobal,
+      );
+  LevelImportCursor copyWithCompanion(LevelImportCursorsCompanion data) {
+    return LevelImportCursor(
+      level: data.level.present ? data.level.value : this.level,
+      importedFreqGlobal: data.importedFreqGlobal.present
+          ? data.importedFreqGlobal.value
+          : this.importedFreqGlobal,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LevelImportCursor(')
+          ..write('level: $level, ')
+          ..write('importedFreqGlobal: $importedFreqGlobal')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(level, importedFreqGlobal);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LevelImportCursor &&
+          other.level == this.level &&
+          other.importedFreqGlobal == this.importedFreqGlobal);
+}
+
+class LevelImportCursorsCompanion extends UpdateCompanion<LevelImportCursor> {
+  final Value<String> level;
+  final Value<int> importedFreqGlobal;
+  final Value<int> rowid;
+  const LevelImportCursorsCompanion({
+    this.level = const Value.absent(),
+    this.importedFreqGlobal = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LevelImportCursorsCompanion.insert({
+    required String level,
+    this.importedFreqGlobal = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : level = Value(level);
+  static Insertable<LevelImportCursor> custom({
+    Expression<String>? level,
+    Expression<int>? importedFreqGlobal,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (level != null) 'level': level,
+      if (importedFreqGlobal != null)
+        'imported_freq_global': importedFreqGlobal,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LevelImportCursorsCompanion copyWith({
+    Value<String>? level,
+    Value<int>? importedFreqGlobal,
+    Value<int>? rowid,
+  }) {
+    return LevelImportCursorsCompanion(
+      level: level ?? this.level,
+      importedFreqGlobal: importedFreqGlobal ?? this.importedFreqGlobal,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (level.present) {
+      map['level'] = Variable<String>(level.value);
+    }
+    if (importedFreqGlobal.present) {
+      map['imported_freq_global'] = Variable<int>(importedFreqGlobal.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LevelImportCursorsCompanion(')
+          ..write('level: $level, ')
+          ..write('importedFreqGlobal: $importedFreqGlobal, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7838,6 +8227,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DismissedLemmasTable dismissedLemmas = $DismissedLemmasTable(
     this,
   );
+  late final $LevelImportCursorsTable levelImportCursors =
+      $LevelImportCursorsTable(this);
   late final Index idxLemmasFolded = Index(
     'idx_lemmas_folded',
     'CREATE INDEX idx_lemmas_folded ON lemmas (word_folded)',
@@ -7885,6 +8276,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     reviewLogs,
     appSettings,
     dismissedLemmas,
+    levelImportCursors,
     idxLemmasFolded,
     idxSensesFolded,
     idxUnitsSense,
@@ -7908,6 +8300,8 @@ typedef $$LemmasTableCreateCompanionBuilder = LemmasCompanion Function({
   Value<String?> gender,
   Value<String?> ipa,
   Value<int?> frequencyRank,
+  Value<String?> level,
+  Value<int?> freqGlobal,
   required DataSource dataSource,
   Value<int> rowid,
 });
@@ -7923,6 +8317,8 @@ typedef $$LemmasTableUpdateCompanionBuilder = LemmasCompanion Function({
   Value<String?> gender,
   Value<String?> ipa,
   Value<int?> frequencyRank,
+  Value<String?> level,
+  Value<int?> freqGlobal,
   Value<DataSource> dataSource,
   Value<int> rowid,
 });
@@ -8051,6 +8447,16 @@ class $$LemmasTableFilterComposer
 
   ColumnFilters<int> get frequencyRank => $composableBuilder(
     column: $table.frequencyRank,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get freqGlobal => $composableBuilder(
+    column: $table.freqGlobal,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8200,6 +8606,16 @@ class $$LemmasTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get freqGlobal => $composableBuilder(
+    column: $table.freqGlobal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get dataSource => $composableBuilder(
     column: $table.dataSource,
     builder: (column) => ColumnOrderings(column),
@@ -8251,6 +8667,14 @@ class $$LemmasTableAnnotationComposer
 
   GeneratedColumn<int> get frequencyRank => $composableBuilder(
     column: $table.frequencyRank,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
+
+  GeneratedColumn<int> get freqGlobal => $composableBuilder(
+    column: $table.freqGlobal,
     builder: (column) => column,
   );
 
@@ -8379,6 +8803,8 @@ class $$LemmasTableTableManager
                 Value<String?> gender = const Value.absent(),
                 Value<String?> ipa = const Value.absent(),
                 Value<int?> frequencyRank = const Value.absent(),
+                Value<String?> level = const Value.absent(),
+                Value<int?> freqGlobal = const Value.absent(),
                 Value<DataSource> dataSource = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LemmasCompanion(
@@ -8393,6 +8819,8 @@ class $$LemmasTableTableManager
                 gender: gender,
                 ipa: ipa,
                 frequencyRank: frequencyRank,
+                level: level,
+                freqGlobal: freqGlobal,
                 dataSource: dataSource,
                 rowid: rowid,
               ),
@@ -8409,6 +8837,8 @@ class $$LemmasTableTableManager
                 Value<String?> gender = const Value.absent(),
                 Value<String?> ipa = const Value.absent(),
                 Value<int?> frequencyRank = const Value.absent(),
+                Value<String?> level = const Value.absent(),
+                Value<int?> freqGlobal = const Value.absent(),
                 required DataSource dataSource,
                 Value<int> rowid = const Value.absent(),
               }) => LemmasCompanion.insert(
@@ -8423,6 +8853,8 @@ class $$LemmasTableTableManager
                 gender: gender,
                 ipa: ipa,
                 frequencyRank: frequencyRank,
+                level: level,
+                freqGlobal: freqGlobal,
                 dataSource: dataSource,
                 rowid: rowid,
               ),
@@ -12745,6 +13177,7 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<String> conjugationTenses,
       Value<bool> conjugationIrregularOnly,
       Value<int?> lastExportAt,
+      Value<String> enabledLevels,
       Value<int> rowid,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
@@ -12765,6 +13198,7 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<String> conjugationTenses,
       Value<bool> conjugationIrregularOnly,
       Value<int?> lastExportAt,
+      Value<String> enabledLevels,
       Value<int> rowid,
     });
 
@@ -12857,6 +13291,11 @@ class $$AppSettingsTableFilterComposer
     column: $table.lastExportAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get enabledLevels => $composableBuilder(
+    column: $table.enabledLevels,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$AppSettingsTableOrderingComposer
@@ -12947,6 +13386,11 @@ class $$AppSettingsTableOrderingComposer
     column: $table.lastExportAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get enabledLevels => $composableBuilder(
+    column: $table.enabledLevels,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -13030,6 +13474,11 @@ class $$AppSettingsTableAnnotationComposer
     column: $table.lastExportAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get enabledLevels => $composableBuilder(
+    column: $table.enabledLevels,
+    builder: (column) => column,
+  );
 }
 
 class $$AppSettingsTableTableManager
@@ -13079,6 +13528,7 @@ class $$AppSettingsTableTableManager
                 Value<String> conjugationTenses = const Value.absent(),
                 Value<bool> conjugationIrregularOnly = const Value.absent(),
                 Value<int?> lastExportAt = const Value.absent(),
+                Value<String> enabledLevels = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
@@ -13097,6 +13547,7 @@ class $$AppSettingsTableTableManager
                 conjugationTenses: conjugationTenses,
                 conjugationIrregularOnly: conjugationIrregularOnly,
                 lastExportAt: lastExportAt,
+                enabledLevels: enabledLevels,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -13117,6 +13568,7 @@ class $$AppSettingsTableTableManager
                 Value<String> conjugationTenses = const Value.absent(),
                 Value<bool> conjugationIrregularOnly = const Value.absent(),
                 Value<int?> lastExportAt = const Value.absent(),
+                Value<String> enabledLevels = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
@@ -13135,6 +13587,7 @@ class $$AppSettingsTableTableManager
                 conjugationTenses: conjugationTenses,
                 conjugationIrregularOnly: conjugationIrregularOnly,
                 lastExportAt: lastExportAt,
+                enabledLevels: enabledLevels,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -13313,6 +13766,164 @@ typedef $$DismissedLemmasTableProcessedTableManager =
       DismissedLemma,
       PrefetchHooks Function()
     >;
+typedef $$LevelImportCursorsTableCreateCompanionBuilder =
+    LevelImportCursorsCompanion Function({
+      required String level,
+      Value<int> importedFreqGlobal,
+      Value<int> rowid,
+    });
+typedef $$LevelImportCursorsTableUpdateCompanionBuilder =
+    LevelImportCursorsCompanion Function({
+      Value<String> level,
+      Value<int> importedFreqGlobal,
+      Value<int> rowid,
+    });
+
+class $$LevelImportCursorsTableFilterComposer
+    extends Composer<_$AppDatabase, $LevelImportCursorsTable> {
+  $$LevelImportCursorsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get importedFreqGlobal => $composableBuilder(
+    column: $table.importedFreqGlobal,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LevelImportCursorsTableOrderingComposer
+    extends Composer<_$AppDatabase, $LevelImportCursorsTable> {
+  $$LevelImportCursorsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get importedFreqGlobal => $composableBuilder(
+    column: $table.importedFreqGlobal,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LevelImportCursorsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LevelImportCursorsTable> {
+  $$LevelImportCursorsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
+
+  GeneratedColumn<int> get importedFreqGlobal => $composableBuilder(
+    column: $table.importedFreqGlobal,
+    builder: (column) => column,
+  );
+}
+
+class $$LevelImportCursorsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LevelImportCursorsTable,
+          LevelImportCursor,
+          $$LevelImportCursorsTableFilterComposer,
+          $$LevelImportCursorsTableOrderingComposer,
+          $$LevelImportCursorsTableAnnotationComposer,
+          $$LevelImportCursorsTableCreateCompanionBuilder,
+          $$LevelImportCursorsTableUpdateCompanionBuilder,
+          (
+            LevelImportCursor,
+            BaseReferences<
+              _$AppDatabase,
+              $LevelImportCursorsTable,
+              LevelImportCursor
+            >,
+          ),
+          LevelImportCursor,
+          PrefetchHooks Function()
+        > {
+  $$LevelImportCursorsTableTableManager(
+    _$AppDatabase db,
+    $LevelImportCursorsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LevelImportCursorsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LevelImportCursorsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LevelImportCursorsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> level = const Value.absent(),
+                Value<int> importedFreqGlobal = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LevelImportCursorsCompanion(
+                level: level,
+                importedFreqGlobal: importedFreqGlobal,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String level,
+                Value<int> importedFreqGlobal = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LevelImportCursorsCompanion.insert(
+                level: level,
+                importedFreqGlobal: importedFreqGlobal,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LevelImportCursorsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LevelImportCursorsTable,
+      LevelImportCursor,
+      $$LevelImportCursorsTableFilterComposer,
+      $$LevelImportCursorsTableOrderingComposer,
+      $$LevelImportCursorsTableAnnotationComposer,
+      $$LevelImportCursorsTableCreateCompanionBuilder,
+      $$LevelImportCursorsTableUpdateCompanionBuilder,
+      (
+        LevelImportCursor,
+        BaseReferences<
+          _$AppDatabase,
+          $LevelImportCursorsTable,
+          LevelImportCursor
+        >,
+      ),
+      LevelImportCursor,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13337,4 +13948,6 @@ class $AppDatabaseManager {
       $$AppSettingsTableTableManager(_db, _db.appSettings);
   $$DismissedLemmasTableTableManager get dismissedLemmas =>
       $$DismissedLemmasTableTableManager(_db, _db.dismissedLemmas);
+  $$LevelImportCursorsTableTableManager get levelImportCursors =>
+      $$LevelImportCursorsTableTableManager(_db, _db.levelImportCursors);
 }

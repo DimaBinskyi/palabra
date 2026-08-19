@@ -343,6 +343,76 @@ void main() {
     });
   });
 
+  group('v3 -> v4', () {
+    test('preserves every row and adds the level columns', () async {
+      final file = _createV3Database(tempDir, 'v3.sqlite');
+      _seedV3(file);
+
+      final db = await _migrate(file);
+      addTearDown(db.close);
+
+      // Every row survives.
+      expect(await _count(db, 'lemmas'), 2);
+      expect(await _count(db, 'senses'), 2);
+      expect(await _count(db, 'learning_units'), 1);
+      expect(await _count(db, 'review_logs'), 1);
+      expect(await _count(db, 'dismissed_lemmas'), 1);
+
+      // FSRS state is untouched byte for byte — this migration must not be
+      // the thing that costs a user their history.
+      final unit = await db
+          .customSelect("SELECT * FROM learning_units WHERE id = 'unit-casa'")
+          .getSingle();
+      expect(unit.read<double>('fsrs_stability'), 2.5);
+      expect(unit.read<double>('fsrs_difficulty'), 5.0);
+      expect(unit.read<int>('reps'), 3);
+      expect(unit.read<String>('fsrs_state'), 'review');
+      expect(unit.read<int>('due_at'), 1755000000000);
+
+      // The backfill matched `casa` in the bundle by the dedupe key...
+      final casa = await db
+          .customSelect(
+            "SELECT level, freq_global FROM lemmas WHERE text = 'casa'",
+          )
+          .getSingle();
+      expect(
+        const ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
+        contains(casa.read<String>('level')),
+      );
+      expect(casa.read<int>('freq_global'), greaterThan(0));
+
+      // ...and left the word the bundle has never heard of alone.
+      final propio = await db
+          .customSelect(
+            "SELECT level, freq_global FROM lemmas WHERE text = 'zzzpropio'",
+          )
+          .getSingle();
+      expect(propio.read<String?>('level'), isNull);
+      expect(propio.read<int?>('freq_global'), isNull);
+
+      // New defaults: no levels enabled, no cursors yet.
+      final settings = await db
+          .customSelect('SELECT enabled_levels FROM app_settings')
+          .getSingle();
+      expect(settings.read<String>('enabled_levels'), '');
+      expect(await _count(db, 'level_import_cursors'), 0);
+    });
+
+    test('a migrated v3 database matches one created from scratch', () async {
+      final file = _createV3Database(tempDir, 'v3-schema.sqlite');
+      _seedV3(file);
+
+      final migrated = await _migrate(file);
+      addTearDown(migrated.close);
+      final created = AppDatabase.memory();
+      addTearDown(created.close);
+      await created.customSelect('SELECT 1').get();
+
+      expect(await _tableColumns(migrated), await _tableColumns(created));
+      expect(await _indexes(migrated), await _indexes(created));
+    });
+  });
+
   test(
     'migrates a copy of the real on-device database',
     () async {
@@ -848,4 +918,131 @@ CREATE TABLE "sources" ("id" TEXT NOT NULL, "created_at" INTEGER NOT NULL, "upda
 CREATE TABLE "review_logs" ("id" TEXT NOT NULL, "created_at" INTEGER NOT NULL, "updated_at" INTEGER NOT NULL, "deleted_at" INTEGER NULL, "learning_unit_id" TEXT NOT NULL REFERENCES learning_units (id), "reviewed_at" INTEGER NOT NULL, "grade" TEXT NOT NULL, "prev_stability" REAL NULL, "new_stability" REAL NULL, "prev_difficulty" REAL NULL, "new_difficulty" REAL NULL, "elapsed_days" REAL NULL, "scheduled_days" REAL NULL, "duration_ms" INTEGER NULL, "exercise_type" TEXT NOT NULL, "is_correct" INTEGER NOT NULL CHECK ("is_correct" IN (0, 1)), PRIMARY KEY ("id"))''',
   '''
 CREATE TABLE "app_settings" ("id" TEXT NOT NULL, "created_at" INTEGER NOT NULL, "updated_at" INTEGER NOT NULL, "deleted_at" INTEGER NULL, "review_exercise_type" TEXT NULL, "seed_imported" INTEGER NOT NULL DEFAULT 0 CHECK ("seed_imported" IN (0, 1)), PRIMARY KEY ("id"))''',
+];
+
+/// Creates an empty database with the exact schema v3 shipped with: the v1
+/// DDL, then the literal v2 and v3 ALTERs, then the eight v2 indexes —
+/// frozen history, same philosophy as [_v1Ddl].
+File _createV3Database(Directory dir, String name) {
+  final file = File('${dir.path}/$name');
+  final raw = sql.sqlite3.open(file.path);
+  for (final statement in [
+    ..._v1Ddl,
+    ..._v2Alters,
+    ..._v3Alters,
+    ..._v2IndexDdl,
+  ]) {
+    raw.execute(statement);
+  }
+  raw.execute('PRAGMA user_version = 3');
+  raw.close();
+  return file;
+}
+
+/// Writes v3-shaped rows covering what the v4 migration must not damage: a
+/// studied unit with live FSRS state, a lemma the bundle knows (`casa`) and
+/// one it cannot know, settings past onboarding, and a dismissal.
+void _seedV3(File file) {
+  final raw = sql.sqlite3.open(file.path);
+  raw.execute(
+    'INSERT INTO lemmas (id, created_at, updated_at, text, word_folded, '
+    "language, part_of_speech, frequency_rank, data_source) VALUES "
+    "('lemma-casa', 1, 1, 'casa', 'casa', 'es', 'noun', 27, 'openData')",
+  );
+  raw.execute(
+    'INSERT INTO lemmas (id, created_at, updated_at, text, word_folded, '
+    "language, part_of_speech, data_source) VALUES "
+    "('lemma-propio', 1, 1, 'zzzpropio', 'zzzpropio', 'es', 'noun', 'user')",
+  );
+  raw.execute(
+    'INSERT INTO senses (id, created_at, updated_at, lemma_id, gloss, '
+    "gloss_folded, order_index, data_source) VALUES "
+    "('sense-casa', 1, 1, 'lemma-casa', 'дом', 'дом', 0, 'openData')",
+  );
+  raw.execute(
+    'INSERT INTO senses (id, created_at, updated_at, lemma_id, gloss, '
+    "gloss_folded, order_index, data_source) VALUES "
+    "('sense-propio', 1, 1, 'lemma-propio', 'своё', 'свое', 0, 'user')",
+  );
+  raw.execute(
+    'INSERT INTO learning_units (id, created_at, updated_at, kind, '
+    'sense_id, status, fsrs_stability, fsrs_difficulty, fsrs_state, reps, '
+    "lapses, last_reviewed_at, due_at) VALUES ('unit-casa', 1, 1, 'sense', "
+    "'sense-casa', 'active', 2.5, 5.0, 'review', 3, 1, 2, 1755000000000)",
+  );
+  raw.execute(
+    'INSERT INTO review_logs (id, created_at, updated_at, '
+    'learning_unit_id, reviewed_at, grade, new_stability, exercise_type, '
+    "is_correct) VALUES ('log-casa', 1, 1, 'unit-casa', 2, 'good', 2.5, "
+    "'mcRecognition', 1)",
+  );
+  raw.execute(
+    'INSERT INTO app_settings (id, created_at, updated_at, '
+    "onboarding_seen, seed_imported_rank) VALUES ('app-settings', 1, 1, 1, 500)",
+  );
+  raw.execute(
+    'INSERT INTO dismissed_lemmas (lemma_key, dismissed_at) '
+    "VALUES ('es|coche|noun', 1)",
+  );
+  raw.close();
+}
+
+/// Schema v2's ALTERs, verbatim from what shipped. Frozen history —
+/// duplicated here deliberately, like [_v1Ddl]: the fixture must describe
+/// v3 forever, not whatever the live code says.
+const _v2Alters = <String>[
+  "ALTER TABLE lemmas ADD COLUMN word_folded TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE senses ADD COLUMN gloss_folded TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE senses ADD COLUMN original_gloss TEXT NULL',
+  'ALTER TABLE example_sentences ADD COLUMN blank_start INTEGER NULL',
+  'ALTER TABLE example_sentences ADD COLUMN blank_end INTEGER NULL',
+  'ALTER TABLE example_sentences ADD COLUMN attribution TEXT NULL',
+  'ALTER TABLE example_sentences ADD COLUMN order_index INTEGER NOT NULL '
+      'DEFAULT 0',
+  'ALTER TABLE learning_units ADD COLUMN fsrs_step INTEGER NULL',
+  'ALTER TABLE learning_units ADD COLUMN leech_flagged_at_lapses INTEGER NULL',
+  'ALTER TABLE app_settings RENAME COLUMN seed_imported TO onboarding_seen',
+  'ALTER TABLE app_settings ADD COLUMN seed_imported_rank INTEGER NOT NULL '
+      'DEFAULT 0',
+  'ALTER TABLE app_settings ADD COLUMN daily_new_unit_limit INTEGER NOT NULL '
+      'DEFAULT 10',
+  'ALTER TABLE app_settings ADD COLUMN daily_review_limit INTEGER NOT NULL '
+      'DEFAULT 40',
+  'ALTER TABLE app_settings ADD COLUMN day_cutoff_hour INTEGER NOT NULL '
+      'DEFAULT 4',
+  'ALTER TABLE app_settings ADD COLUMN leech_threshold INTEGER NOT NULL '
+      'DEFAULT 6',
+  'ALTER TABLE app_settings ADD COLUMN desired_retention REAL NOT NULL '
+      'DEFAULT 0.9',
+  'ALTER TABLE app_settings ADD COLUMN auto_conjugation_on_promote INTEGER '
+      'NOT NULL DEFAULT 1 CHECK ("auto_conjugation_on_promote" IN (0, 1))',
+  'ALTER TABLE app_settings ADD COLUMN last_export_at INTEGER NULL',
+  'CREATE TABLE IF NOT EXISTS "dismissed_lemmas" ('
+      '"lemma_key" TEXT NOT NULL, "dismissed_at" INTEGER NOT NULL, '
+      'PRIMARY KEY ("lemma_key"))',
+];
+
+/// Schema v3's ALTERs, verbatim from what shipped.
+const _v3Alters = <String>[
+  "ALTER TABLE app_settings ADD COLUMN conjugation_tenses TEXT NOT NULL "
+      "DEFAULT ''",
+  'ALTER TABLE app_settings ADD COLUMN conjugation_irregular_only INTEGER '
+      'NOT NULL DEFAULT 0 CHECK ("conjugation_irregular_only" IN (0, 1))',
+];
+
+/// The eight v2 indexes, verbatim from the `@TableIndex.sql` annotations.
+const _v2IndexDdl = <String>[
+  'CREATE INDEX idx_lemmas_folded ON lemmas (word_folded)',
+  'CREATE INDEX idx_senses_folded ON senses (gloss_folded)',
+  'CREATE UNIQUE INDEX idx_units_sense ON learning_units (sense_id) '
+      'WHERE sense_id IS NOT NULL',
+  'CREATE UNIQUE INDEX idx_units_phrase ON learning_units (phrase_id) '
+      'WHERE phrase_id IS NOT NULL',
+  'CREATE UNIQUE INDEX idx_units_conjugation_form ON learning_units '
+      '(conjugation_form_id) WHERE conjugation_form_id IS NOT NULL',
+  'CREATE INDEX idx_units_status_due ON learning_units (status, due_at) '
+      'WHERE deleted_at IS NULL',
+  'CREATE INDEX idx_units_fresh ON learning_units (status, fsrs_state, due_at) '
+      'WHERE deleted_at IS NULL',
+  'CREATE INDEX idx_sources_unit ON sources (learning_unit_id)',
 ];

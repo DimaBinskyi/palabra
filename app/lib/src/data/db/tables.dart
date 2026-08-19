@@ -90,6 +90,19 @@ class Lemmas extends Table with SyncReadyTable {
   /// the real data lives rather than modelled where it cannot be filled.
   IntColumn get frequencyRank => integer().nullable()();
 
+  /// CEFR level (`A1`..`C2`) copied from the bundle; null for a word the
+  /// bundle has never heard of (a user's own capture the dictionary
+  /// missed). **v4.**
+  TextColumn get level => text().nullable()();
+
+  /// Global corpus frequency, 1 = most frequent in the subtitle corpus.
+  ///
+  /// Lives NEXT TO [frequencyRank] rather than replacing it: the textbook
+  /// rank keeps the legacy seed top-up and its tests honest, while this is
+  /// the key the fresh tier and the introduction queue order by from v4
+  /// on. **v4.**
+  IntColumn get freqGlobal => integer().nullable()();
+
   TextColumn get dataSource => textEnum<DataSource>()();
 
   @override
@@ -408,6 +421,13 @@ class AppSettings extends Table with SyncReadyTable {
   /// Shown next to the export button: with no server and no sync, the date of
   /// the last copy is the single most honest number the app can display.
   IntColumn get lastExportAt => integer().nullable()();
+
+  /// Catalog levels feeding the introduction queue, as comma-separated
+  /// CEFR codes (`'A1,B1'`). Empty means none — the default, and the state
+  /// every pre-v4 user migrates into: nothing flows until the user enables
+  /// a level, which is the decision that replaces Inbox triage for catalog
+  /// words. **v4.**
+  TextColumn get enabledLevels => text().withDefault(const Constant(''))();
 }
 
 /// Bundle lemmas the user marked «я это уже знаю».
@@ -422,4 +442,21 @@ class DismissedLemmas extends Table {
 
   @override
   Set<Column> get primaryKey => {lemmaKey};
+}
+
+/// Per-level import high-water mark: the highest `freq_global` already
+/// CONSIDERED from that level — the level-scoped analogue of
+/// `AppSettings.seedImportedRank`, and like it a mark of "asked for",
+/// not "imported": words skipped as duplicates, dismissed or gloss-less
+/// advance it too, so they are never re-offered.
+///
+/// Keyed by the level code, not a UUID, for the same reason
+/// [DismissedLemmas] is keyed by the lemma key: the row IS the fact.
+class LevelImportCursors extends Table {
+  TextColumn get level => text()();
+  IntColumn get importedFreqGlobal =>
+      integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {level};
 }

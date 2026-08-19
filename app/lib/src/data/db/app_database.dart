@@ -34,6 +34,7 @@ part 'app_database.g.dart';
     ReviewLogs,
     AppSettings,
     DismissedLemmas,
+    LevelImportCursors,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -54,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
   static const _uuid = Uuid();
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -75,6 +76,7 @@ class AppDatabase extends _$AppDatabase {
         // existed would break exactly the users who skipped a release.
         if (from <= 1) await _upgradeV1ToV2(m);
         if (from <= 2) await _upgradeV2ToV3(m);
+        if (from <= 3) await _upgradeV3ToV4(m);
 
         final violations = await customSelect('PRAGMA foreign_key_check').get();
         if (violations.isNotEmpty) {
@@ -537,4 +539,94 @@ class AppDatabase extends _$AppDatabase {
     'user' => DataSource.user.name,
     _ => DataSource.openData.name,
   };
+
+  /// v3 -> v4. The CEFR catalog arrives.
+  ///
+  /// Two lemma columns, one settings column, one new table — and a
+  /// backfill, because the level of a word the user captured last year is
+  /// knowable NOW from the v3 bundle, and nothing else would ever fill it:
+  /// the level import skips lemmas already present, so without this their
+  /// `level` stays null forever and the levels screen undercounts.
+  Future<void> _upgradeV3ToV4(Migrator m) async {
+    for (final statement in _v4Schema) {
+      await m.database.customStatement(statement);
+    }
+    await _backfillLevels(m);
+  }
+
+  static const _v4Schema = <String>[
+    'ALTER TABLE lemmas ADD COLUMN level TEXT NULL',
+    'ALTER TABLE lemmas ADD COLUMN freq_global INTEGER NULL',
+    "ALTER TABLE app_settings ADD COLUMN enabled_levels TEXT NOT NULL "
+        "DEFAULT ''",
+    'CREATE TABLE IF NOT EXISTS "level_import_cursors" ('
+        '"level" TEXT NOT NULL, '
+        '"imported_freq_global" INTEGER NOT NULL DEFAULT 0, '
+        'PRIMARY KEY ("level"))',
+  ];
+
+  /// Copies `level` and `freq_global` from the v3 bundle onto every lemma
+  /// captured or imported before they existed.
+  ///
+  /// Matched on the bundle's own dedupe key, like [_backfillExamples] and
+  /// [_backfillConjugationParadigm]: the copies here carry fresh UUIDs, so
+  /// ids cannot join. A lemma the bundle does not know keeps NULLs, which
+  /// is the honest answer. An unreadable or pre-v3 bundle yields nothing
+  /// rather than throwing — levels are regenerable reference data, and the
+  /// rows this migration runs alongside are the only copy of the archive.
+  Future<void> _backfillLevels(Migrator m) async {
+    final byKey = _bundleLevelsByLemma();
+    if (byKey.isEmpty) return;
+
+    final db = m.database;
+    final lemmas = await db
+        .customSelect('SELECT id, language, text, part_of_speech FROM lemmas')
+        .get();
+    for (final lemma in lemmas) {
+      final match = byKey[_lemmaKey(
+        language: lemma.read<String>('language'),
+        text: lemma.read<String>('text'),
+        partOfSpeech: lemma.read<String>('part_of_speech'),
+      )];
+      if (match == null) continue;
+      await db.customStatement(
+        'UPDATE lemmas SET level = ?, freq_global = ? WHERE id = ?',
+        [match.$1, match.$2, lemma.read<String>('id')],
+      );
+    }
+  }
+
+  /// `(level, freq_global)` for every bundle lemma, keyed like the other
+  /// backfills. Empty when the bundle is absent, old, or unreadable.
+  Map<String, (String?, int?)> _bundleLevelsByLemma() {
+    final path = dictionaryPath;
+    if (path == null || !File(path).existsSync()) return const {};
+
+    sql.Database? bundle;
+    try {
+      bundle = sql.sqlite3.open(path, mode: sql.OpenMode.readOnly);
+      final hasLevel = bundle
+          .select(
+            "SELECT 1 FROM pragma_table_info('lemma') WHERE name = 'level'",
+          )
+          .isNotEmpty;
+      if (!hasLevel) return const {};
+
+      return {
+        for (final row in bundle.select(
+          'SELECT language, text, part_of_speech, level, freq_global '
+          'FROM lemma',
+        ))
+          _lemmaKey(
+            language: row['language'] as String,
+            text: row['text'] as String,
+            partOfSpeech: row['part_of_speech'] as String? ?? 'unknown',
+          ): (row['level'] as String?, row['freq_global'] as int?),
+      };
+    } on sql.SqliteException {
+      return const {};
+    } finally {
+      bundle?.close();
+    }
+  }
 }
