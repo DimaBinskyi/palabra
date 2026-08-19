@@ -78,6 +78,30 @@ STOP_JUNK = {
     "si",  # bare unaccented "si" the lemmatizer cannot place is noise here
 }
 
+#: Inflected forms / an infinitive+clitic combination / an unaccented
+#: misspelling / a mis-POS-tagged participle that leaked past the fold guards
+#: above and stood as free-standing "lemmas" of their own — a DIFFERENT
+#: failure class from STOP_JUNK (that set is subtitle-corpus noise; this is
+#: real Spanish that is nonetheless not itself a lemma):
+#:   comporta, porta, dobla, salio — conjugated forms (3sg present/preterite)
+#:     of comportar(se)/portar/doblar/salir, each with its own ru-Wiktionary
+#:     headword entry that fold_counts() had no bundle lemma to fold onto
+#:   ofenda                       — subjunctive present of ofender
+#:   buscarla                     — the infinitive "buscar" plus the clitic
+#:                                   pronoun "la", not a lemma in its own right
+#:   bienaventurado                — an adjective/participle ("blessed") that
+#:                                   ru-Wiktionary's own pos field mis-tags as
+#:                                   verb-only, so is_verb_only_entry() cannot
+#:                                   catch it via the fold-onto-bundle path
+#: Found by the Task-7 verb-paradigm gate in build_all.sh: conjugate.py
+#: correctly refuses to conjugate all seven, because none is a real
+#: infinitive. Kept as its own set (not folded into STOP_JUNK) so the two
+#: comments stay honest about why each word is here.
+LEAKED_FORMS = {
+    "comporta", "porta", "ofenda", "buscarla", "dobla", "salio",
+    "bienaventurado",
+}
+
 
 def load_wikt():
     """(form -> lemma) index and (lemma -> entry) from the ru-Wiktionary dump.
@@ -196,7 +220,8 @@ def load_filtered_forms():
             if len(parts) != 2:
                 continue
             form, count = parts[0].lower(), int(parts[1])
-            if count < MIN_FORM_COUNT or not WORD_RE.match(form) or form in STOP_JUNK:
+            if (count < MIN_FORM_COUNT or not WORD_RE.match(form)
+                    or form in STOP_JUNK or form in LEAKED_FORMS):
                 continue
             filtered.append((form, count))
     return filtered
@@ -229,6 +254,16 @@ def fold_counts(filtered_forms, form_to_lemma, wikt, michmech, old_texts):
             # philosophy: unknown-everywhere means not-a-word for us).
             lemma = form if form in wikt else None
         if lemma is None or len(lemma) < 2:
+            continue
+        if lemma in LEAKED_FORMS:
+            # The load_filtered_forms() denylist only blocks a word that is
+            # ITSELF the attested surface form. `bienaventurado` slipped past
+            # it anyway: the corpus never attests the bare word, only its
+            # plural `bienaventuradas`/`bienaventurados`, which michmech folds
+            # onto the `bienaventurado` LEMMA (tier 2) — a different string
+            # than the one denylisted. Checking the RESOLVED lemma here as
+            # well closes that gap for any inflected surface form of a
+            # denylisted word, present or future, not just the bare one.
             continue
         lemma_count[lemma] = lemma_count.get(lemma, 0) + count
         if count > dominant_count.get(lemma, -1):
