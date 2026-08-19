@@ -221,8 +221,8 @@ it yet, the same "shipped but unwritten" status as `Phrase`.
 
 ### ConjugationForm — a single inflected verb form
 Generated **algorithmically** (Spanish conjugation rules + curated irregular tables) at dev time
-and shipped in the bundle — deterministic, no LLM. The bundle carries **58471 forms across 477
-verbs**: all 25 tenses, 123 of them for a regular verb.
+and shipped in the bundle — deterministic, no LLM. The bundle carries **181617 forms across 1479
+verbs** (bundle v3; v2 shipped 58471 across 477): all 25 tenses, 123 of them for a regular verb.
 
 | Field | Type | Notes |
 |-------|------|-------|
