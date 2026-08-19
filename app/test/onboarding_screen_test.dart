@@ -5,7 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:palabra/src/app.dart';
 import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
-import 'package:palabra/src/data/seed/seed_importer.dart';
+import 'package:palabra/src/data/settings_repository.dart';
+import 'package:palabra/src/domain/level/cefr_level.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 import 'package:palabra/src/features/onboarding/onboarding_screen.dart';
 import 'package:palabra/src/l10n/generated/app_localizations.dart';
@@ -17,12 +18,11 @@ import 'package:path/path.dart' as p;
 /// getting wrong: **which answer the layout is arguing for.**
 ///
 /// The brief's whole differentiation is that other apps impose someone else's
-/// programme while this one learns the words you catch. The shipped hierarchy
-/// said the opposite — a `FilledButton` on a textbook wordlist, and the empty
-/// start demoted to a left-aligned `TextButton`, which is the visual grammar of
-/// «нет, спасибо» rather than of a choice. Nothing about that is visible in a
-/// string test, so it is asserted here: same widget, same width, own words
-/// first, and no primary button re-answering the question the screen asks.
+/// programme while this one learns the words you catch. Own words has to lead
+/// the column and stay a real peer of the level choice below it — same widget,
+/// same width — never a `FilledButton` on somebody else's wordlist with the
+/// empty start demoted to a dismissal. Nothing about that is visible in a
+/// string test, so it is asserted here.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -46,26 +46,14 @@ void main() {
     final clock = FixedClock(DateTime.utc(2026, 8, 14, 9));
     scratch = await Directory.systemTemp.createTemp('palabra-onboarding');
 
+    // No `importSeed` override: the rewritten screen never calls
+    // `services.importSeed` at all, so nothing here needs the isolate-safe
+    // stand-in `settings_test.dart` still wires for the legacy seed flow.
     services = await PalabraServices.wire(
       db: db,
       dictionary: dictionary,
-      // Nothing here exports; the path is required because `ArchiveService` is
-      // part of the graph.
       databasePath: p.join(scratch.path, 'palabra.sqlite'),
       clock: clock,
-      // `computeWithDatabase` cannot serialise an in-memory database, which is
-      // why `SeedImporter.import` is a separate, pure half.
-      importSeed:
-          ({
-            required int fromRankExclusive,
-            required int toRankInclusive,
-            SeedImportProgress? onProgress,
-          }) => SeedImporter(dictionary, clock: clock).import(
-            db,
-            fromRankExclusive: fromRankExclusive,
-            toRankInclusive: toRankInclusive,
-            onProgress: onProgress,
-          ),
     );
   });
 
@@ -79,6 +67,14 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
+    // A tall window: six checkboxes plus two buttons and the loop lines is
+    // more page than the default 800x600 test surface holds, and a `ListView`
+    // does not build what it cannot show — the reassurance line and the loop
+    // lines would simply be absent from the tree rather than off-screen.
+    tester.view.physicalSize = const Size(1000, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(
       MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
@@ -104,88 +100,122 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   }
 
+  /// Pumps a bounded number of frames instead of settling. The level top-up
+  /// runs on this isolate against an in-memory database, so it finishes
+  /// inside the first frames' microtask drain — same reason the old seed
+  /// import needed bounded pumps rather than `pumpAndSettle`.
+  Future<void> frames(WidgetTester tester, {int count = 12}) async {
+    for (var i = 0; i < count; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
   Finder choice(String label) => find.ancestor(
     of: find.text(label),
     matching: find.byType(OutlinedButton),
   );
 
-  group('the three answers are peers', () {
-    testWidgets('all three are the same widget, and none is the primary one', (
-      tester,
-    ) async {
+  Finder checkbox(String level) =>
+      find.byKey(ValueKey('onboarding-level-$level'));
+
+  group('own words and levels are peers', () {
+    testWidgets('own words leads, both buttons are outlined, neither is '
+        'primary', (tester) async {
       await pump(tester);
 
       // A `FilledButton` anywhere on this screen is the defect: it answers the
       // question «с чего начать» before the user does.
       expect(find.byType(FilledButton), findsNothing);
       expect(find.byType(TextButton), findsNothing);
-      expect(find.byType(OutlinedButton), findsNWidgets(3));
+      expect(find.byType(OutlinedButton), findsNWidgets(2));
 
-      for (final label in [
-        l10n.onboardingSeedNone,
-        l10n.onboardingSeed500,
-        l10n.onboardingSeedAll(2920),
-      ]) {
-        expect(choice(label), findsOneWidget, reason: '«$label» is missing');
+      expect(choice(l10n.onboardingSeedNone), findsOneWidget);
+      expect(choice(l10n.onboardingLevelsStart), findsOneWidget);
+
+      final own = tester.getTopLeft(choice(l10n.onboardingSeedNone));
+      final start = tester.getTopLeft(choice(l10n.onboardingLevelsStart));
+      // Own words first — the product's premise, not its escape hatch. The
+      // levels button sits below the six checkboxes, so it trails by a wide
+      // margin, but it must still trail.
+      expect(own.dy, lessThan(start.dy));
+      // Nothing is left-aligned into the margin: that alignment is what made
+      // a demoted option read as a dismissal of the real choice.
+      expect(start.dx, own.dx);
+
+      await shutdown(tester);
+    });
+
+    testWidgets('the levels button starts disabled, with nothing checked', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      final button = tester.widget<OutlinedButton>(
+        choice(l10n.onboardingLevelsStart),
+      );
+      expect(button.onPressed, isNull);
+      await shutdown(tester);
+    });
+
+    testWidgets('all six CEFR levels are offered as checkboxes', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      for (final level in cefrLevels) {
+        expect(checkbox(level), findsOneWidget, reason: '$level is missing');
       }
       await shutdown(tester);
     });
 
-    testWidgets('and they are the same width, at 1x and at 2x', (tester) async {
+    testWidgets('checking a level enables the start button, unchecking it '
+        'again disables it', (tester) async {
+      await pump(tester);
+
+      await tester.tap(checkbox('A1'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<OutlinedButton>(choice(l10n.onboardingLevelsStart))
+            .onPressed,
+        isNotNull,
+      );
+
+      await tester.tap(checkbox('A1'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<OutlinedButton>(choice(l10n.onboardingLevelsStart))
+            .onPressed,
+        isNull,
+      );
+      await shutdown(tester);
+    });
+
+    testWidgets('own words and the levels button are the same width, at 1x '
+        'and 2x', (tester) async {
       // Equal weight has to survive a Russian label three times the length of
-      // its neighbours, which is the case that produced the shrink-wrapped
+      // its neighbour, which is the case that produced the shrink-wrapped
       // «Пока ничего» in the first place.
       for (final scale in const [1.0, 2.0]) {
         await pump(tester, textScale: scale);
+        await tester.tap(checkbox('A1'));
+        await tester.pump();
 
-        final widths = [
-          for (final label in [
-            l10n.onboardingSeedNone,
-            l10n.onboardingSeed500,
-            l10n.onboardingSeedAll(2920),
-          ])
-            tester.getSize(choice(label)).width,
-        ];
-
+        final own = tester.getSize(choice(l10n.onboardingSeedNone)).width;
+        final start = tester.getSize(choice(l10n.onboardingLevelsStart)).width;
         expect(
-          widths,
-          everyElement(closeTo(widths.first, 0.5)),
-          reason:
-              'at ${scale}x the three answers are $widths — a narrower button '
-              'is a quieter one',
+          start,
+          closeTo(own, 0.5),
+          reason: 'at ${scale}x own=$own start=$start',
         );
         await shutdown(tester);
       }
     });
 
-    testWidgets('the empty start leads, and the seed stays fully visible', (
+    testWidgets('the empty start flips onboardingSeen and imports nothing', (
       tester,
     ) async {
-      await pump(tester);
-
-      final own = tester.getTopLeft(choice(l10n.onboardingSeedNone));
-      final slice = tester.getTopLeft(choice(l10n.onboardingSeed500));
-      final all = tester.getTopLeft(choice(l10n.onboardingSeedAll(2920)));
-
-      // Your own words first — the product's premise, not its escape hatch.
-      expect(own.dy, lessThan(slice.dy));
-      expect(slice.dy, lessThan(all.dy));
-      // Nothing is left-aligned into the margin: that alignment is what made
-      // the third option read as a dismissal of the other two.
-      expect(slice.dx, own.dx);
-      expect(all.dx, own.dx);
-
-      // «Not hidden» is a claim about the seed too: both slices are on screen,
-      // named, and one tap away.
-      expect(find.text(l10n.onboardingSeed500), findsOneWidget);
-      expect(find.text(l10n.onboardingSeedAll(2920)), findsOneWidget);
-      await shutdown(tester);
-    });
-
-    testWidgets('the empty start still imports nothing and opens the shell', (
-      tester,
-    ) async {
-      // The rebalance moved a button; it must not have moved the behaviour.
       await pump(tester);
       await tester.tap(find.text(l10n.onboardingSeedNone));
       await tester.pump();
@@ -193,43 +223,43 @@ void main() {
 
       final settings = await services.settings.read();
       expect(settings.onboardingSeen, isTrue);
-      expect(settings.seedImportedRank, 0);
+      expect(SettingsRepository.enabledLevelsOf(settings), isEmpty);
+      expect(await db.select(db.learningUnits).get(), isEmpty);
       await shutdown(tester);
     });
 
-    testWidgets('and the textbook slice still imports on tap', (tester) async {
-      // The other half of the same guarantee: reordering the column must not
-      // have rewired which button imports. Asserted against the database rather
-      // than a badge, because the badge is somebody else's widget.
+    testWidgets('checking A1 and starting enables exactly A1 and fills the '
+        'queue', (tester) async {
       await pump(tester);
-      await tester.tap(find.text(l10n.onboardingSeed500));
-      // The import runs on this isolate against an in-memory database, so it
-      // finishes inside the first frames' microtask drain.
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      await tester.tap(checkbox('A1'));
+      await tester.pump();
+      await tester.tap(find.text(l10n.onboardingLevelsStart));
+      await frames(tester);
 
       final settings = await services.settings.read();
-      expect(settings.seedImportedRank, OnboardingScreen.firstSliceRank);
-      // MEASURED against the shipped bundle: ranks 1–500 yield all 500
-      // lemmas importable in bundle v3 — `ai_fill_v3.tsv` filled the four
-      // that shipped with no usable gloss at all in bundle v2.
-      expect(await db.select(db.learningUnits).get(), hasLength(500));
+      expect(SettingsRepository.enabledLevelsOf(settings), {'A1'});
+      expect(settings.onboardingSeen, isTrue);
+      // The top-up creates fresh units directly — no Инбокс detour, unlike a
+      // captured word.
+      expect(await db.select(db.learningUnits).get(), isNotEmpty);
       await shutdown(tester);
     });
   });
 
   group('what the screen claims', () {
-    testWidgets('the seed button carries its own textbook qualifier', (
-      tester,
-    ) async {
+    testWidgets('the levels body credits the AI assignment and the subtitle '
+        'corpus', (tester) async {
       await pump(tester);
 
-      // `pizza` sits around rank 1500 in this bundle, so «500 самых частых»
-      // read off the button alone is a claim about Spanish that the data does
-      // not support. The qualifier travels with the label.
-      final label = tester.widget<Text>(find.text(l10n.onboardingSeed500));
-      expect(label.data, contains('учебник'));
+      final body = tester.widget<Text>(find.text(l10n.onboardingLevelsBody));
+      expect(body.data, contains('ИИ'));
+      expect(body.data, contains('субтитр'));
+      await shutdown(tester);
+    });
+
+    testWidgets('the reassurance line is on screen', (tester) async {
+      await pump(tester);
+      expect(find.text(l10n.onboardingReassurance), findsOneWidget);
       await shutdown(tester);
     });
 
@@ -251,8 +281,8 @@ void main() {
     testWidgets('no screen overflows at 3x, and it still scrolls', (
       tester,
     ) async {
-      // Three full-width buttons plus a longer offline line is more page than
-      // the screen used to hold. An overflowing RenderFlex still paints, so the
+      // Two buttons, six checkboxes and the loop lines is more page than the
+      // screen used to hold. An overflowing RenderFlex still paints, so the
       // exception is the only thing that catches it.
       await pump(tester, textScale: 3);
       expect(tester.takeException(), isNull);

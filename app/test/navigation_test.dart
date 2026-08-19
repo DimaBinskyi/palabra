@@ -9,6 +9,7 @@ import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/db/tables.dart' show FsrsState;
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/seed/seed_importer.dart';
+import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/features/capture/capture_screen.dart';
 import 'package:palabra/src/features/shell/home_shell.dart';
 import 'package:palabra/src/l10n/generated/app_localizations.dart';
@@ -304,36 +305,38 @@ void main() {
   });
 
   group('first run', () {
-    testWidgets('the gate shows onboarding, then the shell after an import', (
-      tester,
-    ) async {
+    testWidgets('the gate shows onboarding, then the shell after enabling '
+        'a level', (tester) async {
+      // Six checkboxes plus two buttons and the loop lines are more page than
+      // the default 800x600 test surface holds, and a `ListView` does not
+      // build what it cannot show.
+      tester.view.physicalSize = const Size(1000, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
       await pump(tester, const FirstRunGate());
 
       expect(find.text(l10n.onboardingTitle), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
-      // The claim has to be «в учебниках A1–A2»: `frequency_rank` is
-      // textbook-derived and `pizza` at ~1500 makes the broader one false.
-      expect(find.text(l10n.onboardingBody(2920)), findsOneWidget);
 
-      await tester.tap(find.text(l10n.onboardingSeed500));
-      // The import runs on this isolate against an in-memory database, so it
-      // finishes inside the first frame's microtask drain; the frames after it
-      // are for the badge stream.
+      await tester.tap(find.byKey(const ValueKey('onboarding-level-A1')));
+      await tester.pump();
+      await tester.tap(find.text(l10n.onboardingLevelsStart));
+      // The top-up runs on this isolate against an in-memory database, so it
+      // finishes inside the first frame's microtask drain; the frames after
+      // it are for the badge stream.
       await pumpFrames(tester);
 
-      // MEASURED against the shipped bundle: ranks 1–500 yield all 500 lemmas
-      // importable in bundle v3 — `ai_fill_v3.tsv` filled the four that
-      // shipped with no usable gloss at all in bundle v2. The badge shows
-      // «99+» rather than 500: a three-digit backlog counter is the same
-      // guilt mechanic as the overdue count this app refuses to compute, and
-      // no larger number changes what the user does next.
       expect(find.byType(NavigationBar), findsOneWidget);
-      expect(navBadge('99+'), findsOneWidget);
-      expect(navBadge('500'), findsNothing);
-      // The count itself is still whole behind the cap — only its rendering is
-      // bounded.
-      expect(await services.triage.inboxIds(), hasLength(500));
-      expect((await services.settings.read()).onboardingSeen, isTrue);
+      // Level units land `active` with a reserved queue position straight
+      // away — the Инбокс is never involved, which is the deliberate bypass
+      // `LevelImportService` documents.
+      expect(await services.triage.inboxIds(), isEmpty);
+      expect(await db.select(db.learningUnits).get(), isNotEmpty);
+
+      final settings = await services.settings.read();
+      expect(settings.onboardingSeen, isTrue);
+      expect(SettingsRepository.enabledLevelsOf(settings), {'A1'});
       await shutdown(tester);
     });
 
