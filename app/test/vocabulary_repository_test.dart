@@ -379,6 +379,21 @@ void main() {
     await subscription.cancel();
   });
 
+  test('learnedPerLevel counts distinct in-learning lemmas by level', () async {
+    // Two A1 lemmas: one being learned (reps > 0), one still queued (fresh),
+    // plus one unlevelled capture that must not appear anywhere.
+    await _insertLemmaWithUnit(db, word: 'casa', level: 'A1', reps: 3);
+    await _insertLemmaWithUnit(db, word: 'perro', level: 'A1', reps: 0);
+    await _insertLemmaWithUnit(db, word: 'zzz', level: null, reps: 5);
+
+    final learned = await vocabulary.learnedPerLevel();
+    expect(learned['A1'], 1);
+    // `learned` is `Map<String, int>` — a null-level lemma has nowhere to
+    // key into, which is the point; asserted via `keys` rather than
+    // `containsKey(null)` so the check does not fight the map's own type.
+    expect(learned.keys, isNot(contains(null)));
+  });
+
   test('a headless phrase is its own row rather than one NULL group', () async {
     await collect('casa');
 
@@ -423,4 +438,54 @@ void main() {
     expect(phrases.every((e) => e.lemmaId == null), isTrue);
     expect(phrases.first.glosses, hasLength(1));
   });
+}
+
+/// Inserts a lemma with one sense and one active learning unit, for
+/// [VocabularyRepository.learnedPerLevel] — controls `level` and `reps`
+/// directly rather than going through [CaptureRepository]'s real bundle data.
+Future<void> _insertLemmaWithUnit(
+  AppDatabase db, {
+  required String word,
+  required String? level,
+  required int reps,
+}) async {
+  await db
+      .into(db.lemmas)
+      .insert(
+        LemmasCompanion.insert(
+          id: 'lemma-$word',
+          word: word,
+          language: 'es',
+          partOfSpeech: 'noun',
+          level: Value(level),
+          dataSource: DataSource.openData,
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
+  await db
+      .into(db.senses)
+      .insert(
+        SensesCompanion.insert(
+          id: 'sense-$word',
+          lemmaId: 'lemma-$word',
+          gloss: 'г',
+          dataSource: DataSource.openData,
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
+  await db
+      .into(db.learningUnits)
+      .insert(
+        LearningUnitsCompanion.insert(
+          id: 'unit-$word',
+          kind: UnitKind.sense,
+          senseId: Value('sense-$word'),
+          status: UnitStatus.active,
+          reps: Value(reps),
+          createdAt: 1,
+          updatedAt: 1,
+        ),
+      );
 }

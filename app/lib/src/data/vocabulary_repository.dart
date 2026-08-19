@@ -102,6 +102,32 @@ class VocabularyRepository {
     return (await query.getSingle()).read(distinct) ?? 0;
   }
 
+  /// Level code -> how many of its lemmas are actually IN LEARNING: an active
+  /// unit that has been asked at least once. Queued-but-never-shown units do
+  /// not count — «изучаются X» must not exceed what the user has ever seen.
+  Future<Map<String, int>> learnedPerLevel() async {
+    final u = _db.learningUnits;
+    final s = _db.senses;
+    final l = _db.lemmas;
+    final distinct = l.id.count(distinct: true);
+
+    final query = _db.selectOnly(u)
+      ..join([
+        innerJoin(s, s.id.equalsExp(u.senseId) & alive(s)),
+        innerJoin(l, l.id.equalsExp(s.lemmaId) & alive(l)),
+      ])
+      ..addColumns([l.level, distinct])
+      ..where(
+        inDictionary(u) & u.reps.isBiggerThanValue(0) & l.level.isNotNull(),
+      )
+      ..groupBy([l.level]);
+
+    return {
+      for (final row in await query.get())
+        row.read(l.level)!: row.read(distinct) ?? 0,
+    };
+  }
+
   /// The full record of one lemma, live.
   ///
   /// Six queries, re-run on any write that could touch them. The trigger is a
