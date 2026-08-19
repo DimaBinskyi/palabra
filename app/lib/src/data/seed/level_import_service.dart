@@ -269,6 +269,8 @@ class LevelImportResult {
     importedAtMs: 0,
   );
 
+  /// Lemmas copied into the user database this batch — equal to
+  /// [unitsCreated] by construction, one unit per lemma.
   final int lemmasImported;
 
   /// Active units created: exactly one per imported lemma.
@@ -283,6 +285,7 @@ class LevelImportResult {
   /// read as "you already had these".
   final int dismissed;
 
+  /// The transaction timestamp all rows in this batch were stamped with.
   final int importedAtMs;
 
   @override
