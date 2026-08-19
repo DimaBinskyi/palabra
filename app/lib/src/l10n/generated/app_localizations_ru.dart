@@ -788,6 +788,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'chat': 'переписка',
       'topic': 'тема',
       'pdfImport': 'импорт',
+      'catalogLevel': 'из каталога уровней',
       'other': 'встреча',
     });
     return '$_temp0';
@@ -1326,6 +1327,59 @@ class AppLocalizationsRu extends AppLocalizations {
       'Это всё, что приложение записало о своих сбоях. Никуда не отправляется, пока вы сами не отправите.';
 
   @override
+  String get levelsTitle => 'Уровни';
+
+  @override
+  String get levelsProvenance =>
+      'Уровни A1–C2 оценены ИИ по частоте слов в субтитрах фильмов и сериалов. Это ориентир, а не сертификат.';
+
+  @override
+  String get levelsEnableHint =>
+      'Включите уровень — его слова начнут появляться в повторении порциями.';
+
+  @override
+  String levelsCard(String level, int total) {
+    return '$level: $total слов';
+  }
+
+  @override
+  String levelsLearned(int learned, int total) {
+    return 'изучаются $learned из $total';
+  }
+
+  @override
+  String levelsPacing(int limit) {
+    return 'Не больше $limit новых слов в день — лимит можно изменить ниже.';
+  }
+
+  @override
+  String get settingsLevelsRow => 'Уровни словаря (A1–C2)';
+
+  @override
+  String get settingsSeedLegacy => 'Старый импорт по учебнику (A1–A2)';
+
+  @override
+  String get onboardingLevelsBody =>
+      'Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько.';
+
+  @override
+  String get onboardingLevelsStart => 'Включить выбранные уровни';
+
+  @override
+  String get bundleFilterLevel => 'Уровень';
+
+  @override
+  String get bundleFilterTopic => 'Тема';
+
+  @override
+  String get bundleFilterAll => 'все';
+
+  @override
+  String wordCardSourceCatalog(String level) {
+    return 'из каталога, уровень $level';
+  }
+
+  @override
   String get onboardingTitle => 'С чего начать';
 
   @override
@@ -1346,7 +1400,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboardingReassurance =>
-      'Слова попадут в инбокс, а не в повторение. Ничего не начнёт спрашивать вас, пока вы не решите.';
+      'Слова из уровней приходят порциями — не больше 10 новых в день (лимит меняется в настройках). Слова, пойманные из жизни, по-прежнему ждут вашего решения в инбоксе.';
 
   @override
   String get onboardingLoopCatch =>

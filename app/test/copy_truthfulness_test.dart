@@ -3,8 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Two claims in `app_ru.arb` are load-bearing enough to be tested like code,
-/// because both are *checkable by the user* and both were wrong once.
+/// Three claims in `app_ru.arb` are load-bearing enough to be tested like
+/// code, because all three are *checkable by the user* and each was wrong (or
+/// became wrong) once.
 ///
 ///  1. **The network claim.** «Ни один байт не уходит в сеть» was false three
 ///     ways, all of them deliberate features: the app opts its database into
@@ -15,10 +16,19 @@ import 'package:flutter_test/flutter_test.dart';
 ///     must not claim that no network activity can result from using it — so
 ///     every string that mentions the network has to name its subject.
 ///
-///  2. **The frequency claim.** `frequency_rank` is derived from the owner's
-///     *Nuevo español en marcha* A1–A2 textbooks, not from a corpus of Spanish.
-///     `pizza` sits around rank 1500, so «самых частых» without the source is
-///     falsifiable by scrolling the bundle browser for five seconds.
+///  2. **The frequency claim.** Two honest sources exist and neither may be
+///     silent about which one it is: `frequency_rank` is derived from the
+///     owner's *Nuevo español en marcha* A1–A2 textbooks (`pizza` sits around
+///     rank 1500, so «самых частых» without «в учебник…» is falsifiable by
+///     scrolling the bundle browser for five seconds); `freq_global` is the v3
+///     subtitle-corpus frequency that drives the level feed and browser order,
+///     and must say «в субтитр…».
+///
+///  3. **The level claim.** CEFR levels A1–C2 are our own AI estimate,
+///     calibrated by subtitle frequency — not an Instituto Cervantes product
+///     and not a certificate. Any string that names the levels beyond a bare
+///     label has to credit the AI assignment («ИИ», «оценены»), or a user who
+///     fails a real A2 exam after «finishing A2» here was misled.
 ///
 /// This is a *string* test rather than a widget test on purpose: the ARB is the
 /// single source of every user-facing string, and a claim that is retyped into
@@ -107,17 +117,20 @@ void main() {
 
     test('no string claims frequency without saying whose', () {
       final claimsFrequency = RegExp(r'част[ыоёе]');
+      // Two honest sources now exist: the textbook rank (legacy seed) and the
+      // v3 subtitle corpus (levels feed, browser order). A string may claim
+      // frequency only while naming one of them.
+      final qualified = RegExp(r'учебник|субтитр');
 
       for (final entry in arb.entries) {
         if (!claimsFrequency.hasMatch(entry.value)) continue;
         if (exempt.containsKey(entry.key)) continue;
         expect(
-          entry.value,
-          contains('учебник'),
+          qualified.hasMatch(entry.value),
+          isTrue,
           reason:
-              '${entry.key}: «${entry.value}» — frequency here is textbook '
-              'frequency (Nuevo español en marcha A1–A2). `pizza` sits at rank '
-              '~1500, so the unqualified claim is false. Say «в учебник…».',
+              '${entry.key}: «${entry.value}» — say whose frequency: '
+              '«в учебник…» (textbook rank) or «в субтитр…» (freq_global).',
         );
       }
     });
@@ -127,6 +140,48 @@ void main() {
       // back. The body text above it is not a substitute: labels travel alone.
       expect(arb['onboardingSeed500'], contains('учебник'));
       expect(arb['onboardingSeed500'], contains('A1–A2'));
+    });
+  });
+
+  group('the level claim', () {
+    /// Keys that name CEFR levels without asserting anything about their
+    /// provenance — a bare title or an instruction to flip a switch, never a
+    /// claim a user could hold the app to.
+    const exempt = <String, String>{
+      'levelsTitle': 'The screen title, «Уровни» — a label, not a claim.',
+      'levelsEnableHint':
+          'Explains what enabling a level does, not where levels come from.',
+    };
+
+    test('every string naming CEFR levels credits the AI assignment', () {
+      // The levels are our own AI judgement calibrated by frequency — not an
+      // Instituto Cervantes product. A user who fails a DELE A2 word quiz
+      // after «finishing A2» here must not have been promised otherwise.
+      final mentionsLevels = RegExp(r'уровн|CEFR|[AБ]1–C2');
+      final credited = RegExp(r'ИИ|оцен');
+
+      for (final entry in arb.entries) {
+        if (!mentionsLevels.hasMatch(entry.value)) continue;
+        if (!entry.key.startsWith('levels') &&
+            entry.key != 'onboardingLevelsBody') {
+          continue; // labels like «A1» alone carry no claim
+        }
+        if (exempt.containsKey(entry.key)) continue;
+        expect(
+          credited.hasMatch(entry.value),
+          isTrue,
+          reason:
+              '${entry.key}: «${entry.value}» presents CEFR levels without '
+              'saying they are our AI-assigned estimate.',
+        );
+      }
+    });
+
+    test('the reassurance no longer promises that nothing gets scheduled', () {
+      // Level words DO get scheduled (paced introductions). The old sentence
+      // was true for the Inbox seed and is false for the level feed.
+      expect(arb['onboardingReassurance'], contains('в день'));
+      expect(arb['onboardingReassurance'], isNot(contains('Ничего не начнёт')));
     });
   });
 

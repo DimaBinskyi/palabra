@@ -538,7 +538,7 @@
   "wordCardNoSources": "Пока ни одной записанной встречи.",
   "wordCardAddEncounter": "+ ещё одна встреча",
   "wordCardEncounterAdded": "Встреча записана",
-  "wordCardSourceKind": "{kind, select, manual{записано вручную} lesson{учебник} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} other{встреча}}",
+  "wordCardSourceKind": "{kind, select, manual{записано вручную} lesson{учебник} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}",
   "@wordCardSourceKind": {
     "description": "Screen-reader label behind the SourceKind icon on the timeline.",
     "placeholders": {
@@ -895,6 +895,59 @@
   },
   "settingsErrorLogExplain": "Это всё, что приложение записало о своих сбоях. Никуда не отправляется, пока вы сами не отправите.",
 
+  "levelsTitle": "Уровни",
+  "levelsProvenance": "Уровни A1–C2 оценены ИИ по частоте слов в субтитрах фильмов и сериалов. Это ориентир, а не сертификат.",
+  "@levelsProvenance": {
+    "description": "The Levels screen's honesty line. CEFR levels here are our own AI estimate calibrated by freq_global (the v3 subtitle-corpus frequency), never an Instituto Cervantes product or a certificate — a user who fails a real A2 exam after «finishing A2» here must not have been promised otherwise."
+  },
+  "levelsEnableHint": "Включите уровень — его слова начнут появляться в повторении порциями.",
+  "@levelsEnableHint": {
+    "description": "Sits above the level checkboxes. Enabling a level is the decision that lets catalog words bypass the Инбокс straight into the introduction queue, so the hint says what happens, not just what the switch is called."
+  },
+  "levelsCard": "{level}: {total} слов",
+  "@levelsCard": {
+    "description": "One checkbox row's title. `total` comes from meta (`levelCounts`), never typed into copy — same rule as the bundle word count.",
+    "placeholders": {
+      "level": {"type": "String"},
+      "total": {"type": "int"}
+    }
+  },
+  "levelsLearned": "изучаются {learned} из {total}",
+  "@levelsLearned": {
+    "description": "Subtitle of a level checkbox row. `learned` counts only units that have been shown at least once (VocabularyRepository.learnedPerLevel) — a queued-but-never-asked unit is not yet «изучается». Progress numbers live on THIS screen only; the dictionary screen keeps its no-mastery-bars rule.",
+    "placeholders": {
+      "learned": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "levelsPacing": "Не больше {limit} новых слов в день — лимит можно изменить ниже.",
+  "@levelsPacing": {
+    "description": "States the real pacing arithmetic so the introduction queue is never a trap the user cannot see. `limit` is AppSettings.dailyNewUnitLimit.",
+    "placeholders": {
+      "limit": {"type": "int"}
+    }
+  },
+  "settingsLevelsRow": "Уровни словаря (A1–C2)",
+  "settingsSeedLegacy": "Старый импорт по учебнику (A1–A2)",
+  "@settingsSeedLegacy": {
+    "description": "Retitles the pre-v3 textbook-seed group. The seed import still works and is not being removed, but the Levels screen is now the primary way in, so this label says «старый», not «legacy» dressed up as current."
+  },
+  "onboardingLevelsBody": "Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько.",
+  "@onboardingLevelsBody": {
+    "description": "Introduces the level checkboxes on first run. MUST credit the AI assignment («оценены ИИ») and name the subtitle corpus («частоте в субтитрах») — same two honesty rules as levelsProvenance, restated because labels and body text travel separately."
+  },
+  "onboardingLevelsStart": "Включить выбранные уровни",
+  "bundleFilterLevel": "Уровень",
+  "bundleFilterTopic": "Тема",
+  "bundleFilterAll": "все",
+  "wordCardSourceCatalog": "из каталога, уровень {level}",
+  "@wordCardSourceCatalog": {
+    "description": "Source-timeline entry for a word that arrived through the level feed rather than a user capture. Names the level so the card stays consistent with wordCardRank's rule of naming where a number comes from.",
+    "placeholders": {
+      "level": {"type": "String"}
+    }
+  },
+
   "onboardingTitle": "С чего начать",
   "onboardingBody": "В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2. Начать можно с них или сразу со своих слов — это равные пути.",
   "@onboardingBody": {
@@ -917,7 +970,10 @@
   "@onboardingSeedNone": {
     "description": "Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the two seed options — same button, same width, first in the column."
   },
-  "onboardingReassurance": "Слова попадут в инбокс, а не в повторение. Ничего не начнёт спрашивать вас, пока вы не решите.",
+  "onboardingReassurance": "Слова из уровней приходят порциями — не больше 10 новых в день (лимит меняется в настройках). Слова, пойманные из жизни, по-прежнему ждут вашего решения в инбоксе.",
+  "@onboardingReassurance": {
+    "description": "Was «Ничего не начнёт спрашивать вас, пока вы не решите» — true only for the Инбокс seed. Level words are DIFFERENT: enabling a level schedules its words into the introduction queue immediately, paced by dailyNewUnitLimit. The line now states that pacing instead of a blanket promise, and still tells the truth about captured words, which really do wait in the Инбокс."
+  },
   "onboardingLoopCatch": "Поймать — слово из разговора, вывески, книги.",
   "onboardingLoopTriage": "Разобрать — одним движением, когда удобно.",
   "onboardingLoopReturn": "Вернуть — короткий подход утром, без счётчиков и серий.",

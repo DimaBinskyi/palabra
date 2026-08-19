@@ -1219,7 +1219,7 @@ abstract class AppLocalizations {
   /// Screen-reader label behind the SourceKind icon on the timeline.
   ///
   /// In ru, this message translates to:
-  /// **'{kind, select, manual{записано вручную} lesson{учебник} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} other{встреча}}'**
+  /// **'{kind, select, manual{записано вручную} lesson{учебник} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}'**
   String wordCardSourceKind(String kind);
 
   /// No description provided for @reviewTitle.
@@ -2050,6 +2050,90 @@ abstract class AppLocalizations {
   /// **'Это всё, что приложение записало о своих сбоях. Никуда не отправляется, пока вы сами не отправите.'**
   String get settingsErrorLogExplain;
 
+  /// No description provided for @levelsTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уровни'**
+  String get levelsTitle;
+
+  /// The Levels screen's honesty line. CEFR levels here are our own AI estimate calibrated by freq_global (the v3 subtitle-corpus frequency), never an Instituto Cervantes product or a certificate — a user who fails a real A2 exam after «finishing A2» here must not have been promised otherwise.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уровни A1–C2 оценены ИИ по частоте слов в субтитрах фильмов и сериалов. Это ориентир, а не сертификат.'**
+  String get levelsProvenance;
+
+  /// Sits above the level checkboxes. Enabling a level is the decision that lets catalog words bypass the Инбокс straight into the introduction queue, so the hint says what happens, not just what the switch is called.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включите уровень — его слова начнут появляться в повторении порциями.'**
+  String get levelsEnableHint;
+
+  /// One checkbox row's title. `total` comes from meta (`levelCounts`), never typed into copy — same rule as the bundle word count.
+  ///
+  /// In ru, this message translates to:
+  /// **'{level}: {total} слов'**
+  String levelsCard(String level, int total);
+
+  /// Subtitle of a level checkbox row. `learned` counts only units that have been shown at least once (VocabularyRepository.learnedPerLevel) — a queued-but-never-asked unit is not yet «изучается». Progress numbers live on THIS screen only; the dictionary screen keeps its no-mastery-bars rule.
+  ///
+  /// In ru, this message translates to:
+  /// **'изучаются {learned} из {total}'**
+  String levelsLearned(int learned, int total);
+
+  /// States the real pacing arithmetic so the introduction queue is never a trap the user cannot see. `limit` is AppSettings.dailyNewUnitLimit.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не больше {limit} новых слов в день — лимит можно изменить ниже.'**
+  String levelsPacing(int limit);
+
+  /// No description provided for @settingsLevelsRow.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уровни словаря (A1–C2)'**
+  String get settingsLevelsRow;
+
+  /// Retitles the pre-v3 textbook-seed group. The seed import still works and is not being removed, but the Levels screen is now the primary way in, so this label says «старый», not «legacy» dressed up as current.
+  ///
+  /// In ru, this message translates to:
+  /// **'Старый импорт по учебнику (A1–A2)'**
+  String get settingsSeedLegacy;
+
+  /// Introduces the level checkboxes on first run. MUST credit the AI assignment («оценены ИИ») and name the subtitle corpus («частоте в субтитрах») — same two honesty rules as levelsProvenance, restated because labels and body text travel separately.
+  ///
+  /// In ru, this message translates to:
+  /// **'Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько.'**
+  String get onboardingLevelsBody;
+
+  /// No description provided for @onboardingLevelsStart.
+  ///
+  /// In ru, this message translates to:
+  /// **'Включить выбранные уровни'**
+  String get onboardingLevelsStart;
+
+  /// No description provided for @bundleFilterLevel.
+  ///
+  /// In ru, this message translates to:
+  /// **'Уровень'**
+  String get bundleFilterLevel;
+
+  /// No description provided for @bundleFilterTopic.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема'**
+  String get bundleFilterTopic;
+
+  /// No description provided for @bundleFilterAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'все'**
+  String get bundleFilterAll;
+
+  /// Source-timeline entry for a word that arrived through the level feed rather than a user capture. Names the level so the card stays consistent with wordCardRank's rule of naming where a number comes from.
+  ///
+  /// In ru, this message translates to:
+  /// **'из каталога, уровень {level}'**
+  String wordCardSourceCatalog(String level);
+
   /// No description provided for @onboardingTitle.
   ///
   /// In ru, this message translates to:
@@ -2080,10 +2164,10 @@ abstract class AppLocalizations {
   /// **'Начну со своих слов'**
   String get onboardingSeedNone;
 
-  /// No description provided for @onboardingReassurance.
+  /// Was «Ничего не начнёт спрашивать вас, пока вы не решите» — true only for the Инбокс seed. Level words are DIFFERENT: enabling a level schedules its words into the introduction queue immediately, paced by dailyNewUnitLimit. The line now states that pacing instead of a blanket promise, and still tells the truth about captured words, which really do wait in the Инбокс.
   ///
   /// In ru, this message translates to:
-  /// **'Слова попадут в инбокс, а не в повторение. Ничего не начнёт спрашивать вас, пока вы не решите.'**
+  /// **'Слова из уровней приходят порциями — не больше 10 новых в день (лимит меняется в настройках). Слова, пойманные из жизни, по-прежнему ждут вашего решения в инбоксе.'**
   String get onboardingReassurance;
 
   /// No description provided for @onboardingLoopCatch.
