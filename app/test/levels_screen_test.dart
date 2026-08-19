@@ -1,0 +1,120 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:palabra/src/app.dart';
+import 'package:palabra/src/data/db/app_database.dart';
+import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
+import 'package:palabra/src/data/settings_repository.dart';
+import 'package:palabra/src/domain/level/cefr_level.dart';
+import 'package:palabra/src/domain/time/clock.dart';
+import 'package:palabra/src/features/levels/levels_screen.dart';
+import 'package:palabra/src/l10n/generated/app_localizations.dart';
+import 'package:palabra/src/l10n/generated/app_localizations_ru.dart';
+import 'package:palabra/src/theme/palabra_theme.dart';
+import 'package:path/path.dart' as p;
+
+/// «Уровни» — the catalog channel's control panel: six checkboxes and two
+/// honest sentences.
+///
+/// Fixture copied from `onboarding_screen_test.dart`: the real shipped
+/// bundle, a real `PalabraServices.wire` graph (not a fake), Russian l10n.
+/// Totals are asserted against `dictionary.levelCounts` rather than a typed
+/// number, because the screen reads `meta` at runtime and a rebuilt bundle
+/// must not silently desync this test from the number actually on screen.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final l10n = AppLocalizationsRu();
+
+  late BundledDictionary dictionary;
+  late AppDatabase db;
+  late Directory scratch;
+  late PalabraServices services;
+
+  setUpAll(() {
+    dictionary = BundledDictionary.fromFile(
+      'assets/dictionary/dictionary.sqlite',
+    );
+  });
+
+  tearDownAll(() => dictionary.dispose());
+
+  setUp(() async {
+    db = AppDatabase.memory();
+    final clock = FixedClock(DateTime.utc(2026, 8, 14, 9));
+    scratch = await Directory.systemTemp.createTemp('palabra-levels');
+
+    services = await PalabraServices.wire(
+      db: db,
+      dictionary: dictionary,
+      databasePath: p.join(scratch.path, 'palabra.sqlite'),
+      clock: clock,
+    );
+  });
+
+  tearDown(() {
+    // Deliberately not `db.close()`: see `onboarding_screen_test.dart` for why
+    // closing here can hang the run without printing a failure.
+    scratch.deleteSync(recursive: true);
+  });
+
+  Future<void> pumpLevels(WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ru'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: PalabraTheme.light,
+        home: AppScope(services: services, child: const LevelsScreen()),
+      ),
+    );
+    // One frame to mount, one for the first stream/future events.
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// Tears the tree down. See `onboarding_screen_test.dart`'s copy for why
+  /// the one-millisecond pump is not decoration.
+  Future<void> shutdown(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  }
+
+  testWidgets('shows six level cards with bundle totals', (tester) async {
+    await pumpLevels(tester);
+    for (final level in cefrLevels) {
+      expect(find.textContaining('$level: '), findsOneWidget);
+    }
+    // Totals come from meta, not from copy.
+    final a1 = services.dictionary.levelCounts['A1']!;
+    expect(find.textContaining('A1: $a1'), findsOneWidget);
+    await shutdown(tester);
+  });
+
+  testWidgets('toggling a level persists it and starts the feed', (
+    tester,
+  ) async {
+    await pumpLevels(tester);
+    await tester.tap(find.byKey(const ValueKey('level-A1')));
+    await tester.pumpAndSettle();
+
+    final settings = await services.settings.read();
+    expect(SettingsRepository.enabledLevelsOf(settings), {'A1'});
+    // The toggle triggered a top-up: fresh units now exist.
+    final units = await db.select(db.learningUnits).get();
+    expect(units, isNotEmpty);
+    await shutdown(tester);
+  });
+
+  testWidgets('the provenance line is on screen', (tester) async {
+    await pumpLevels(tester);
+    // Six checkboxes plus the hint and pacing lines overflow the default test
+    // viewport, so the ListView never builds the final line until scrolled —
+    // it is a real `ListView`, not a fixed-height list, and this is exactly
+    // the lazy-build behaviour production users see if they scroll for it.
+    await tester.scrollUntilVisible(find.text(l10n.levelsProvenance), 300);
+    expect(find.text(l10n.levelsProvenance), findsOneWidget);
+    await shutdown(tester);
+  });
+}
