@@ -88,6 +88,24 @@ row rather than fork it.
 >    computes frequency per lemma from the A1/A2 textbooks; no per-sense frequency data exists
 >    to fill a Sense-level column with.
 
+> **Bundle schema v3** (2026-08-19, `tools/dictionary-pipeline/build_sqlite.py`; built, but
+> not yet shipped — bundle v3 ships only atomically with the app's `bundleVersion` /
+> `supportedSchemaVersion` gate bump, see `DECISIONS.md` 2026-08-19) adds two more columns,
+> both set on **every** lemma, old and new:
+>
+> | Field | Type | Notes |
+> |-------|------|-------|
+> | **level** | text | CEFR level, `A1`..`C2`. `NOT NULL` — AI-assigned (`ai_levels.tsv`), calibrated against frequency anchors; the build aborts if any lemma lacks one |
+> | **freq_global** | int | Rank in the OpenSubtitles-derived Hermit Dave *FrequencyWords* corpus, 1 = most frequent, computed for every lemma including the frozen 2 920. Distinct from `frequency_rank`, which stays textbook-only and untouched |
+>
+> **Append-only, not append-and-reorder.** The 2 920 lemmas already committed (`in_seed = 1`)
+> keep their ids, `frequency_rank` and ranking byte-identical — the same lemma-id gate that
+> has protected every rebuild since 2026-07-10, now made append-aware. New lemmas from
+> `inventory.py` append after `lem_02920` with `in_seed = 0` and `frequency_rank NULL` (there
+> is no textbook rank for a word the textbooks never had), ordered among themselves by
+> `freq_global`, and are free to reorder between rebuilds — only their position *after* the
+> frozen prefix is fixed.
+
 ### Sense — one meaning of a lemma
 | Field | Type | Notes |
 |-------|------|-------|
@@ -172,6 +190,32 @@ A learnable expression that isn't a single lemma's sense, e.g. `echar de menos`.
 | note | text? | |
 | data_source | enum | `open-data` \| `ai-filled` \| `user` — same meaning as on Sense |
 | created_at / updated_at / deleted_at | | |
+
+### Topic / lemma_topic — controlled-vocabulary tags (bundle schema v3, bundle-only)
+
+A lemma may carry 0–3 topic tags from a closed, 25-slug vocabulary
+(`tools/dictionary-pipeline/topics.tsv`) — `comida`, `casa`, `familia`, … `abstracto` —
+assigned by the same AI-batch process as `level` (`ai_tags.tsv`). Bundle-only reference data,
+normalised as a join table rather than a denormalised column on Lemma: no app table mirrors
+it yet, the same "shipped but unwritten" status as `Phrase`.
+
+| Table | Field | Type | Notes |
+|-------|-------|------|-------|
+| `topic` | id | int | |
+| `topic` | slug | text | unique, e.g. `comida` |
+| `topic` | label_ru | text | e.g. «Еда и напитки» |
+| `lemma_topic` | lemma_id | text → lemma.id | |
+| `lemma_topic` | topic_id | int → topic.id | |
+
+`(lemma_id, topic_id)` is the primary key — a lemma cannot double-tag the same topic.
+
+> **New `meta` keys, schema v3:** `count_level_a1`..`count_level_c2` (must equal a live
+> `COUNT(*) FROM lemma WHERE level = ...` — one of `build_all.sh`'s data gates), `topics`
+> (row count of the `topic` table, 25), `freq_corpus`
+> (`hermitdave-frequencywords-es-2018 (OpenSubtitles)`), `empty_senses_filled` (how many of
+> the 121 empty-gloss senses `ai_sense_fill.tsv` repaired) and `examples_ai` (how many
+> examples `ai_examples.py` added on top of the ru-Wiktionary harvest, folded into the
+> existing `examples` total).
 
 ### ConjugationForm — a single inflected verb form
 Generated **algorithmically** (Spanish conjugation rules + curated irregular tables) at dev time

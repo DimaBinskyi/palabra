@@ -50,6 +50,106 @@ exercised, because a simulator build is not signed.
 
 ---
 
+## 2026-08-19 — CEFR word levels: a course-like catalog channel
+
+**Decision:** the bundle grows from 2 920 textbook lemmas to bundle v3's ~9 000-lemma CEFR
+catalog (A1–C2), and the app gains a course-like channel where enabling a level **bypasses
+the Inbox** entirely — words from enabled levels flow straight into the paced FSRS
+introduction queue, ordered by global frequency across every enabled level. Full design:
+[`superpowers/specs/2026-08-17-cefr-word-levels-design.md`](superpowers/specs/2026-08-17-cefr-word-levels-design.md).
+Owner decision (grilled that session), 2026-08-17. Data pipeline (subsystem 1, this entry)
+is done; the app schema/UX (subsystems 2–3) are separate plans, not yet built.
+
+**The positioning shift, said out loud.** Every other word in this product enters SRS only
+after a triage decision in the Inbox — "quiet archive, not a course" has meant that since the
+brief. A CEFR catalog is a course by definition: ~9 000 words with a fixed level and a
+syllabus order. Rather than force catalog words through a triage step they do not need, the
+Inbox is bypassed for them on purpose — and that is not an exception to "nothing enters SRS
+without a decision", it is a restatement of it: **enabling a level IS the triage decision.**
+The user already decided, once, for the whole level; asking again per word would just be
+Inbox theatre. Capture from real life keeps the Inbox exactly as it was.
+
+**PCIC and KELLY — the obvious off-the-shelf CEFR word lists for Spanish — were deliberately
+not used.** Either would have attached a second licence to an artifact that is single-licence
+CC BY-SA 4.0 by construction ([`legal/BUNDLE_LICENSE.md`](legal/BUNDLE_LICENSE.md)); one file
+under two incompatible share-alike terms is not something anyone downstream could reason
+about. Levels are instead **self-produced**: an AI judgement per word, calibrated against
+frequency anchors from the OpenSubtitles-derived Hermit Dave *FrequencyWords* list
+(`freq_global`) — itself MIT-licensed (verified at retrieval, recorded in
+[`legal/FREQUENCYWORDS.md`](legal/FREQUENCYWORDS.md); CC BY-SA was expected going in, MIT is
+what it printed, and the difference turns out to be moot — only a derived rank and a
+word-selection decision cross into the bundle, never the corpus text). Owning the levels
+outright, rather than importing a licensed list, is what keeps the bundle single-licence.
+
+**`ai_fill_v3.tsv` is a separate file from `ai_fill.tsv`, not an extension of it.**
+`build_sqlite.py` feeds `ai_fill.tsv` into the frozen ranking pool — the 2 920 textbook
+lemmas whose positional ids everything already captured on a real device depends on.
+Appending new-lemma gap translations there would reshuffle ranks 1–2920 and trip the
+lemma-id gate the same rebuild exists to protect. `ai_fill_v3.tsv` feeds only the appended
+inventory (ids 2921+, ranked among themselves by `freq_global`), so the two pools stay
+separate at the file level, not just by convention.
+
+**`--no-ship` is a sequencing rule, not a flag of convenience.** `build_all.sh --no-ship`
+runs every stage and every gate and leaves the built v3 bundle in `$PALABRA_BUILD`, never
+copying it into `app/assets/`. Bundle v3 ships only atomically with subsystem 2's Task 1 —
+the app's `BundledDictionary.bundleVersion` / `supportedSchemaVersion` gate bump — because
+shipping v3 without that bump means a phone that already ran the app parses a
+`level NOT NULL` column the running code has never heard of, and bumping the gate without the
+new bundle means the app expects columns that are not there yet. Every run on this branch
+uses `--no-ship` until that atomic pairing happens.
+
+**War stories from getting the data right, in the order they were found:**
+
+- *The inventory form-leak class.* A handful of ru-Wiktionary entries describe a conjugated
+  FORM as if it were its own word — "es", "hay", "soy", "somos", "he" each gloss as "form of
+  ser/haber" — and would otherwise have entered the bundle as free-standing lemmas, stealing
+  frequency mass from `ser`/`haber`. Two independent mechanisms produce this, and
+  `inventory.py` corrects both: an entry whose ONLY part of speech is verb folds onto a
+  bundled verb instead of standing alone when michmech independently agrees
+  (`is_verb_only_entry`); and michmech's own list is internally ambiguous for some forms
+  ("ves" is listed under both `ve` and `ver`) and invents plausible-but-unattested regular
+  stems for irregular forms it cannot place ("era"/"eran" → a phantom infinitive "erar" that
+  is never itself used) — `resolve_michmech` prefers a candidate the bundle or ru-Wiktionary
+  already vouches for over file order. A regression guard in the self-test re-derives, for
+  every new lemma, whether its dominant contributing form was itself a michmech candidate for
+  an already-bundled lemma — checked against the RAW candidate list so the guard cannot mark
+  its own homework.
+
+- *The `LEAKED_FORMS` denylist.* Seven more words leaked past both mechanisms and were only
+  caught by `build_all.sh`'s verb-paradigm gate refusing to conjugate them (`conjugate.py`
+  correctly declines a non-infinitive): `comporta`/`porta`/`ofenda`/`dobla`/`salio` (inflected
+  forms with their own ru-Wiktionary headword entry), `buscarla` (the infinitive `buscar` plus
+  the clitic `la`), and `bienaventurado` (an adjective/participle ru-Wiktionary mis-tags as
+  verb-only). `bienaventurado` needed a second denylist check, on the RESOLVED lemma rather
+  than the surface form: the corpus never attests the bare word, only its plural
+  `bienaventuradas`/`bienaventurados`, which michmech folds onto the lemma through a different
+  string than the one the surface-form denylist blocks. Removing the six already-glossed words
+  from the fixed-size inventory freed six budget slots that the cut backfilled with six
+  unrelated, legitimate words (`bagre`, `buggy`, `glacial`, `grasiento`, `separador`,
+  `susceptible`); fixing `bienaventurado` properly then surfaced a seventh backfill,
+  `señuelo`. All seven are filled now, and the 21 AI-data rows the removed seven left
+  orphaned in `ai_levels.tsv` / `ai_tags.tsv` / `ai_examples.tsv` are pruned.
+
+- *Eight frozen non-conjugable exceptions.* Bundle v2 already shipped eight lemmas that are
+  not real infinitives — `fueron`, `hablando`, `vivido`, `comido`, `debe`, `hablado`, `serán`,
+  `ama` — each a participle or finite form the original OCR/extraction mis-lemmatized and
+  tagged `verb`. `conjugate.py` correctly refuses all eight, and `build_all.sh`'s
+  verb-paradigm gate carries an explicit, narrow, by-id exception list for exactly these — not
+  a blanket tolerance — because re-tagging them now would silently orphan whatever the owner
+  already captured on a real device under `(language, text, part_of_speech)`. Wrong but
+  frozen; not fixable from this script.
+
+- *The AI-generation protocol.* Each of the five committed TSVs was produced by one
+  generation subagent per 100-row batch, then one verification subagent re-checking every row
+  of that batch against the same prompt (falsos amigos, level off by 2+ bands, missing or
+  misplaced «» spans, slugs outside the closed list); a row still disputed after that went to
+  a third vote (closed-set kinds — `levels`, `tags` — take the majority value; free-text kinds
+  have the third agent pick one of the two candidate rows verbatim rather than author new
+  text). 147 agents in total. The owner's spot-check accepted the resulting distribution:
+  A1=522 A2=1937 B1=4081 B2=1932 C1=442 C2=86.
+
+---
+
 ## 2026-08-14 — MVP built: what shipped, and every deviation from what was written
 
 **State:** the app builds and runs (verified on macOS: onboarding and the four-tab shell by
