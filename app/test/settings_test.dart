@@ -13,6 +13,7 @@ import 'package:palabra/src/data/capture_repository.dart';
 import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/seed/seed_importer.dart';
+import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/domain/speech/tts_service.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 import 'package:palabra/src/features/settings/attribution_screen.dart';
@@ -478,6 +479,34 @@ void main() {
       expect(await _hasLemma(db, 'escuela'), isFalse);
 
       await shutdown(tester);
+    });
+
+    test('enabled levels round-trip as a canonical CSV', () async {
+      final settings = SettingsRepository(db, clock: clock);
+      await settings.setEnabledLevels({'B1', 'A1'});
+
+      final row = await settings.read();
+      // Stored in curriculum order regardless of insertion order.
+      expect(row.enabledLevels, 'A1,B1');
+      expect(SettingsRepository.enabledLevelsOf(row), {'A1', 'B1'});
+    });
+
+    test('no levels enabled is the default and reads as an empty set', () async {
+      final settings = SettingsRepository(db, clock: clock);
+      final row = await settings.read();
+      expect(row.enabledLevels, '');
+      expect(SettingsRepository.enabledLevelsOf(row), isEmpty);
+    });
+
+    test('unknown level codes are dropped, not thrown on', () async {
+      final settings = SettingsRepository(db, clock: clock);
+      await settings.setEnabledLevels({'A1'});
+      // Simulate a newer build having written a code this one does not know.
+      await db.customStatement(
+        "UPDATE app_settings SET enabled_levels = 'A1,Z9'",
+      );
+      final row = await settings.read();
+      expect(SettingsRepository.enabledLevelsOf(row), {'A1'});
     });
   });
 

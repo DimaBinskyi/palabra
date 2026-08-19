@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../domain/conjugation/conjugation_paradigm.dart';
+import '../domain/level/cefr_level.dart';
 import '../domain/time/clock.dart';
 import 'db/app_database.dart';
 import 'db/tables.dart';
@@ -148,6 +149,35 @@ class SettingsRepository {
   /// the app can display.
   Future<void> setLastExportAt(int? value) =>
       _write(AppSettingsCompanion(lastExportAt: Value(value)));
+
+  /// Which catalog levels feed the introduction queue.
+  ///
+  /// Stored as a comma-separated list of CEFR codes in curriculum order —
+  /// canonical, so two saves of the same set are byte-identical and the
+  /// settings stream does not emit for a no-op toggle-and-back.
+  Future<void> setEnabledLevels(Set<String> levels) => _write(
+    AppSettingsCompanion(
+      enabledLevels: Value(
+        [
+          for (final level in cefrLevels)
+            if (levels.contains(level)) level,
+        ].join(','),
+      ),
+    ),
+  );
+
+  /// The stored level set. Unknown codes are dropped rather than thrown on —
+  /// the same rule as [conjugationFilterOf]: a code written by a newer build
+  /// is a level this build has no entry for, and losing one toggle is better
+  /// than refusing to boot.
+  static Set<String> enabledLevelsOf(AppSetting settings) {
+    final stored = settings.enabledLevels.trim();
+    if (stored.isEmpty) return const {};
+    return {
+      for (final code in stored.split(','))
+        if (cefrLevels.contains(code.trim())) code.trim(),
+    };
+  }
 
   Future<void> _write(AppSettingsCompanion changes) async {
     await ensureRow();
