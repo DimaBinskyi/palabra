@@ -15,6 +15,7 @@ import '../../theme/palabra_typography.dart';
 import '../../ui/palabra_empty_state.dart';
 import '../../ui/palabra_messenger.dart';
 import '../../ui/palabra_scaffold.dart';
+import '../vocabulary/study_all_meanings_sheet.dart';
 import 'bulk_promote_sheet.dart';
 import 'inbox_row.dart';
 
@@ -416,6 +417,42 @@ class InboxScreenState extends State<InboxScreen> {
     );
   }
 
+  /// «Учить все значения» over the selection — the selected words AND every
+  /// other meaning they carry, through the confirm sheet.
+  ///
+  /// Same shape as [_triageAll]: no optimistic removal, because the sheet can
+  /// be cancelled, partly rejected by the guard, or undone from inside — and
+  /// re-reading the ids afterwards removes every question about what moved.
+  Future<void> _studyAllMeanings(List<String> unitIds) async {
+    final services = _services;
+    if (services == null || _busy || unitIds.isEmpty) return;
+
+    final lemmaIds = await services.triage.lemmaIdsForUnits(unitIds);
+    if (!mounted || lemmaIds.isEmpty) return;
+
+    final result = await StudyAllMeaningsSheet.show(
+      context,
+      lemmaIds: lemmaIds,
+    );
+    if (!mounted) return;
+
+    await _load();
+    if (!mounted) return;
+
+    if (result == null) return;
+    if (result.failed) {
+      PalabraMessenger.show(context, _l10n.inboxWriteFailed);
+      return;
+    }
+    final action = result.action!;
+    final units = action.unitCount;
+    PalabraMessenger.undo(
+      context,
+      _l10n.studyAllDone(_l10n.sensesCount(units)),
+      onUndo: () => unawaited(_undo(action)),
+    );
+  }
+
   // --- selection ------------------------------------------------------------
 
   void _onRowTap(InboxEntry entry) {
@@ -562,7 +599,7 @@ class InboxScreenState extends State<InboxScreen> {
               onPressed: () => setState(_exitSelectionState),
             )
           : null,
-      actions: _selecting ? null : _actions(l10n),
+      actions: _selecting ? _selectionActions(l10n) : _actions(l10n),
       // Hidden while selecting: changing the filter under a selection would
       // silently drop rows out of it, and the bar below already owns the screen.
       bottom: _selecting ? null : _chips(context, l10n),
@@ -594,6 +631,18 @@ class InboxScreenState extends State<InboxScreen> {
     TextButton(
       onPressed: _ids.isEmpty || _busy ? null : _triageAll,
       child: Text(l10n.inboxTriageAll),
+    ),
+    const SizedBox(width: PalabraSpacing.sm),
+  ];
+
+  /// «Выбрать всё» — the whole visible list is already in memory as [_ids],
+  /// so select-all is a set union, not a query.
+  List<Widget> _selectionActions(AppLocalizations l10n) => [
+    TextButton(
+      onPressed: _selected.length == _ids.length
+          ? null
+          : () => setState(() => _selected.addAll(_ids)),
+      child: Text(l10n.actionSelectAll),
     ),
     const SizedBox(width: PalabraSpacing.sm),
   ];
@@ -866,6 +915,16 @@ class InboxScreenState extends State<InboxScreen> {
               TextButton(
                 onPressed: _busy ? null : () => unawaited(_dismiss(ids)),
                 child: Text(l10n.inboxDismissSelected(ids.length)),
+              ),
+              TextButton(
+                // The superset action: the selected units AND their sibling
+                // meanings. «В словарь» above keeps its one-sense semantics —
+                // promoting exactly what was captured is the deliberate
+                // default this button is the exception to.
+                onPressed: _busy
+                    ? null
+                    : () => unawaited(_studyAllMeanings(ids)),
+                child: Text(l10n.studyAllSelected(ids.length)),
               ),
             ],
           ),

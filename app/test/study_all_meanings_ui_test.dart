@@ -10,6 +10,7 @@ import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/domain/speech/tts_service.dart';
 import 'package:palabra/src/domain/time/clock.dart';
+import 'package:palabra/src/features/inbox/inbox_screen.dart';
 import 'package:palabra/src/features/vocabulary/dictionary_screen.dart';
 import 'package:palabra/src/features/vocabulary/study_all_meanings_sheet.dart';
 import 'package:palabra/src/features/vocabulary/word_card_screen.dart';
@@ -277,6 +278,50 @@ void main() {
 
       expect(find.text(l10n.dictionarySelectionGone), findsOneWidget);
       expect(find.text(l10n.studyAllSelected(1)), findsNothing);
+
+      await shutdown(tester);
+    });
+  });
+
+  group('inbox', () {
+    testWidgets('third bar button studies selected words with all meanings', (
+      tester,
+    ) async {
+      final hablar = await capture('hablar'); // sits in the Инбокс
+
+      await pump(tester, const InboxScreen());
+      await pumpFrames(tester);
+
+      await tester.longPress(find.text('hablar'));
+      await pumpFrames(tester, frames: 3);
+
+      // Select-all appears in the app bar during selection.
+      expect(find.text(l10n.actionSelectAll), findsOneWidget);
+      // The third button, next to «В словарь (1)» and «Убрать (1)».
+      expect(find.text(l10n.inboxPromoteSelected(1)), findsOneWidget);
+      expect(find.text(l10n.studyAllSelected(1)), findsOneWidget);
+
+      await tester.tap(find.text(l10n.studyAllSelected(1)));
+      await pumpFrames(tester);
+
+      expect(find.byType(StudyAllMeaningsSheet), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(StudyAllMeaningsSheet),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      await pumpFrames(tester);
+      await tester.tap(find.text(l10n.actionDone));
+      await pumpFrames(tester);
+
+      final units = await senseUnitsOf(hablar.lemmaId);
+      expect(units.length, greaterThan(1));
+      for (final unit in units) {
+        expect(unit.status, UnitStatus.active);
+      }
+      // The word left the Инбокс: its row is gone after the reload.
+      expect(find.text('hablar'), findsNothing);
 
       await shutdown(tester);
     });
