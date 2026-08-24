@@ -50,6 +50,19 @@ exercised, because a simulator build is not signed.
 
 ---
 
+## 2026-08-24 — «Учить все значения»: a second deliberate Inbox bypass
+
+**Decision:** Selecting words (Инбокс, «Словарь» or the word card) and confirming «Учить все
+значения» creates a learning unit for every usable meaning DIRECTLY active — the level-import
+exception extended to a user gesture, because the selection plus the confirm sheet IS the
+triage decision the Inbox exists to collect. Two sub-decisions are the owner's own: suspended
+meanings are RESUMED by the batch (chosen against the recommendation to leave them parked —
+undo restores them to suspended exactly), and gloss-less senses are skipped silently, because
+no exercise can ask about them. Full spec and rationale:
+[`superpowers/plans/2026-08-24-study-all-meanings.md`](superpowers/plans/2026-08-24-study-all-meanings.md).
+
+---
+
 ## 2026-08-19 — CEFR word levels: a course-like catalog channel
 
 **Decision:** the bundle grows from 2 920 textbook lemmas to bundle v3's ~9 000-lemma CEFR

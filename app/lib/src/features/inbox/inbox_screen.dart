@@ -463,7 +463,10 @@ class InboxScreenState extends State<InboxScreen> {
 
     if (result == null) return;
     if (result.failed) {
-      PalabraMessenger.show(context, _l10n.inboxWriteFailed);
+      PalabraMessenger.show(
+        context,
+        result.readFailed ? _l10n.dictionaryReadFailed : _l10n.inboxWriteFailed,
+      );
       return;
     }
     final action = result.action!;

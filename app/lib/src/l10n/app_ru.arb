@@ -304,7 +304,7 @@
   },
   "studyAllSelected": "Учить все значения ({count})",
   "@studyAllSelected": {
-    "description": "Selection-bar action on the Инбокс and «Словарь», and the sheet's confirm. `count` is selected WORDS, not meanings — the honest meanings number is the sheet's job to state.",
+    "description": "Selection-bar action on the Инбокс and «Словарь», and the sheet's confirm. `count` is how many rows are selected — words in «Словарь», units in the Инбокс; the sheet's plan line states the honest words-and-meanings numbers.",
     "placeholders": {
       "count": {"type": "int"}
     }
@@ -337,6 +337,7 @@
   },
   "dictionarySelectionGone": "Выбранные слова уже не в списке",
   "dictionaryReadFailed": "Не удалось прочитать список слов",
+  "dictionaryWriteFailed": "Не удалось сохранить",
   "wordCardAllSensesActive": "{senses} — в словаре",
   "@wordCardAllSensesActive": {
     "description": "Undo snackbar after the word card's «Учить все значения». `senses` is a pluralised phrase from sensesCount.",

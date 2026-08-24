@@ -432,6 +432,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get dictionaryReadFailed => 'Не удалось прочитать список слов';
 
   @override
+  String get dictionaryWriteFailed => 'Не удалось сохранить';
+
+  @override
   String wordCardAllSensesActive(String senses) {
     return '$senses — в словаре';
   }

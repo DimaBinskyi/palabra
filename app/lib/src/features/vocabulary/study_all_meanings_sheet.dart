@@ -64,19 +64,37 @@ class StudyAllMeaningsSheet extends StatefulWidget {
 
 /// How the sheet ended.
 ///
-/// A cancelled sheet and a failed write are both "no action to undo", but only
-/// one of them owes the user a sentence — same type shape as
-/// `BulkPromoteResult`.
+/// A cancelled sheet, a failed read and a failed write are all "no action to
+/// undo", but the two failures each owe the user a sentence — and a
+/// DIFFERENT one, because a failed read means nothing was attempted yet, and
+/// announcing it as a failed write would be false. Same type shape as
+/// `BulkPromoteResult`, split in two.
 @immutable
 class StudyAllMeaningsResult {
   const StudyAllMeaningsResult.promoted(PromoteAction this.action)
-    : failed = false;
-  const StudyAllMeaningsResult.failed() : action = null, failed = true;
+    : readFailed = false,
+      writeFailed = false;
 
-  /// The one undo entry for the whole gesture. Null only when [failed].
+  /// The plan/settings read threw before anything was attempted — nothing
+  /// was written, and the message the caller shows must not claim otherwise.
+  const StudyAllMeaningsResult.readFailed()
+    : action = null,
+      readFailed = true,
+      writeFailed = false;
+
+  /// The write itself threw. One transaction, so nothing partial stands.
+  const StudyAllMeaningsResult.writeFailed()
+    : action = null,
+      readFailed = false,
+      writeFailed = true;
+
+  /// The one undo entry for the whole gesture. Null unless promoted.
   final PromoteAction? action;
 
-  final bool failed;
+  final bool readFailed;
+  final bool writeFailed;
+
+  bool get failed => readFailed || writeFailed;
 }
 
 class _StudyAllMeaningsSheetState extends State<StudyAllMeaningsSheet> {
@@ -131,7 +149,7 @@ class _StudyAllMeaningsSheetState extends State<StudyAllMeaningsSheet> {
       // `mounted` survives the exit animation; popping then would pop the
       // CALLER's route. Only a sheet that is still current may pop itself.
       if (ModalRoute.of(context)?.isCurrent != true) return;
-      Navigator.of(context).pop(const StudyAllMeaningsResult.failed());
+      Navigator.of(context).pop(const StudyAllMeaningsResult.readFailed());
     }
   }
 
@@ -175,7 +193,7 @@ class _StudyAllMeaningsSheetState extends State<StudyAllMeaningsSheet> {
     } catch (error, stack) {
       ErrorLog.installed?.record(error, stack, context: 'study all meanings');
       if (!mounted) return;
-      Navigator.of(context).pop(const StudyAllMeaningsResult.failed());
+      Navigator.of(context).pop(const StudyAllMeaningsResult.writeFailed());
     }
   }
 

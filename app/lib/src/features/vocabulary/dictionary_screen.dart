@@ -542,12 +542,19 @@ class _CollectionListState extends State<_CollectionList> {
 
     final result = await StudyAllMeaningsSheet.show(context, lemmaIds: ordered);
     if (!mounted) return;
-    setState(_exitSelectionState);
+    // Backing out (or a failed attempt) keeps the selection: it is still the
+    // user's, and re-selecting 400 words to retry would be the punishment.
     if (result == null) return;
     if (result.failed) {
-      PalabraMessenger.show(context, l10n.inboxWriteFailed);
+      PalabraMessenger.show(
+        context,
+        result.readFailed
+            ? l10n.dictionaryReadFailed
+            : l10n.dictionaryWriteFailed,
+      );
       return;
     }
+    setState(_exitSelectionState);
     final action = result.action!;
     PalabraMessenger.undo(
       context,

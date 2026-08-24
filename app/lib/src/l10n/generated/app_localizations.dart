@@ -574,7 +574,7 @@ abstract class AppLocalizations {
   /// **'Учить все значения'**
   String get studyAllTitle;
 
-  /// Selection-bar action on the Инбокс and «Словарь», and the sheet's confirm. `count` is selected WORDS, not meanings — the honest meanings number is the sheet's job to state.
+  /// Selection-bar action on the Инбокс and «Словарь», and the sheet's confirm. `count` is how many rows are selected — words in «Словарь», units in the Инбокс; the sheet's plan line states the honest words-and-meanings numbers.
   ///
   /// In ru, this message translates to:
   /// **'Учить все значения ({count})'**
@@ -615,6 +615,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось прочитать список слов'**
   String get dictionaryReadFailed;
+
+  /// No description provided for @dictionaryWriteFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить'**
+  String get dictionaryWriteFailed;
 
   /// Undo snackbar after the word card's «Учить все значения». `senses` is a pluralised phrase from sensesCount.
   ///

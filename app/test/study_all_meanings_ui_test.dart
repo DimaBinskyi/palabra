@@ -281,6 +281,75 @@ void main() {
 
       await shutdown(tester);
     });
+
+    testWidgets('the sheet says so when every meaning is already studied', (
+      tester,
+    ) async {
+      final hablar = await capture('hablar');
+      await services.promotion.promoteAllMeanings([hablar.lemmaId]);
+
+      await pump(tester, const DictionaryScreen());
+      await pumpFrames(tester);
+      await tester.longPress(find.text('hablar'));
+      await pumpFrames(tester, frames: 3);
+      await tester.tap(find.text(l10n.studyAllSelected(1)));
+      await pumpFrames(tester);
+
+      expect(find.text(l10n.studyAllNothingNew), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(StudyAllMeaningsSheet),
+          matching: find.byType(FilledButton),
+        ),
+        findsNothing,
+        reason: 'a confirm the user could tap for nothing',
+      );
+      expect(find.text(l10n.actionClose), findsOneWidget);
+
+      await shutdown(tester);
+    });
+
+    testWidgets('the pace slider paces this very batch', (tester) async {
+      final hablar = await capture('hablar');
+      await services.promotion.promote([hablar.learningUnitId]);
+
+      await pump(tester, const DictionaryScreen());
+      await pumpFrames(tester);
+      await tester.longPress(find.text('hablar'));
+      await pumpFrames(tester, frames: 3);
+      await tester.tap(find.text(l10n.studyAllSelected(1)));
+      await pumpFrames(tester);
+
+      // Full-width drag left pins the slider to its minimum (5/day).
+      await tester.drag(find.byType(Slider), const Offset(-500, 0));
+      await pumpFrames(tester, frames: 2);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(StudyAllMeaningsSheet),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      await pumpFrames(tester);
+      await tester.tap(find.text(l10n.actionDone));
+      await pumpFrames(tester);
+
+      final written = await services.settings.read();
+      expect(
+        written.dailyNewUnitLimit,
+        5,
+        reason: 'the slider must be written before the promotion',
+      );
+      final units = await senseUnitsOf(hablar.lemmaId);
+      final introduced = units.where((u) => u.dueAt != null).length;
+      final days = units.map((u) => u.dueAt).toSet().length;
+      expect(
+        days,
+        (introduced + 4) ~/ 5,
+        reason: 'slots must spread at the pace this sheet just wrote',
+      );
+
+      await shutdown(tester);
+    });
   });
 
   group('inbox', () {
