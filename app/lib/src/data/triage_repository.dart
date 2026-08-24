@@ -163,6 +163,39 @@ class TriageRepository {
     });
   }
 
+  /// The distinct lemmas behind [unitIds], in the order the ids were given.
+  ///
+  /// The selection bar's «Учить все значения» hands unit ids over in DISPLAY
+  /// order, and that order has to survive into the introduction slots the
+  /// same way it does for a plain promotion. Units that resolve to no lemma —
+  /// a phrase, a removed target — are skipped: a phrase has no senses to
+  /// take up.
+  Future<List<String>> lemmaIdsForUnits(List<String> unitIds) async {
+    if (unitIds.isEmpty) return const [];
+    final u = _db.learningUnits;
+    final query = _db.select(u).join([
+      innerJoin(
+        _db.senses,
+        _db.senses.id.equalsExp(u.senseId) & alive(_db.senses),
+      ),
+      innerJoin(
+        _db.lemmas,
+        _db.lemmas.id.equalsExp(_db.senses.lemmaId) & alive(_db.lemmas),
+      ),
+    ])..where(alive(u) & u.id.isIn(unitIds));
+
+    final byUnit = <String, String>{};
+    for (final row in await query.get()) {
+      byUnit[row.readTable(u).id] = row.readTable(_db.lemmas).id;
+    }
+
+    final seen = <String>{};
+    return [
+      for (final id in unitIds)
+        if (byUnit[id] case final lemmaId? when seen.add(lemmaId)) lemmaId,
+    ];
+  }
+
   /// The four left joins every inbox read shares.
   ///
   /// `alive` sits in the ON clause rather than the WHERE, so a removed target

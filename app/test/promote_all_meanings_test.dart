@@ -6,6 +6,7 @@ import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/queries.dart';
 import 'package:palabra/src/data/settings_repository.dart';
+import 'package:palabra/src/data/triage_repository.dart';
 import 'package:palabra/src/domain/enrichment/local_dictionary_provider.dart';
 import 'package:palabra/src/domain/promotion/promotion_service.dart';
 import 'package:palabra/src/domain/text/gloss_text.dart';
@@ -315,6 +316,24 @@ void main() {
         expect(action.createdUnitIds, hasLength(usable.length - 1));
       },
     );
+  });
+
+  group('lemmaIdsForUnits', () {
+    test('maps unit ids to distinct lemma ids in the given order', () async {
+      final casa = await captureWord('casa');
+      final hablar = await captureWord('hablar');
+      final triage = TriageRepository(db);
+
+      final ids = await triage.lemmaIdsForUnits([
+        hablar.learningUnitId,
+        casa.learningUnitId,
+        hablar.learningUnitId, // duplicate must collapse
+        'no-such-unit', // and garbage must be skipped
+      ]);
+
+      expect(ids, [hablar.lemmaId, casa.lemmaId]);
+      expect(await triage.lemmaIdsForUnits([]), isEmpty);
+    });
   });
 
   group('the isolate runner', () {
