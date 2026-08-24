@@ -65,6 +65,9 @@ void main() {
   Future<LearningUnit> unit(String id) =>
       (db.select(db.learningUnits)..where((u) => u.id.equals(id))).getSingle();
 
+  Future<List<LearningUnit>> unitsIn(List<String> ids) =>
+      (db.select(db.learningUnits)..where((u) => u.id.isIn(ids))).get();
+
   Future<List<Sense>> sensesOf(String lemmaId) =>
       (db.select(db.senses)
             ..where((s) => s.lemmaId.equals(lemmaId))
@@ -265,6 +268,84 @@ void main() {
       expect(restored.dueAt, isNull);
       // Verbatim, not re-stamped — an undone action leaves no trace.
       expect(restored.updatedAt, inboxBefore.updatedAt);
+    });
+
+    test(
+      'a studied revived unit keeps its own schedule, off the slot count',
+      () async {
+        // hablar, not casa: this needs a revived STUDIED unit sitting next to
+        // freshly-created ones in the same batch, and casa has only one sense
+        // in the bundle — there is nothing left to introduce alongside it.
+        final hablar = await captureWord('hablar');
+        await promotion.promote([hablar.learningUnitId]);
+        // Simulates a card FSRS has actually graded: `reps > 0` takes it out
+        // of `_needsSlot`, and a `dueAt` far in the future is what a mature
+        // card legitimately has.
+        final farOut = clock.nowMs() + 90 * kMsPerDay;
+        await (db.update(
+          db.learningUnits,
+        )..where((u) => u.id.equals(hablar.learningUnitId))).write(
+          LearningUnitsCompanion(
+            reps: const Value(9),
+            fsrsState: const Value(FsrsState.review),
+            dueAt: Value(farOut),
+          ),
+        );
+        await promotion.dismiss([hablar.learningUnitId]);
+        final usable = [
+          for (final s in await sensesOf(hablar.lemmaId))
+            if (!GlossText.isEmpty(s.gloss)) s,
+        ];
+
+        final action = await promotion.promoteAllMeanings([hablar.lemmaId]);
+
+        final revived = await unit(hablar.learningUnitId);
+        expect(revived.status, UnitStatus.active);
+        expect(
+          revived.dueAt,
+          farOut,
+          reason: 'a studied card keeps its own schedule, not a fresh slot',
+        );
+        // The range the confirm sheet quotes is the INTRODUCTION pace, never
+        // the far-out date a revived studied card keeps — with the default
+        // limit of 10/day every other sense is a fresh introduction landing
+        // on day 0.
+        expect(action.firstDueAt, dayStart);
+        expect(action.lastDueAt, dayStart);
+        expect(action.createdUnitIds, hasLength(usable.length - 1));
+      },
+    );
+  });
+
+  group('the isolate runner', () {
+    test('undoes through the same service after running off-thread', () async {
+      // Mirrors promotion_service_test's isolate group: `computeWithDatabase`
+      // works against `AppDatabase.memory()` the same way here, and the only
+      // thing the threshold changes is where the transaction runs.
+      final viaIsolate = PromotionService(
+        db,
+        clock: clock,
+        settings: settings,
+        isolateThreshold: 1,
+      );
+      final hablar = await captureWord('hablar');
+      final usable = [
+        for (final s in await sensesOf(hablar.lemmaId))
+          if (!GlossText.isEmpty(s.gloss)) s,
+      ];
+
+      final action = await viaIsolate.promoteAllMeanings([hablar.lemmaId]);
+
+      final units = await senseUnitsOf(hablar.lemmaId);
+      expect(units, hasLength(usable.length));
+      for (final u in units) {
+        expect(u.status, UnitStatus.active);
+      }
+
+      await viaIsolate.undo(action);
+
+      expect(await unitsIn(action.createdUnitIds), isEmpty);
+      expect((await unit(hablar.learningUnitId)).status, UnitStatus.inbox);
     });
   });
 }

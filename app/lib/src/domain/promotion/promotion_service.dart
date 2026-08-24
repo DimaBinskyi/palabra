@@ -140,6 +140,7 @@ class PromotionService {
     // The unit count is unknowable from lemma ids alone, and the isolate
     // decision needs it — one cheap read before the write.
     final planned = await planAllMeanings(ids);
+    if (planned == 0) return const PromoteAction(before: []);
     final settings = await _settings.read();
     final request = AllMeaningsRequest(
       lemmaIds: ids,
@@ -256,6 +257,9 @@ class PromotionService {
   }
 
   /// The read half of «Учить все значения», shared by plan and write.
+  ///
+  /// Unlike the other `...In` statics it opens NO transaction — it is a read,
+  /// safe to call from anywhere.
   static Future<int> planAllMeaningsIn(
     AppDatabase db,
     List<String> lemmaIds,
@@ -279,12 +283,8 @@ class PromotionService {
       var introductions = 0;
       for (final target in targets) {
         final unit = target.unit;
-        if (unit == null) {
-          introductions++;
-        } else {
-          before.add(UnitSnapshot.of(unit));
-          if (_isUnstudied(unit)) introductions++;
-        }
+        if (unit != null) before.add(UnitSnapshot.of(unit));
+        if (_needsSlot(target)) introductions++;
       }
 
       final slots = await IntroductionScheduler(db).reserve(
@@ -297,7 +297,6 @@ class PromotionService {
       const uuid = Uuid();
       var slot = 0;
       final createdIds = <String>[];
-      final dueAts = <int>[];
 
       await db.batch((batch) {
         for (final target in targets) {
@@ -305,8 +304,6 @@ class PromotionService {
           if (unit == null) {
             final id = uuid.v4();
             createdIds.add(id);
-            final dueAt = slots[slot++];
-            dueAts.add(dueAt);
             batch.insert(
               db.learningUnits,
               LearningUnitsCompanion.insert(
@@ -318,7 +315,7 @@ class PromotionService {
                 // sibling meaning taken up from the word card gets none
                 // either.
                 status: UnitStatus.active,
-                dueAt: Value(dueAt),
+                dueAt: Value(slots[slot++]),
                 createdAt: request.nowMs,
                 updatedAt: request.nowMs,
               ),
@@ -326,12 +323,11 @@ class PromotionService {
             continue;
           }
 
-          final dueAt = _isUnstudied(unit)
+          final dueAt = _needsSlot(target)
               ? slots[slot++]
               // A resumed unit keeps its memory and comes back NOW — same
               // sentence as [promoteIn].
               : math.max(unit.dueAt ?? request.nowMs, request.nowMs);
-          dueAts.add(dueAt);
           batch.update(
             db.learningUnits,
             LearningUnitsCompanion(
@@ -352,11 +348,22 @@ class PromotionService {
       return PromoteAction(
         before: before,
         createdUnitIds: createdIds,
-        firstDueAt: dueAts.reduce(math.min),
-        lastDueAt: dueAts.reduce(math.max),
+        // The introduction range, never a resumed card's own review date: a
+        // revived mature unit keeps a dueAt that can sit months out, and the
+        // confirm sheet quotes these two values as the PACE of this gesture.
+        firstDueAt: slots.isEmpty ? request.nowMs : slots.first,
+        lastDueAt: slots.isEmpty ? request.nowMs : slots.last,
       );
     });
   }
+
+  /// True when this target consumes one of the reserved introduction slots.
+  ///
+  /// The slot-counting loop and the write loop MUST agree on this predicate —
+  /// they index into the same `slots` list, and a disagreement is either a
+  /// RangeError mid-batch or a slot handed to the wrong unit.
+  static bool _needsSlot(_MeaningTarget target) =>
+      target.unit == null || _isUnstudied(target.unit!);
 
   /// Resolves [lemmaIds] to the senses the batch will act on, in slot order.
   ///
@@ -379,7 +386,12 @@ class PromotionService {
       leftOuterJoin(u, u.senseId.equalsExp(s.id)),
     ])..where(alive(s) & s.lemmaId.isIn(lemmaIds))).get();
 
-    final position = {for (var i = 0; i < lemmaIds.length; i++) lemmaIds[i]: i};
+    // First-wins: a caller that lists the same lemma twice must not let the
+    // second occurrence bump it later in the introduction order.
+    final position = <String, int>{};
+    for (var i = 0; i < lemmaIds.length; i++) {
+      position.putIfAbsent(lemmaIds[i], () => i);
+    }
     final targets = <_MeaningTarget>[];
     for (final row in rows) {
       final sense = row.readTable(s);

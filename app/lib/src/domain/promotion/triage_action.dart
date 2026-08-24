@@ -95,15 +95,18 @@ sealed class TriageAction {
 
   /// Units this action brought into existence, which undo HARD-deletes.
   ///
-  /// Only the promotion cascade fills this. A tombstone for a row that is
-  /// seconds old, has no review history and was never seen by the user is
-  /// noise in every query that has to step over it forever.
+  /// `promoteAllMeanings` fills this — a sense with no unit yet is created
+  /// directly active. A tombstone for a row that is seconds old, has no
+  /// review history and was never seen by the user is noise in every query
+  /// that has to step over it forever.
   final List<String> createdUnitIds;
 
   /// True when the guard rejected everything and there is nothing to undo.
   bool get isEmpty => before.isEmpty && createdUnitIds.isEmpty;
 
-  int get unitCount => before.length;
+  /// The honest size of the gesture: rows changed plus rows brought into
+  /// existence. `before` alone undercounts the one verb that creates units.
+  int get unitCount => before.length + createdUnitIds.length;
 }
 
 /// An action that puts units (back) into the review rotation, and therefore
@@ -160,7 +163,7 @@ final class PromoteAction extends SchedulingAction {
   @override
   String toString() =>
       'PromoteAction(${before.length} units, '
-      '${createdUnitIds.length} forms, last due $lastDueOn)';
+      '${createdUnitIds.length} created, last due $lastDueOn)';
 }
 
 /// «Вернуть в повторение» — a suspended unit resumes.
