@@ -168,8 +168,9 @@ class TriageRepository {
   /// The selection bar's «Учить все значения» hands unit ids over in DISPLAY
   /// order, and that order has to survive into the introduction slots the
   /// same way it does for a plain promotion. Units that resolve to no lemma —
-  /// a phrase, a removed target — are skipped: a phrase has no senses to
-  /// take up.
+  /// a phrase, a conjugation-form unit (the inner join to `senses` drops it,
+  /// though it cannot reach the Инбокс today), a removed target — are
+  /// skipped: none of them has senses to take up.
   Future<List<String>> lemmaIdsForUnits(List<String> unitIds) async {
     if (unitIds.isEmpty) return const [];
     final u = _db.learningUnits;

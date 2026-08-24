@@ -104,31 +104,27 @@ class VocabularyRepository {
     final u = _db.learningUnits;
     final l = _db.lemmas;
 
-    final rawNeedle = search == null ? '' : _likeNeedle(search);
-    final needle = rawNeedle.isEmpty ? null : rawNeedle;
+    final query = search?.trim() ?? '';
+    String? needle;
+    if (query.isNotEmpty) {
+      needle = _likeNeedle(query);
+      // Mirrors [search]: a query that strips to nothing matches nothing, and
+      // «Выбрать всё» over a list showing nothing must select nothing —
+      // treating it as "no search" would grab the entire collection instead.
+      if (needle.isEmpty) return const [];
+    }
     final effectiveSort = needle == null ? sort : VocabularySort.frequency;
 
     final key = _groupKey();
-    final maxLapses = u.lapses.max();
-    final lastTouchedAt = u.createdAt.max();
-    final rank = coalesce([l.frequencyRank, const Constant(_unranked)]);
 
-    final query = _db.selectOnly(u)
+    final rows = _db.selectOnly(u)
       ..join(_targetJoins())
-      ..addColumns([key, l.id, maxLapses, lastTouchedAt])
+      ..addColumns([l.id])
       ..where(_inCollection(u) & _whereFor(filter, needle) & l.id.isNotNull())
       ..groupBy([key], having: _havingFor(filter))
-      ..orderBy(switch (effectiveSort) {
-        VocabularySort.alphabetical => [OrderingTerm.asc(l.wordFolded)],
-        VocabularySort.recent => [OrderingTerm.desc(lastTouchedAt)],
-        VocabularySort.frequency => [OrderingTerm.asc(rank)],
-        VocabularySort.difficulty => [
-          OrderingTerm.desc(maxLapses),
-          OrderingTerm.desc(lastTouchedAt),
-        ],
-      });
+      ..orderBy(_sortTerms(effectiveSort));
 
-    return [for (final row in await query.get()) row.read(l.id)!];
+    return [for (final row in await rows.get()) row.read(l.id)!];
   }
 
   /// How many words the collection holds, for «СЛОВАРЬ — 340 слов».
@@ -428,6 +424,29 @@ class VocabularyRepository {
   Expression<bool> _inCollection($LearningUnitsTable u) =>
       inDictionary(u) | isSuspended(u);
 
+  /// The one definition of what each [VocabularySort] means, shared by
+  /// [_entries] and [collectionLemmaIds] — «Выбрать всё» must select in
+  /// exactly the order the list shows, and two hand-maintained copies of
+  /// this switch is how they would come to differ.
+  List<OrderingTerm> _sortTerms(VocabularySort sort) {
+    final u = _db.learningUnits;
+    final l = _db.lemmas;
+    final rank = coalesce([l.frequencyRank, const Constant(_unranked)]);
+    final lastTouchedAt = u.createdAt.max();
+    final maxLapses = u.lapses.max();
+    return switch (sort) {
+      // Folded, so «árbol» files under A with «arbol» rather than after Z —
+      // SQLite's own collation would put every accented headword at the end.
+      VocabularySort.alphabetical => [OrderingTerm.asc(l.wordFolded)],
+      VocabularySort.recent => [OrderingTerm.desc(lastTouchedAt)],
+      VocabularySort.frequency => [OrderingTerm.asc(rank)],
+      VocabularySort.difficulty => [
+        OrderingTerm.desc(maxLapses),
+        OrderingTerm.desc(lastTouchedAt),
+      ],
+    };
+  }
+
   Future<List<VocabularyEntry>> _entries({
     required VocabularyFilter filter,
     required VocabularySort sort,
@@ -446,7 +465,6 @@ class VocabularyRepository {
     final dueCount = u.id.count(filter: dueBy(u, _dueBoundMs()));
     final maxLapses = u.lapses.max();
     final lastTouchedAt = u.createdAt.max();
-    final rank = coalesce([l.frequencyRank, const Constant(_unranked)]);
 
     final query = _db.selectOnly(u)
       ..join(_targetJoins())
@@ -471,17 +489,7 @@ class VocabularyRepository {
       ])
       ..where(_inCollection(u) & _whereFor(filter, search))
       ..groupBy([key], having: _havingFor(filter))
-      ..orderBy(switch (sort) {
-        // Folded, so «árbol» files under A with «arbol» rather than after Z —
-        // SQLite's own collation would put every accented headword at the end.
-        VocabularySort.alphabetical => [OrderingTerm.asc(l.wordFolded)],
-        VocabularySort.recent => [OrderingTerm.desc(lastTouchedAt)],
-        VocabularySort.frequency => [OrderingTerm.asc(rank)],
-        VocabularySort.difficulty => [
-          OrderingTerm.desc(maxLapses),
-          OrderingTerm.desc(lastTouchedAt),
-        ],
-      })
+      ..orderBy(_sortTerms(sort))
       ..limit(limit, offset: offset);
 
     final rows = await query.get();

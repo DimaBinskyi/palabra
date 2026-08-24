@@ -335,6 +335,31 @@ void main() {
       expect(ids, [hablar.lemmaId, casa.lemmaId]);
       expect(await triage.lemmaIdsForUnits([]), isEmpty);
     });
+
+    test('collapses two units of the same lemma to one id', () async {
+      final enrichment = (await provider.lookup(
+        'hablar',
+        lang: 'es',
+        glossLang: 'ru',
+      ))!;
+      final first = await capture.captureSense(
+        enrichment: enrichment,
+        sense: enrichment.senses[0],
+      );
+      final second = await capture.captureSense(
+        enrichment: enrichment,
+        sense: enrichment.senses[1],
+      );
+      final triage = TriageRepository(db);
+
+      expect(
+        await triage.lemmaIdsForUnits([
+          first.learningUnitId,
+          second.learningUnitId,
+        ]),
+        [first.lemmaId],
+      );
+    });
   });
 
   group('collectionLemmaIds', () {
@@ -383,6 +408,27 @@ void main() {
 
       final byWord = await vocabulary.collectionLemmaIds(search: 'habl');
       expect(byWord, [hablar.lemmaId]);
+
+      expect(
+        await vocabulary.collectionLemmaIds(search: '%%%'),
+        isEmpty,
+        reason: 'the visible list shows nothing for a stripped-empty query',
+      );
+      expect(
+        await vocabulary.collectionLemmaIds(
+          filter: VocabularyFilter.verbs,
+          search: 'habl',
+        ),
+        [hablar.lemmaId],
+      );
+      expect(
+        await vocabulary.collectionLemmaIds(
+          filter: VocabularyFilter.verbs,
+          search: 'mes',
+        ),
+        isEmpty,
+        reason: 'mesa matches the search but is not a verb',
+      );
     });
   });
 
