@@ -165,9 +165,6 @@ class _WordCardScreenState extends State<WordCardScreen> {
     final action = await services.promotion.promoteAllMeanings([card.lemma.id]);
     if (!mounted || action.isEmpty) return;
     final l10n = AppLocalizations.of(context);
-    // Deliberate deviation from the plan text: `PromoteAction.unitCount` is a
-    // reviewed getter for exactly this sum (before.length + created.length),
-    // landed after this task's plan was written.
     final units = action.unitCount;
     PalabraMessenger.undo(
       context,
