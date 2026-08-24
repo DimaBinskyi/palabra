@@ -415,6 +415,13 @@ void main() {
         reason: 'the visible list shows nothing for a stripped-empty query',
       );
       expect(
+        (await vocabulary.collectionLemmaIds(search: '   ')).toSet(),
+        {hablar.lemmaId, mesa.lemmaId},
+        reason:
+            'the screen trims and browses on a blank query — the user '
+            'is looking at the whole collection',
+      );
+      expect(
         await vocabulary.collectionLemmaIds(
           filter: VocabularyFilter.verbs,
           search: 'habl',

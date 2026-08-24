@@ -96,6 +96,13 @@ class VocabularyRepository {
   /// Order mirrors the visible list: [sort] when browsing, frequency when
   /// searching (the same rule [search] applies), because these ids become the
   /// introduction-slot order.
+  ///
+  /// A blank [search] means "no search", NOT "matches nothing": the screen
+  /// trims the query before storing it and BROWSES when the result is empty,
+  /// so a user who typed only spaces is looking at the whole collection —
+  /// and select-all must select what they see. Only a query that survives
+  /// the trim but strips to nothing (wildcards) selects nothing, because
+  /// that is the one case where the visible list itself is empty.
   Future<List<String>> collectionLemmaIds({
     VocabularyFilter filter = VocabularyFilter.all,
     VocabularySort sort = VocabularySort.recent,
