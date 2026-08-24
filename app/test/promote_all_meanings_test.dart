@@ -7,6 +7,7 @@ import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/queries.dart';
 import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/data/triage_repository.dart';
+import 'package:palabra/src/data/vocabulary_repository.dart';
 import 'package:palabra/src/domain/enrichment/local_dictionary_provider.dart';
 import 'package:palabra/src/domain/promotion/promotion_service.dart';
 import 'package:palabra/src/domain/text/gloss_text.dart';
@@ -333,6 +334,55 @@ void main() {
 
       expect(ids, [hablar.lemmaId, casa.lemmaId]);
       expect(await triage.lemmaIdsForUnits([]), isEmpty);
+    });
+  });
+
+  group('collectionLemmaIds', () {
+    test(
+      'returns collection lemmas in display order; inbox words excluded',
+      () async {
+        final vocabulary = VocabularyRepository(db, clock: clock);
+        final casa = await captureWord('casa'); // stays inbox — must NOT appear
+        final hablar = await captureWord('hablar');
+        await promotion.promote([hablar.learningUnitId]);
+        final mesa = await captureWord('mesa');
+        await promotion.promote([mesa.learningUnitId]);
+        await promotion.suspend([
+          mesa.learningUnitId,
+        ]); // suspended IS collection
+
+        final ids = await vocabulary.collectionLemmaIds();
+
+        expect(ids.toSet(), {hablar.lemmaId, mesa.lemmaId});
+        expect(ids, isNot(contains(casa.lemmaId)));
+        // «Выбрать всё» must select what the list SHOWS, in the order it shows.
+        // Alphabetical, not `recent`: the FixedClock stamps both captures with
+        // one instant, so the recent sort ties and its order is not a fact this
+        // test may rely on.
+        final sorted = await vocabulary.collectionLemmaIds(
+          sort: VocabularySort.alphabetical,
+        );
+        final entries = await vocabulary.browse(
+          sort: VocabularySort.alphabetical,
+        );
+        expect(sorted, [for (final e in entries) e.lemmaId]);
+      },
+    );
+
+    test('respects filter and search the way the visible list does', () async {
+      final vocabulary = VocabularyRepository(db, clock: clock);
+      final hablar = await captureWord('hablar'); // a verb
+      await promotion.promote([hablar.learningUnitId]);
+      final mesa = await captureWord('mesa'); // not a verb
+      await promotion.promote([mesa.learningUnitId]);
+
+      final verbs = await vocabulary.collectionLemmaIds(
+        filter: VocabularyFilter.verbs,
+      );
+      expect(verbs, [hablar.lemmaId]);
+
+      final byWord = await vocabulary.collectionLemmaIds(search: 'habl');
+      expect(byWord, [hablar.lemmaId]);
     });
   });
 

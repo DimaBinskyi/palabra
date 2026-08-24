@@ -84,6 +84,53 @@ class VocabularyRepository {
     );
   }
 
+  /// Every lemma «Выбрать всё» should select: the whole collection under the
+  /// CURRENT filter and search, as ids, in display order.
+  ///
+  /// Ids only and unpaged, deliberately: [browse] pages because rows are
+  /// expensive to hydrate, but "all matching words" is the one question
+  /// select-all asks, and answering it with the loaded page would make «всё»
+  /// silently mean «первые 50». Headless phrases are excluded — they have no
+  /// senses to take up.
+  ///
+  /// Order mirrors the visible list: [sort] when browsing, frequency when
+  /// searching (the same rule [search] applies), because these ids become the
+  /// introduction-slot order.
+  Future<List<String>> collectionLemmaIds({
+    VocabularyFilter filter = VocabularyFilter.all,
+    VocabularySort sort = VocabularySort.recent,
+    String? search,
+  }) async {
+    final u = _db.learningUnits;
+    final l = _db.lemmas;
+
+    final rawNeedle = search == null ? '' : _likeNeedle(search);
+    final needle = rawNeedle.isEmpty ? null : rawNeedle;
+    final effectiveSort = needle == null ? sort : VocabularySort.frequency;
+
+    final key = _groupKey();
+    final maxLapses = u.lapses.max();
+    final lastTouchedAt = u.createdAt.max();
+    final rank = coalesce([l.frequencyRank, const Constant(_unranked)]);
+
+    final query = _db.selectOnly(u)
+      ..join(_targetJoins())
+      ..addColumns([key, l.id, maxLapses, lastTouchedAt])
+      ..where(_inCollection(u) & _whereFor(filter, needle) & l.id.isNotNull())
+      ..groupBy([key], having: _havingFor(filter))
+      ..orderBy(switch (effectiveSort) {
+        VocabularySort.alphabetical => [OrderingTerm.asc(l.wordFolded)],
+        VocabularySort.recent => [OrderingTerm.desc(lastTouchedAt)],
+        VocabularySort.frequency => [OrderingTerm.asc(rank)],
+        VocabularySort.difficulty => [
+          OrderingTerm.desc(maxLapses),
+          OrderingTerm.desc(lastTouchedAt),
+        ],
+      });
+
+    return [for (final row in await query.get()) row.read(l.id)!];
+  }
+
   /// How many words the collection holds, for «СЛОВАРЬ — 340 слов».
   ///
   /// Unfiltered by design: the header states the size of the archive, and a
