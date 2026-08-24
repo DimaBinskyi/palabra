@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../data/vocabulary_repository.dart';
+import '../../diagnostics/error_log.dart';
+import '../../domain/promotion/triage_action.dart';
 import '../../domain/text/gloss_text.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../navigation/palabra_routes.dart';
@@ -13,10 +16,12 @@ import '../../theme/palabra_spacing.dart';
 import '../../theme/palabra_typography.dart';
 import '../../ui/palabra_async.dart';
 import '../../ui/palabra_empty_state.dart';
+import '../../ui/palabra_messenger.dart';
 import '../../ui/palabra_scaffold.dart';
 import '../../ui/spanish_text.dart';
 import '../shell/home_shell.dart';
 import 'bundle_browse_screen.dart';
+import 'study_all_meanings_sheet.dart';
 import 'widgets/keyboard_dismiss.dart';
 
 /// «Словарь» — the user's own collection, and the door to the bundled one.
@@ -246,6 +251,23 @@ class _CollectionListState extends State<_CollectionList> {
   VocabularySort _sort = VocabularySort.recent;
   int _limit = _pageSize;
 
+  // --- multi-select: the Инбокс pattern, keyed on LEMMA ids -----------------
+
+  final Set<String> _selected = {};
+  bool _selecting = false;
+
+  /// Where «выбрать до сюда» measures from. A lemma id, not an index — a
+  /// write on another tab can re-order the list underneath a selection.
+  String? _anchorId;
+
+  /// The page as last rendered, captured in the builder so selection gestures
+  /// know the on-screen order. A plain field, no setState: it is assigned
+  /// from the very build that paints it.
+  List<VocabularyEntry> _entries = const [];
+
+  /// A batch write or select-all query in flight; the bar buttons disable.
+  bool _busy = false;
+
   @override
   void initState() {
     super.initState();
@@ -328,60 +350,319 @@ class _CollectionListState extends State<_CollectionList> {
     _request();
   }
 
+  void _exitSelectionState() {
+    _selecting = false;
+    _selected.clear();
+    _anchorId = null;
+  }
+
+  void _onRowTap(VocabularyEntry entry) {
+    final lemmaId = entry.lemmaId;
+    if (_selecting) {
+      // A headless phrase has no meanings to take up — not selectable.
+      if (lemmaId == null) return;
+      setState(() {
+        if (!_selected.remove(lemmaId)) {
+          _selected.add(lemmaId);
+          _anchorId = lemmaId;
+        }
+        if (_selected.isEmpty) _exitSelectionState();
+      });
+      return;
+    }
+    if (lemmaId == null) return;
+    unawaited(PalabraRoutes.wordCard(context, lemmaId: lemmaId));
+  }
+
+  Future<void> _onRowLongPress(
+    BuildContext rowContext,
+    VocabularyEntry entry,
+  ) async {
+    final lemmaId = entry.lemmaId;
+    if (lemmaId == null) return;
+    if (!_selecting) {
+      setState(() {
+        _selecting = true;
+        _selected.add(lemmaId);
+        _anchorId = lemmaId;
+      });
+      return;
+    }
+    await _offerRangeExtension(rowContext, lemmaId);
+  }
+
+  /// «выбрать до сюда» — same offered-not-silent menu as the Инбокс, for the
+  /// same reason: a long press that jumped from one selected row to forty is
+  /// indistinguishable from a misfire.
+  Future<void> _offerRangeExtension(
+    BuildContext rowContext,
+    String lemmaId,
+  ) async {
+    final anchorId = _anchorId;
+    if (anchorId == null || anchorId == lemmaId) return;
+    final ids = [for (final e in _entries) ?e.lemmaId];
+    final anchor = ids.indexOf(anchorId);
+    final here = ids.indexOf(lemmaId);
+    if (anchor < 0 || here < 0) return;
+
+    final position = _menuPosition(rowContext);
+    if (position == null) return;
+
+    final extend = await showMenu<bool>(
+      context: context,
+      position: position,
+      items: [
+        PopupMenuItem<bool>(
+          value: true,
+          child: Text(AppLocalizations.of(context).inboxSelectToHere),
+        ),
+      ],
+    );
+    if (extend != true || !mounted) return;
+
+    setState(() {
+      for (var i = math.min(anchor, here); i <= math.max(anchor, here); i++) {
+        _selected.add(ids[i]);
+      }
+      _anchorId = lemmaId;
+    });
+  }
+
+  /// The row's own rectangle, in the overlay's coordinates.
+  RelativeRect? _menuPosition(BuildContext rowContext) {
+    final row = rowContext.findRenderObject() as RenderBox?;
+    final overlay =
+        Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
+    if (row == null || overlay == null || !row.hasSize) return null;
+
+    final topLeft = row.localToGlobal(Offset.zero, ancestor: overlay);
+    final bottomRight = row.localToGlobal(
+      row.size.bottomRight(Offset.zero),
+      ancestor: overlay,
+    );
+    return RelativeRect.fromLTRB(
+      topLeft.dx,
+      topLeft.dy,
+      overlay.size.width - bottomRight.dx,
+      overlay.size.height - bottomRight.dy,
+    );
+  }
+
+  /// «Выбрать всё» — every lemma matching the CURRENT filter and search, from
+  /// the id-only query, not just the loaded pages: «всё» that silently meant
+  /// «первые 50» would be a lie that bites at 400 words.
+  Future<void> _selectAll() async {
+    final services = _services;
+    if (services == null || _busy) return;
+    try {
+      final all = await services.vocabulary.collectionLemmaIds(
+        filter: _filter,
+        sort: _sort,
+        search: widget.query,
+      );
+      if (!mounted) return;
+      setState(() {
+        _selecting = true;
+        _selected
+          ..clear()
+          ..addAll(all);
+      });
+    } catch (error, stack) {
+      ErrorLog.installed?.record(
+        error,
+        stack,
+        context: 'dictionary select all',
+      );
+    }
+  }
+
+  /// Fires the sheet over the selection, in DISPLAY order.
+  ///
+  /// The order (and the membership) is re-derived from the same query
+  /// select-all uses, at fire time: it is what makes slot order match the
+  /// list, and it quietly intersects the selection with the CURRENT filter
+  /// and search — a query typed after selecting cannot smuggle hidden words
+  /// into the batch.
+  Future<void> _studySelected() async {
+    final services = _services;
+    if (services == null || _busy || _selected.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+
+    setState(() => _busy = true);
+    List<String> ordered;
+    try {
+      final all = await services.vocabulary.collectionLemmaIds(
+        filter: _filter,
+        sort: _sort,
+        search: widget.query,
+      );
+      ordered = [
+        for (final id in all)
+          if (_selected.contains(id)) id,
+      ];
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'dictionary study all');
+      if (mounted) {
+        setState(() => _busy = false);
+        PalabraMessenger.show(context, l10n.inboxWriteFailed);
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ordered.isEmpty) return;
+
+    final result = await StudyAllMeaningsSheet.show(context, lemmaIds: ordered);
+    if (!mounted) return;
+    setState(_exitSelectionState);
+    if (result == null) return;
+    if (result.failed) {
+      PalabraMessenger.show(context, l10n.inboxWriteFailed);
+      return;
+    }
+    final action = result.action!;
+    final units = action.before.length + action.createdUnitIds.length;
+    PalabraMessenger.undo(
+      context,
+      l10n.studyAllDone(l10n.sensesCount(units)),
+      onUndo: () => unawaited(_undo(action)),
+    );
+  }
+
+  Future<void> _undo(TriageAction action) async {
+    final services = _services;
+    if (services == null) return;
+    try {
+      // The list refreshes itself: the feed watches `learning_units`.
+      await services.promotion.undo(action);
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'dictionary undo');
+      if (mounted) {
+        PalabraMessenger.show(
+          context,
+          AppLocalizations.of(context).inboxWriteFailed,
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return PalabraAsync<_Collection>(
-      stream: _feed!.stream,
-      // ONLY a genuinely empty archive replaces the whole screen.
-      //
-      // Every other empty result keeps the header, and that is not a matter of
-      // taste: the filter chips and the sort menu live IN the header, so
-      // replacing the list with a message deleted the only control that could
-      // undo the filter that produced it. Tapping «Отложенные» on a fresh
-      // 496-word collection left the user on a dead page that also told them
-      // «В словаре пока пусто» — a false statement about their archive — with
-      // no way back except leaving the tab.
-      isEmpty: (page) =>
-          page.entries.isEmpty && page.wordCount == 0 && widget.query.isEmpty,
-      // Scrollable even with one sentence in it, for the reason spelled out on
-      // [dismissKeyboardOnDrag]: this branch is still reachable with the
-      // keyboard up, and a page with nothing to drag is a page with no way back
-      // to the tab bar.
-      empty: ListView(
-        keyboardDismissBehavior: dismissKeyboardOnDrag,
-        physics: alwaysDraggable,
-        children: [
-          PalabraEmptyState(
-            title: l10n.dictionaryEmptyTitle,
-            body: l10n.dictionaryEmptyBody,
-            actionLabel: l10n.bundleBrowseTitle,
-            onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
+    return Column(
+      children: [
+        Expanded(
+          child: PalabraAsync<_Collection>(
+            stream: _feed!.stream,
+            // ONLY a genuinely empty archive replaces the whole screen —
+            // see the original comment on this predicate.
+            isEmpty: (page) =>
+                page.entries.isEmpty &&
+                page.wordCount == 0 &&
+                widget.query.isEmpty,
+            empty: ListView(
+              keyboardDismissBehavior: dismissKeyboardOnDrag,
+              physics: alwaysDraggable,
+              children: [
+                PalabraEmptyState(
+                  title: l10n.dictionaryEmptyTitle,
+                  body: l10n.dictionaryEmptyBody,
+                  actionLabel: l10n.bundleBrowseTitle,
+                  onAction: () =>
+                      unawaited(PalabraRoutes.bundleBrowse(context)),
+                ),
+              ],
+            ),
+            builder: (context, page) {
+              // Captured for the selection gestures: they need the on-screen
+              // order, and this build IS what puts it on screen.
+              _entries = page.entries;
+              return ListView.builder(
+                controller: _scroll,
+                keyboardDismissBehavior: dismissKeyboardOnDrag,
+                physics: alwaysDraggable,
+                padding: const EdgeInsets.only(bottom: PalabraSpacing.xxl),
+                itemCount: (page.entries.isEmpty ? 1 : page.entries.length) + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) return _header(context, page);
+                  if (page.entries.isEmpty) return _nothingHere(context);
+                  final entry = page.entries[index - 1];
+                  // A Builder so long-press gets the ROW's own context: the
+                  // range menu anchors on the row's rectangle.
+                  return Builder(
+                    builder: (rowContext) => _CollectionRow(
+                      entry: entry,
+                      selecting: _selecting,
+                      selected:
+                          entry.lemmaId != null &&
+                          _selected.contains(entry.lemmaId),
+                      onTap: entry.lemmaId == null && !_selecting
+                          ? null
+                          : () => _onRowTap(entry),
+                      onLongPress: entry.lemmaId == null
+                          ? null
+                          : () => unawaited(_onRowLongPress(rowContext, entry)),
+                    ),
+                  );
+                },
+              );
+            },
           ),
-        ],
+        ),
+        if (_selecting) _selectionBar(l10n),
+      ],
+    );
+  }
+
+  /// The selection actions, over the list — thumb-reachable, and the
+  /// accessible path (long-press plus buttons, no gesture-only action).
+  Widget _selectionBar(AppLocalizations l10n) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: PalabraColors.cream,
+        border: Border(
+          top: BorderSide(
+            color: PalabraColors.hairline,
+            width: PalabraSpacing.hairlineWidth,
+          ),
+        ),
       ),
-      builder: (context, page) => ListView.builder(
-        controller: _scroll,
-        keyboardDismissBehavior: dismissKeyboardOnDrag,
-        physics: alwaysDraggable,
-        padding: const EdgeInsets.only(bottom: PalabraSpacing.xxl),
-        // Row 0 is always the header. An empty result becomes ONE row under it
-        // rather than taking the screen over.
-        itemCount: (page.entries.isEmpty ? 1 : page.entries.length) + 1,
-        itemBuilder: (context, index) {
-          if (index == 0) return _header(context, page);
-          if (page.entries.isEmpty) return _nothingHere(context);
-          final entry = page.entries[index - 1];
-          return _CollectionRow(
-            entry: entry,
-            onTap: entry.lemmaId == null
-                ? null
-                : () => unawaited(
-                    PalabraRoutes.wordCard(context, lemmaId: entry.lemmaId!),
-                  ),
-          );
-        },
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: PalabraSpacing.gutter,
+            vertical: PalabraSpacing.sm,
+          ),
+          // A Wrap, not a Row: the labels overflow a 360pt phone at 2x type.
+          child: Wrap(
+            spacing: PalabraSpacing.sm,
+            runSpacing: PalabraSpacing.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              IconButton(
+                tooltip: l10n.actionClose,
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(_exitSelectionState),
+              ),
+              Text(
+                l10n.dictionarySelectedCount(_selected.length),
+                style: PalabraTypography.label,
+              ),
+              FilledButton(
+                onPressed: _busy || _selected.isEmpty
+                    ? null
+                    : () => unawaited(_studySelected()),
+                child: Text(l10n.studyAllSelected(_selected.length)),
+              ),
+              TextButton(
+                onPressed: _busy ? null : () => unawaited(_selectAll()),
+                child: Text(l10n.actionSelectAll),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -443,22 +724,23 @@ class _CollectionListState extends State<_CollectionList> {
               ],
             ),
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final filter in VocabularyFilter.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: PalabraSpacing.sm),
-                    child: FilterChip(
-                      label: Text(_filterLabel(l10n, filter)),
-                      selected: _filter == filter,
-                      onSelected: (_) => _setFilter(filter),
+          if (!_selecting)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final filter in VocabularyFilter.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: PalabraSpacing.sm),
+                      child: FilterChip(
+                        label: Text(_filterLabel(l10n, filter)),
+                        selected: _filter == filter,
+                        onSelected: (_) => _setFilter(filter),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: PalabraSpacing.sm),
         ],
       ),
@@ -484,10 +766,22 @@ class _CollectionListState extends State<_CollectionList> {
 
 /// One word: headword, its meanings, and a quiet line about its units.
 class _CollectionRow extends StatelessWidget {
-  const _CollectionRow({required this.entry, required this.onTap});
+  const _CollectionRow({
+    required this.entry,
+    required this.onTap,
+    this.selecting = false,
+    this.selected = false,
+    this.onLongPress,
+  });
 
   final VocabularyEntry entry;
   final VoidCallback? onTap;
+
+  /// The list is in multi-select mode; the status marker yields to a check.
+  final bool selecting;
+
+  final bool selected;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -495,6 +789,7 @@ class _CollectionRow extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           PalabraSpacing.gutter,
@@ -507,7 +802,17 @@ class _CollectionRow extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: PalabraSpacing.xs),
-              child: _StatusMarker(entry: entry),
+              child: selecting
+                  ? Icon(
+                      selected
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      size: 20,
+                      color: selected
+                          ? PalabraColors.sageDark
+                          : PalabraColors.hairline,
+                    )
+                  : _StatusMarker(entry: entry),
             ),
             const SizedBox(width: PalabraSpacing.md),
             Expanded(

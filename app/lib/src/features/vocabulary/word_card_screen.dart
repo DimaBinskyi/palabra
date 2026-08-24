@@ -178,6 +178,10 @@ class _WordCardScreenState extends State<WordCardScreen> {
   /// Gloss-less senses are invisible to the engine, so they must be invisible
   /// to the button's threshold too — a word whose only extra "meanings" are
   /// unaskable should not offer a batch that would touch one sense.
+  ///
+  /// Must stay in lockstep with `PromotionService._meaningTargets`'s skip
+  /// rule — a dismissed unit reads as null here because `wordCard` filters
+  /// units to alive rows.
   static int _studyAllCount(WordCard card) => card.senses
       .where(
         (s) =>

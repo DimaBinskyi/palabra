@@ -10,15 +10,17 @@ import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/domain/speech/tts_service.dart';
 import 'package:palabra/src/domain/time/clock.dart';
+import 'package:palabra/src/features/vocabulary/dictionary_screen.dart';
+import 'package:palabra/src/features/vocabulary/study_all_meanings_sheet.dart';
 import 'package:palabra/src/features/vocabulary/word_card_screen.dart';
 import 'package:palabra/src/l10n/generated/app_localizations.dart';
 import 'package:palabra/src/l10n/generated/app_localizations_ru.dart';
 import 'package:palabra/src/theme/palabra_theme.dart';
 import 'package:path/path.dart' as p;
 
-/// «Учить все значения» end to end: the word card button, the «Словарь»
-/// multi-select, and the Инбокс selection bar — all through the same sheet
-/// and the same one-transaction engine.
+/// «Учить все значения» end to end: the word card (instant, snackbar undo),
+/// the «Словарь» multi-select and the Инбокс selection bar (both through the
+/// confirm sheet) — all on the same one-transaction engine.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -140,6 +142,93 @@ void main() {
       // The button asks for ≥2 non-active usable senses; they are all active
       // now, so it must be gone.
       expect(find.text(l10n.studyAllTitle), findsNothing);
+
+      await shutdown(tester);
+    });
+
+    testWidgets('hidden below the ≥2-sense threshold', (tester) async {
+      // casa carries exactly one usable sense in the bundle (see
+      // promote_all_meanings_test.dart's revive test) — the button must not
+      // offer a batch of one.
+      final casa = await capture('casa');
+
+      await pump(tester, WordCardScreen(lemmaId: casa.lemmaId));
+      await pumpFrames(tester);
+
+      expect(find.text(l10n.studyAllTitle), findsNothing);
+
+      await shutdown(tester);
+    });
+  });
+
+  group('dictionary multi-select', () {
+    testWidgets(
+      'long-press selects, the sheet confirms, every meaning goes active',
+      (tester) async {
+        final hablar = await capture('hablar');
+        await services.promotion.promote([hablar.learningUnitId]);
+
+        await pump(tester, const DictionaryScreen());
+        await pumpFrames(tester);
+
+        await tester.longPress(find.text('hablar'));
+        await pumpFrames(tester, frames: 3);
+
+        // The selection bar appears with the word counted.
+        expect(find.text(l10n.studyAllSelected(1)), findsOneWidget);
+
+        await tester.tap(find.text(l10n.studyAllSelected(1)));
+        await pumpFrames(tester);
+
+        // The sheet is open and states the honest plan (N > 0 meanings).
+        expect(find.byType(StudyAllMeaningsSheet), findsOneWidget);
+
+        // Confirm INSIDE the sheet (the bar button has the same label, so the
+        // finder is scoped to the sheet).
+        await tester.tap(
+          find.descendant(
+            of: find.byType(StudyAllMeaningsSheet),
+            matching: find.byType(FilledButton),
+          ),
+        );
+        await pumpFrames(tester);
+
+        // Result step reports, «Готово» closes.
+        await tester.tap(find.text(l10n.actionDone));
+        await pumpFrames(tester);
+
+        final units = await senseUnitsOf(hablar.lemmaId);
+        expect(units.length, greaterThan(1));
+        for (final unit in units) {
+          expect(unit.status, UnitStatus.active);
+        }
+
+        await shutdown(tester);
+      },
+    );
+
+    testWidgets('«Выбрать всё» selects the whole filtered collection', (
+      tester,
+    ) async {
+      final hablar = await capture('hablar');
+      final mesa = await capture('mesa');
+      await services.promotion.promote([
+        hablar.learningUnitId,
+        mesa.learningUnitId,
+      ]);
+
+      await pump(tester, const DictionaryScreen());
+      await pumpFrames(tester);
+
+      await tester.longPress(find.text('mesa'));
+      await pumpFrames(tester, frames: 3);
+      expect(find.text(l10n.studyAllSelected(1)), findsOneWidget);
+
+      await tester.tap(find.text(l10n.actionSelectAll));
+      await pumpFrames(tester, frames: 3);
+
+      expect(find.text(l10n.studyAllSelected(2)), findsOneWidget);
+      expect(find.text(l10n.dictionarySelectedCount(2)), findsOneWidget);
 
       await shutdown(tester);
     });
