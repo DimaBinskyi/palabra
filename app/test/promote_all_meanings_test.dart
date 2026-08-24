@@ -323,6 +323,35 @@ void main() {
         expect(action.introducedCount, action.createdUnitIds.length);
       },
     );
+
+    test(
+      'an all-resumed batch reports no introductions and no fake dates',
+      () async {
+        final hablar = await captureWord('hablar');
+        await promotion.promoteAllMeanings([hablar.lemmaId]);
+        final units = await senseUnitsOf(hablar.lemmaId);
+        // Make every meaning a studied card, then park them all.
+        await (db.update(
+          db.learningUnits,
+        )..where((u) => u.id.isIn([for (final u in units) u.id]))).write(
+          const LearningUnitsCompanion(
+            reps: Value(3),
+            fsrsState: Value(FsrsState.review),
+          ),
+        );
+        await promotion.suspend([for (final u in units) u.id]);
+
+        final action = await promotion.promoteAllMeanings([hablar.lemmaId]);
+
+        // Nothing fresh: no slots reserved, and the dates fall back to "now"
+        // rather than to any resumed card's own schedule.
+        expect(action.introducedCount, 0);
+        expect(action.createdUnitIds, isEmpty);
+        expect(action.before, hasLength(units.length));
+        expect(action.firstDueAt, clock.nowMs());
+        expect(action.lastDueAt, clock.nowMs());
+      },
+    );
   });
 
   group('lemmaIdsForUnits', () {

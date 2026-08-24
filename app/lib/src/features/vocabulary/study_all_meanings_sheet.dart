@@ -43,14 +43,17 @@ class StudyAllMeaningsSheet extends StatefulWidget {
     // A sheet is a ROUTE, a sibling of `MaterialApp.home`, so the caller's
     // AppScope does not reach the builder below — re-provide the graph.
     final services = AppScope.of(context);
+    // Defensive copy, taken NOW: a caller may hand over a live selection list
+    // that mutates under the open sheet, and a copy taken inside the builder
+    // would be evaluated at first build (and again on every rebuild) rather
+    // than at call time.
+    final ids = List.of(lemmaIds);
     return showModalBottomSheet<StudyAllMeaningsResult>(
       context: context,
       isScrollControlled: true,
       builder: (context) => AppScope(
         services: services,
-        // Defensive copy: a caller may hand over a live selection list that
-        // mutates under the open sheet.
-        child: StudyAllMeaningsSheet(lemmaIds: List.of(lemmaIds)),
+        child: StudyAllMeaningsSheet(lemmaIds: ids),
       ),
     );
   }

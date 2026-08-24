@@ -141,6 +141,10 @@ sealed class SchedulingAction extends TriageAction {
   /// The pace line divides THIS, never [unitCount]: a resumed or revived
   /// studied unit comes back due now and takes no slot, so quoting the total
   /// against «по N в день» would state arithmetic the user can see is wrong.
+  ///
+  /// Paired with [lastDueAt] this is the introduction range only for
+  /// `promoteAllMeaningsIn`; `promoteIn`'s [lastDueAt] still maxes over every
+  /// written due date, including a resumed card's own schedule.
   final int introducedCount;
 
   /// [firstDueAt] as a local date, for display.

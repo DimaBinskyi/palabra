@@ -140,6 +140,9 @@ class PromotionService {
     // The unit count is unknowable from lemma ids alone, and the isolate
     // decision needs it — one cheap read before the write.
     final planned = await planAllMeanings(ids);
+    // Zero is the one count taken as authoritative outside the transaction:
+    // a target appearing in the microtask between this read and a write the
+    // user hasn't confirmed yet is not a gesture this call owes anything to.
     if (planned == 0) return const PromoteAction(before: []);
     final settings = await _settings.read();
     final request = AllMeaningsRequest(
@@ -195,9 +198,13 @@ class PromotionService {
       // order, which after a seed import is textbook frequency — so the words
       // the user is most likely to meet get the earliest introduction slots
       // instead of whatever order SQLite returned rows in.
-      final position = {
-        for (var i = 0; i < request.unitIds.length; i++) request.unitIds[i]: i,
-      };
+      //
+      // First-wins: a repeated id must keep its FIRST position — a duplicate
+      // must not bump a word later in the introduction order.
+      final position = <String, int>{};
+      for (var i = 0; i < request.unitIds.length; i++) {
+        position.putIfAbsent(request.unitIds[i], () => i);
+      }
       rows.sort((a, b) => position[a.id]!.compareTo(position[b.id]!));
 
       final before = [for (final row in rows) UnitSnapshot.of(row)];
