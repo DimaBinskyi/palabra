@@ -48,7 +48,9 @@ class StudyAllMeaningsSheet extends StatefulWidget {
       isScrollControlled: true,
       builder: (context) => AppScope(
         services: services,
-        child: StudyAllMeaningsSheet(lemmaIds: lemmaIds),
+        // Defensive copy: a caller may hand over a live selection list that
+        // mutates under the open sheet.
+        child: StudyAllMeaningsSheet(lemmaIds: List.of(lemmaIds)),
       ),
     );
   }
@@ -92,12 +94,18 @@ class _StudyAllMeaningsSheetState extends State<StudyAllMeaningsSheet> {
 
   bool _busy = false;
 
+  /// One [_prepare] per lifetime: a dependency change while the reads are in
+  /// flight (locale, most realistically) must not launch a second plan query
+  /// — and, on failure, a second pop.
+  bool _started = false;
+
   bool get _ready => _initialPerDay != null && _planned != null;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_initialPerDay != null) return;
+    if (_started) return;
+    _started = true;
     final services = AppScope.of(context);
     _perDay = _clamp(services.initialSettings.dailyNewUnitLimit);
     unawaited(_prepare(services));
@@ -117,6 +125,9 @@ class _StudyAllMeaningsSheetState extends State<StudyAllMeaningsSheet> {
     } catch (error, stack) {
       ErrorLog.installed?.record(error, stack, context: 'study all plan');
       if (!mounted) return;
+      // `mounted` survives the exit animation; popping then would pop the
+      // CALLER's route. Only a sheet that is still current may pop itself.
+      if (ModalRoute.of(context)?.isCurrent != true) return;
       Navigator.of(context).pop(const StudyAllMeaningsResult.failed());
     }
   }
@@ -146,8 +157,12 @@ class _StudyAllMeaningsSheetState extends State<StudyAllMeaningsSheet> {
       if (!mounted) return;
       if (action.isEmpty) {
         // Everything was activated from somewhere else while the sheet was
-        // open. Nothing happened, nothing to undo.
-        Navigator.of(context).pop();
+        // open. Show the zero state rather than vanishing on a deliberate
+        // tap.
+        setState(() {
+          _planned = 0;
+          _busy = false;
+        });
         return;
       }
       setState(() {
@@ -278,9 +293,7 @@ class _StudyAllMeaningsSheetState extends State<StudyAllMeaningsSheet> {
 
   /// Step two: what actually happened, in the transaction's own numbers.
   List<Widget> _result(AppLocalizations l10n, PromoteAction action) {
-    // Snapshots are the units that existed; createdUnitIds the ones this
-    // gesture brought into existence. Their sum is the honest total.
-    final units = action.before.length + action.createdUnitIds.length;
+    final units = action.unitCount;
     final lastDueOn = action.lastDueOn;
 
     return [
@@ -289,9 +302,16 @@ class _StudyAllMeaningsSheetState extends State<StudyAllMeaningsSheet> {
         style: PalabraTypography.gloss,
       ),
       const SizedBox(height: PalabraSpacing.sm),
-      if (lastDueOn != null)
+      if (action.introducedCount > 0 && lastDueOn != null)
         Text(
-          l10n.bulkPromotePlan(l10n.unitsCount(units), _perDay, lastDueOn),
+          // Introductions only: the resumed meanings in this batch come back
+          // due now, and «по N в день» must divide the number that is
+          // actually paced.
+          l10n.bulkPromotePlan(
+            l10n.unitsCount(action.introducedCount),
+            _perDay,
+            lastDueOn,
+          ),
           style: PalabraTypography.label,
         ),
       const SizedBox(height: PalabraSpacing.lg),

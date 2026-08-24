@@ -123,6 +123,7 @@ sealed class SchedulingAction extends TriageAction {
     super.createdUnitIds,
     this.firstDueAt,
     this.lastDueAt,
+    this.introducedCount = 0,
   });
 
   /// Earliest introduction slot handed out, ms epoch. Null when nothing moved.
@@ -134,6 +135,13 @@ sealed class SchedulingAction extends TriageAction {
   /// Latest introduction slot handed out, ms epoch, INCLUDING the conjugation
   /// cascade. Null when nothing moved.
   final int? lastDueAt;
+
+  /// How many units actually consumed a reserved introduction slot.
+  ///
+  /// The pace line divides THIS, never [unitCount]: a resumed or revived
+  /// studied unit comes back due now and takes no slot, so quoting the total
+  /// against «по N в день» would state arithmetic the user can see is wrong.
+  final int introducedCount;
 
   /// [firstDueAt] as a local date, for display.
   ///
@@ -158,6 +166,7 @@ final class PromoteAction extends SchedulingAction {
     super.createdUnitIds,
     super.firstDueAt,
     super.lastDueAt,
+    super.introducedCount,
   });
 
   @override
@@ -178,6 +187,7 @@ final class ResumeAction extends SchedulingAction {
     super.createdUnitIds,
     super.firstDueAt,
     super.lastDueAt,
+    super.introducedCount,
   });
 
   /// Re-labels the outcome of the shared promotion transaction.
@@ -187,6 +197,7 @@ final class ResumeAction extends SchedulingAction {
         createdUnitIds: action.createdUnitIds,
         firstDueAt: action.firstDueAt,
         lastDueAt: action.lastDueAt,
+        introducedCount: action.introducedCount,
       );
 
   @override

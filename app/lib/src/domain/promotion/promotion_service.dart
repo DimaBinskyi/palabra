@@ -252,6 +252,7 @@ class PromotionService {
         before: before,
         firstDueAt: dueAtValues.reduce(math.min),
         lastDueAt: dueAtValues.reduce(math.max),
+        introducedCount: introductions,
       );
     });
   }
@@ -353,6 +354,7 @@ class PromotionService {
         // confirm sheet quotes these two values as the PACE of this gesture.
         firstDueAt: slots.isEmpty ? request.nowMs : slots.first,
         lastDueAt: slots.isEmpty ? request.nowMs : slots.last,
+        introducedCount: slots.length,
       );
     });
   }

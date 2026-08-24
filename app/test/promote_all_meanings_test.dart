@@ -122,6 +122,9 @@ void main() {
         expect(action.before.single.status, UnitStatus.inbox);
         expect(action.createdUnitIds, hasLength(usable.length - 1));
         expect(action.firstDueAt, dayStart);
+        // Every one of them is unstudied: the created siblings and the
+        // captured inbox unit all take an introduction slot.
+        expect(action.introducedCount, usable.length);
         // Promotion is not a review.
         expect(await db.select(db.reviewLogs).get(), isEmpty);
       },
@@ -315,6 +318,9 @@ void main() {
         expect(action.firstDueAt, dayStart);
         expect(action.lastDueAt, dayStart);
         expect(action.createdUnitIds, hasLength(usable.length - 1));
+        // The revived studied unit consumed no slot — only the created
+        // siblings did.
+        expect(action.introducedCount, action.createdUnitIds.length);
       },
     );
   });
