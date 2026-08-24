@@ -323,6 +323,23 @@ void main() {
       // The word left the Инбокс: its row is gone after the reload.
       expect(find.text('hablar'), findsNothing);
 
+      // The whole batch is one gesture; «Отменить» must reverse one gesture.
+      await tester.tap(find.text(l10n.actionUndo));
+      await pumpFrames(tester);
+
+      expect(
+        find.text('hablar'),
+        findsOneWidget,
+        reason: 'undo puts the word back in the inbox',
+      );
+      final unitsAfterUndo = await senseUnitsOf(hablar.lemmaId);
+      expect(
+        unitsAfterUndo,
+        hasLength(1),
+        reason: 'created sibling units are hard-deleted on undo',
+      );
+      expect(unitsAfterUndo.single.status, UnitStatus.inbox);
+
       await shutdown(tester);
     });
   });

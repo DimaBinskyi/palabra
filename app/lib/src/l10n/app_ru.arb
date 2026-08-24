@@ -232,6 +232,10 @@
   "@inboxWriteFailed": {
     "description": "A silent desync would show phantom rows that reappear on next launch, so a failed write is announced."
   },
+  "inboxSelectionNoMeanings": "У выбранного нет отдельных значений",
+  "@inboxSelectionNoMeanings": {
+    "description": "«Учить все значения» over a selection that resolves to no lemmas — only phrases were selected, and a phrase has no senses to take up beyond its own promotion."
+  },
   "inboxFilterEmpty": "В этом отборе ничего нет.",
   "@inboxFilterEmpty": {
     "description": "The Инбокс is not empty, the chosen filter is. Distinct from inboxEmptyTitle, which would otherwise tell someone who tapped «Глаголы» that they have caught nothing at all."

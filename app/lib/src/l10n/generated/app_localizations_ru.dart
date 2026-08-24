@@ -332,6 +332,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get inboxWriteFailed => 'Не удалось сохранить — список обновлён';
 
   @override
+  String get inboxSelectionNoMeanings => 'У выбранного нет отдельных значений';
+
+  @override
   String get inboxFilterEmpty => 'В этом отборе ничего нет.';
 
   @override

@@ -502,6 +502,12 @@ abstract class AppLocalizations {
   /// **'Не удалось сохранить — список обновлён'**
   String get inboxWriteFailed;
 
+  /// «Учить все значения» over a selection that resolves to no lemmas — only phrases were selected, and a phrase has no senses to take up beyond its own promotion.
+  ///
+  /// In ru, this message translates to:
+  /// **'У выбранного нет отдельных значений'**
+  String get inboxSelectionNoMeanings;
+
   /// The Инбокс is not empty, the chosen filter is. Distinct from inboxEmptyTitle, which would otherwise tell someone who tapped «Глаголы» that they have caught nothing at all.
   ///
   /// In ru, this message translates to:

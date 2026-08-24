@@ -426,9 +426,31 @@ class InboxScreenState extends State<InboxScreen> {
   Future<void> _studyAllMeanings(List<String> unitIds) async {
     final services = _services;
     if (services == null || _busy || unitIds.isEmpty) return;
+    // Claimed synchronously: unlike [_triageAll], a real query sits between
+    // the tap and the sheet, and an unguarded second tap in that window
+    // stacks a second sheet over the first.
+    setState(() => _inFlight++);
 
-    final lemmaIds = await services.triage.lemmaIdsForUnits(unitIds);
-    if (!mounted || lemmaIds.isEmpty) return;
+    final List<String> lemmaIds;
+    try {
+      lemmaIds = await services.triage.lemmaIdsForUnits(unitIds);
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'inbox study all');
+      if (!mounted) return;
+      setState(() => _inFlight--);
+      PalabraMessenger.show(context, _l10n.dictionaryReadFailed);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _inFlight--);
+
+    if (lemmaIds.isEmpty) {
+      // Only phrases were selected: a phrase has no separate meanings to
+      // take up — «В словарь» is its whole promotion. A dead button is the
+      // one silent outcome this screen's own doc forbids.
+      PalabraMessenger.show(context, _l10n.inboxSelectionNoMeanings);
+      return;
+    }
 
     final result = await StudyAllMeaningsSheet.show(
       context,
