@@ -136,6 +136,12 @@ abstract class AppLocalizations {
   /// **'Готово'**
   String get actionDone;
 
+  /// No description provided for @actionSelectAll.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбрать всё'**
+  String get actionSelectAll;
+
   /// No description provided for @actionStart.
   ///
   /// In ru, this message translates to:
@@ -555,6 +561,48 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{words} · по {perDay} в день · последнее {lastDate}'**
   String bulkPromotePlan(String words, int perDay, DateTime lastDate);
+
+  /// The sheet's section label and the word-card button. ONE key so the word card and the sheet cannot drift into two sentences for the same action.
+  ///
+  /// In ru, this message translates to:
+  /// **'Учить все значения'**
+  String get studyAllTitle;
+
+  /// Selection-bar action on the Инбокс and «Словарь», and the sheet's confirm. `count` is selected WORDS, not meanings — the honest meanings number is the sheet's job to state.
+  ///
+  /// In ru, this message translates to:
+  /// **'Учить все значения ({count})'**
+  String studyAllSelected(int count);
+
+  /// The sheet's first step: how many words were selected and how many meanings will actually move, computed by the same resolution the write uses. Both arguments arrive pre-pluralised from wordsCount and sensesCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{words} · {senses} к изучению'**
+  String studyAllPlanLine(String words, String senses);
+
+  /// The sheet's first step when the plan resolves to zero — every usable meaning of the selection is already active. Shown instead of a confirm the user could tap for nothing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Все значения уже изучаются'**
+  String get studyAllNothingNew;
+
+  /// The sheet's second step and the follow-up undo snackbar. `senses` is already a pluralised phrase from sensesCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{senses} отправлено в словарь'**
+  String studyAllDone(String senses);
+
+  /// «Словарь» selection bar counter, same sentence as inboxSelectedCount — a separate key because the two screens' copy must be free to diverge.
+  ///
+  /// In ru, this message translates to:
+  /// **'выбрано {count}'**
+  String dictionarySelectedCount(int count);
+
+  /// Undo snackbar after the word card's «Учить все значения». `senses` is a pluralised phrase from sensesCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{senses} — в словаре'**
+  String wordCardAllSensesActive(String senses);
 
   /// No description provided for @dictionaryTitle.
   ///

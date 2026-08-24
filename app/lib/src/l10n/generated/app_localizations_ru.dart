@@ -31,6 +31,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get actionDone => 'Готово';
 
   @override
+  String get actionSelectAll => 'Выбрать всё';
+
+  @override
   String get actionStart => 'Начать';
 
   @override
@@ -391,6 +394,37 @@ class AppLocalizationsRu extends AppLocalizations {
     final String lastDateString = lastDateDateFormat.format(lastDate);
 
     return '$words · по $perDay в день · последнее $lastDateString';
+  }
+
+  @override
+  String get studyAllTitle => 'Учить все значения';
+
+  @override
+  String studyAllSelected(int count) {
+    return 'Учить все значения ($count)';
+  }
+
+  @override
+  String studyAllPlanLine(String words, String senses) {
+    return '$words · $senses к изучению';
+  }
+
+  @override
+  String get studyAllNothingNew => 'Все значения уже изучаются';
+
+  @override
+  String studyAllDone(String senses) {
+    return '$senses отправлено в словарь';
+  }
+
+  @override
+  String dictionarySelectedCount(int count) {
+    return 'выбрано $count';
+  }
+
+  @override
+  String wordCardAllSensesActive(String senses) {
+    return '$senses — в словаре';
   }
 
   @override

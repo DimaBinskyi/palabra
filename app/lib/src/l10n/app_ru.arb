@@ -13,6 +13,7 @@
   "actionRetry": "Попробовать снова",
   "actionSave": "Сохранить",
   "actionDone": "Готово",
+  "actionSelectAll": "Выбрать всё",
   "actionStart": "Начать",
   "actionOpen": "Открыть",
   "actionDetails": "Подробности",
@@ -291,6 +292,50 @@
       "words": {"type": "String"},
       "perDay": {"type": "int"},
       "lastDate": {"type": "DateTime", "format": "yMMMMd"}
+    }
+  },
+  "studyAllTitle": "Учить все значения",
+  "@studyAllTitle": {
+    "description": "The sheet's section label and the word-card button. ONE key so the word card and the sheet cannot drift into two sentences for the same action."
+  },
+  "studyAllSelected": "Учить все значения ({count})",
+  "@studyAllSelected": {
+    "description": "Selection-bar action on the Инбокс and «Словарь», and the sheet's confirm. `count` is selected WORDS, not meanings — the honest meanings number is the sheet's job to state.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "studyAllPlanLine": "{words} · {senses} к изучению",
+  "@studyAllPlanLine": {
+    "description": "The sheet's first step: how many words were selected and how many meanings will actually move, computed by the same resolution the write uses. Both arguments arrive pre-pluralised from wordsCount and sensesCount.",
+    "placeholders": {
+      "words": {"type": "String"},
+      "senses": {"type": "String"}
+    }
+  },
+  "studyAllNothingNew": "Все значения уже изучаются",
+  "@studyAllNothingNew": {
+    "description": "The sheet's first step when the plan resolves to zero — every usable meaning of the selection is already active. Shown instead of a confirm the user could tap for nothing."
+  },
+  "studyAllDone": "{senses} отправлено в словарь",
+  "@studyAllDone": {
+    "description": "The sheet's second step and the follow-up undo snackbar. `senses` is already a pluralised phrase from sensesCount.",
+    "placeholders": {
+      "senses": {"type": "String"}
+    }
+  },
+  "dictionarySelectedCount": "выбрано {count}",
+  "@dictionarySelectedCount": {
+    "description": "«Словарь» selection bar counter, same sentence as inboxSelectedCount — a separate key because the two screens' copy must be free to diverge.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "wordCardAllSensesActive": "{senses} — в словаре",
+  "@wordCardAllSensesActive": {
+    "description": "Undo snackbar after the word card's «Учить все значения». `senses` is a pluralised phrase from sensesCount.",
+    "placeholders": {
+      "senses": {"type": "String"}
     }
   },
 
