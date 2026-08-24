@@ -441,15 +441,20 @@ class VocabularyRepository {
     final rank = coalesce([l.frequencyRank, const Constant(_unranked)]);
     final lastTouchedAt = u.createdAt.max();
     final maxLapses = u.lapses.max();
+    // Ties are the norm, not the exception — a bulk import stamps one
+    // createdAt on hundreds of rows — and the id keeps two plans over the
+    // same data from disagreeing about their order.
+    final byId = OrderingTerm.asc(l.id);
     return switch (sort) {
       // Folded, so «árbol» files under A with «arbol» rather than after Z —
       // SQLite's own collation would put every accented headword at the end.
-      VocabularySort.alphabetical => [OrderingTerm.asc(l.wordFolded)],
-      VocabularySort.recent => [OrderingTerm.desc(lastTouchedAt)],
-      VocabularySort.frequency => [OrderingTerm.asc(rank)],
+      VocabularySort.alphabetical => [OrderingTerm.asc(l.wordFolded), byId],
+      VocabularySort.recent => [OrderingTerm.desc(lastTouchedAt), byId],
+      VocabularySort.frequency => [OrderingTerm.asc(rank), byId],
       VocabularySort.difficulty => [
         OrderingTerm.desc(maxLapses),
         OrderingTerm.desc(lastTouchedAt),
+        byId,
       ],
     };
   }

@@ -232,6 +232,54 @@ void main() {
 
       await shutdown(tester);
     });
+
+    testWidgets('typing a search exits selection mode', (tester) async {
+      final hablar = await capture('hablar');
+      await services.promotion.promote([hablar.learningUnitId]);
+
+      await pump(tester, const DictionaryScreen());
+      await pumpFrames(tester);
+      await tester.longPress(find.text('hablar'));
+      await pumpFrames(tester, frames: 3);
+      expect(find.text(l10n.studyAllSelected(1)), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'mes');
+      await pumpFrames(tester, frames: 4); // clears the 180ms debounce
+
+      expect(
+        find.text(l10n.studyAllSelected(1)),
+        findsNothing,
+        reason:
+            'a new query is a new list — the selection over the old '
+            'one exits rather than promising a stale count',
+      );
+
+      await shutdown(tester);
+    });
+
+    testWidgets('firing over a selection that left the list says so', (
+      tester,
+    ) async {
+      final hablar = await capture('hablar');
+      await services.promotion.promote([hablar.learningUnitId]);
+
+      await pump(tester, const DictionaryScreen());
+      await pumpFrames(tester);
+      await tester.longPress(find.text('hablar'));
+      await pumpFrames(tester, frames: 3);
+
+      // Removed on "another tab" while selected here.
+      await services.promotion.dismiss([hablar.learningUnitId]);
+      await pumpFrames(tester, frames: 3);
+
+      await tester.tap(find.text(l10n.studyAllSelected(1)));
+      await pumpFrames(tester, frames: 3);
+
+      expect(find.text(l10n.dictionarySelectionGone), findsOneWidget);
+      expect(find.text(l10n.studyAllSelected(1)), findsNothing);
+
+      await shutdown(tester);
+    });
   });
 }
 

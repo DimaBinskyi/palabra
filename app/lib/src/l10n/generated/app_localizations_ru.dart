@@ -423,6 +423,12 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String get dictionarySelectionGone => 'Выбранные слова уже не в списке';
+
+  @override
+  String get dictionaryReadFailed => 'Не удалось прочитать список слов';
+
+  @override
   String wordCardAllSensesActive(String senses) {
     return '$senses — в словаре';
   }

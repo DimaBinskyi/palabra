@@ -308,6 +308,11 @@ class _CollectionListState extends State<_CollectionList> {
       // A new query is a new list: keeping the old offset would page into
       // results the user cannot see the start of.
       _limit = _pageSize;
+      // The search field lives in the parent's app bar and cannot be hidden
+      // from here the way the filter chips are — so a query change under a
+      // selection exits the selection, visibly, rather than letting the bar
+      // promise a count the fire-time intersection would quietly shrink.
+      if (_selecting) _exitSelectionState();
       _request();
     }
   }
@@ -454,14 +459,28 @@ class _CollectionListState extends State<_CollectionList> {
   Future<void> _selectAll() async {
     final services = _services;
     if (services == null || _busy) return;
+    final l10n = AppLocalizations.of(context);
+    // Captured before the await: a result computed for an outdated query must
+    // not become the selection for the new one.
+    final query = widget.query;
+    setState(() => _busy = true);
     try {
       final all = await services.vocabulary.collectionLemmaIds(
         filter: _filter,
         sort: _sort,
-        search: widget.query,
+        search: query,
       );
       if (!mounted) return;
+      if (query != widget.query) {
+        setState(() => _busy = false);
+        return;
+      }
       setState(() {
+        _busy = false;
+        if (all.isEmpty) {
+          _exitSelectionState();
+          return;
+        }
         _selecting = true;
         _selected
           ..clear()
@@ -473,6 +492,9 @@ class _CollectionListState extends State<_CollectionList> {
         stack,
         context: 'dictionary select all',
       );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      PalabraMessenger.show(context, l10n.dictionaryReadFailed);
     }
   }
 
@@ -504,13 +526,19 @@ class _CollectionListState extends State<_CollectionList> {
       ErrorLog.installed?.record(error, stack, context: 'dictionary study all');
       if (mounted) {
         setState(() => _busy = false);
-        PalabraMessenger.show(context, l10n.inboxWriteFailed);
+        PalabraMessenger.show(context, l10n.dictionaryReadFailed);
       }
       return;
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    if (ordered.isEmpty) return;
+    if (ordered.isEmpty) {
+      // Everything selected has left the list (removed on another tab): the
+      // bar's count is a stale promise, so leave selection mode and say why.
+      setState(_exitSelectionState);
+      PalabraMessenger.show(context, l10n.dictionarySelectionGone);
+      return;
+    }
 
     final result = await StudyAllMeaningsSheet.show(context, lemmaIds: ordered);
     if (!mounted) return;
@@ -521,10 +549,9 @@ class _CollectionListState extends State<_CollectionList> {
       return;
     }
     final action = result.action!;
-    final units = action.before.length + action.createdUnitIds.length;
     PalabraMessenger.undo(
       context,
-      l10n.studyAllDone(l10n.sensesCount(units)),
+      l10n.studyAllDone(l10n.sensesCount(action.unitCount)),
       onUndo: () => unawaited(_undo(action)),
     );
   }
@@ -597,7 +624,7 @@ class _CollectionListState extends State<_CollectionList> {
                       selected:
                           entry.lemmaId != null &&
                           _selected.contains(entry.lemmaId),
-                      onTap: entry.lemmaId == null && !_selecting
+                      onTap: entry.lemmaId == null
                           ? null
                           : () => _onRowTap(entry),
                       onLongPress: entry.lemmaId == null
@@ -786,8 +813,9 @@ class _CollectionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final selectable = entry.lemmaId != null;
 
-    return InkWell(
+    final row = InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Padding(
@@ -802,11 +830,9 @@ class _CollectionRow extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: PalabraSpacing.xs),
-              child: selecting
+              child: selecting && selectable
                   ? Icon(
-                      selected
-                          ? Icons.check_circle
-                          : Icons.radio_button_unchecked,
+                      selected ? Icons.check_circle : Icons.circle_outlined,
                       size: 20,
                       color: selected
                           ? PalabraColors.sageDark
@@ -836,6 +862,13 @@ class _CollectionRow extends StatelessWidget {
         ),
       ),
     );
+
+    // ListTile gives the inbox this for free; a bare InkWell says nothing,
+    // and a screen-reader user in selection mode cannot otherwise tell
+    // checked from unchecked.
+    return selecting && selectable
+        ? Semantics(selected: selected, child: row)
+        : row;
   }
 
   /// «7 единиц · 2 к повторению», and just «7 единиц» when nothing is due.

@@ -331,6 +331,8 @@
       "count": {"type": "int"}
     }
   },
+  "dictionarySelectionGone": "Выбранные слова уже не в списке",
+  "dictionaryReadFailed": "Не удалось прочитать список слов",
   "wordCardAllSensesActive": "{senses} — в словаре",
   "@wordCardAllSensesActive": {
     "description": "Undo snackbar after the word card's «Учить все значения». `senses` is a pluralised phrase from sensesCount.",

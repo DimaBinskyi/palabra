@@ -598,6 +598,18 @@ abstract class AppLocalizations {
   /// **'выбрано {count}'**
   String dictionarySelectedCount(int count);
 
+  /// No description provided for @dictionarySelectionGone.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбранные слова уже не в списке'**
+  String get dictionarySelectionGone;
+
+  /// No description provided for @dictionaryReadFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать список слов'**
+  String get dictionaryReadFailed;
+
   /// Undo snackbar after the word card's «Учить все значения». `senses` is a pluralised phrase from sensesCount.
   ///
   /// In ru, this message translates to:
