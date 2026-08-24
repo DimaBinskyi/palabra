@@ -6,6 +6,7 @@ import '../../app.dart';
 import '../../data/db/tables.dart';
 import '../../data/vocabulary_repository.dart';
 import '../../diagnostics/error_log.dart';
+import '../../domain/text/gloss_text.dart';
 import '../../domain/time/clock.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../navigation/palabra_routes.dart';
@@ -156,6 +157,38 @@ class _WordCardScreenState extends State<WordCardScreen> {
         );
       });
 
+  /// «Учить все значения» — every usable meaning of this word, one gesture.
+  ///
+  /// No sheet: on a single word the pacing arithmetic is a handful of slots,
+  /// and the snackbar undo is the same one every other card action offers.
+  Future<void> _studyAllSenses(WordCard card) => _write((services) async {
+    final action = await services.promotion.promoteAllMeanings([card.lemma.id]);
+    if (!mounted || action.isEmpty) return;
+    final l10n = AppLocalizations.of(context);
+    // Deliberate deviation from the plan text: `PromoteAction.unitCount` is a
+    // reviewed getter for exactly this sum (before.length + created.length),
+    // landed after this task's plan was written.
+    final units = action.unitCount;
+    PalabraMessenger.undo(
+      context,
+      l10n.wordCardAllSensesActive(l10n.sensesCount(units)),
+      onUndo: () => unawaited(services.promotion.undo(action)),
+    );
+  });
+
+  /// How many usable senses «Учить все значения» would act on.
+  ///
+  /// Gloss-less senses are invisible to the engine, so they must be invisible
+  /// to the button's threshold too — a word whose only extra "meanings" are
+  /// unaskable should not offer a batch that would touch one sense.
+  static int _studyAllCount(WordCard card) => card.senses
+      .where(
+        (s) =>
+            !GlossText.isEmpty(s.sense.gloss) &&
+            s.unit?.status != UnitStatus.active,
+      )
+      .length;
+
   Future<void> _suspendUnits(List<String> unitIds, String word) =>
       _write((services) async {
         if (unitIds.isEmpty) return;
@@ -295,9 +328,26 @@ class _WordCardScreenState extends State<WordCardScreen> {
           padding: const EdgeInsets.only(left: PalabraSpacing.md),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: _busy ? null : () => unawaited(_addSense(card)),
-              child: Text(l10n.wordCardAddSense),
+            // A Wrap, not a Row: two Russian labels at large text scale are
+            // wider than a phone.
+            child: Wrap(
+              spacing: PalabraSpacing.sm,
+              children: [
+                // Only when there are at least two meanings to take up —
+                // with one, the sense row's own «Учить это значение» is the
+                // same action with a clearer subject.
+                if (_studyAllCount(card) >= 2)
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => unawaited(_studyAllSenses(card)),
+                    child: Text(l10n.studyAllTitle),
+                  ),
+                TextButton(
+                  onPressed: _busy ? null : () => unawaited(_addSense(card)),
+                  child: Text(l10n.wordCardAddSense),
+                ),
+              ],
             ),
           ),
         ),
