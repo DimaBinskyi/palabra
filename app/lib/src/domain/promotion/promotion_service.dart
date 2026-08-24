@@ -2,11 +2,13 @@ import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show immutable;
+import 'package:uuid/uuid.dart';
 
 import '../../data/db/app_database.dart';
 import '../../data/db/tables.dart';
 import '../../data/queries.dart';
 import '../../data/settings_repository.dart';
+import '../text/gloss_text.dart';
 import '../time/clock.dart';
 import 'introduction_scheduler.dart';
 import 'triage_action.dart';
@@ -118,6 +120,44 @@ class PromotionService {
     (db) => undoIn(db, action),
   );
 
+  /// «Учить все значения» — every usable meaning of [lemmaIds] becomes active.
+  ///
+  /// Per sense, in the caller's lemma order then `orderIndex`: a sense with no
+  /// unit gets one created DIRECTLY active — the level-import exception,
+  /// deliberately extended, because selecting the word and confirming the
+  /// sheet IS the decision the inbox exists to collect. An inbox unit is
+  /// promoted, a suspended one resumed, and a soft-deleted one revived in
+  /// place (the partial unique index on `sense_id` does not exempt dead rows,
+  /// and this is also what the word card's own per-sense promote does).
+  /// Senses whose gloss is empty are skipped: no exercise can render them, so
+  /// a unit would burn an introduction slot on a question the app cannot ask.
+  ///
+  /// Returns ONE action. [TriageAction.createdUnitIds] carries the units this
+  /// call brought into existence, which is exactly what [undoIn] hard-deletes
+  /// — so the whole gesture reverses through the ordinary [undo].
+  Future<PromoteAction> promoteAllMeanings(List<String> lemmaIds) async {
+    final ids = List.of(lemmaIds);
+    // The unit count is unknowable from lemma ids alone, and the isolate
+    // decision needs it — one cheap read before the write.
+    final planned = await planAllMeanings(ids);
+    final settings = await _settings.read();
+    final request = AllMeaningsRequest(
+      lemmaIds: ids,
+      nowMs: clock.nowMs(),
+      dailyLimit: settings.dailyNewUnitLimit,
+      cutoffHour: settings.dayCutoffHour,
+    );
+    return _run(planned, (db) => promoteAllMeaningsIn(db, request));
+  }
+
+  /// How many meanings [promoteAllMeanings] would act on.
+  ///
+  /// The confirm sheet's honest count, computed by the SAME resolution the
+  /// write uses — the sheet can never promise a number the transaction then
+  /// contradicts.
+  Future<int> planAllMeanings(List<String> lemmaIds) =>
+      planAllMeaningsIn(_db, List.of(lemmaIds));
+
   // --- The pure half: isolate-agnostic, each opening its own transaction. ---
 
   /// Promotes [PromotionRequest.unitIds] in one transaction.
@@ -213,6 +253,156 @@ class PromotionService {
         lastDueAt: dueAtValues.reduce(math.max),
       );
     });
+  }
+
+  /// The read half of «Учить все значения», shared by plan and write.
+  static Future<int> planAllMeaningsIn(
+    AppDatabase db,
+    List<String> lemmaIds,
+  ) async => (await _meaningTargets(db, lemmaIds)).length;
+
+  /// Activates every usable meaning of the request's lemmas in one transaction.
+  ///
+  /// NEVER call this from inside a transaction — see [promoteIn]. Same three
+  /// load-bearing phases: resolve + snapshot before anything is written,
+  /// reserve slots from the live queue count before this transaction adds to
+  /// it, then one batch of writes.
+  static Future<PromoteAction> promoteAllMeaningsIn(
+    AppDatabase db,
+    AllMeaningsRequest request,
+  ) {
+    return db.transaction(() async {
+      final targets = await _meaningTargets(db, request.lemmaIds);
+      if (targets.isEmpty) return const PromoteAction(before: []);
+
+      final before = <UnitSnapshot>[];
+      var introductions = 0;
+      for (final target in targets) {
+        final unit = target.unit;
+        if (unit == null) {
+          introductions++;
+        } else {
+          before.add(UnitSnapshot.of(unit));
+          if (_isUnstudied(unit)) introductions++;
+        }
+      }
+
+      final slots = await IntroductionScheduler(db).reserve(
+        introductions,
+        dailyLimit: request.dailyLimit,
+        now: DateTime.fromMillisecondsSinceEpoch(request.nowMs),
+        cutoffHour: request.cutoffHour,
+      );
+
+      const uuid = Uuid();
+      var slot = 0;
+      final createdIds = <String>[];
+      final dueAts = <int>[];
+
+      await db.batch((batch) {
+        for (final target in targets) {
+          final unit = target.unit;
+          if (unit == null) {
+            final id = uuid.v4();
+            createdIds.add(id);
+            final dueAt = slots[slot++];
+            dueAts.add(dueAt);
+            batch.insert(
+              db.learningUnits,
+              LearningUnitsCompanion.insert(
+                id: id,
+                kind: UnitKind.sense,
+                senseId: Value(target.sense.id),
+                // Directly active — see [promoteAllMeanings]. No Source row:
+                // the word itself was captured long ago and carries one; a
+                // sibling meaning taken up from the word card gets none
+                // either.
+                status: UnitStatus.active,
+                dueAt: Value(dueAt),
+                createdAt: request.nowMs,
+                updatedAt: request.nowMs,
+              ),
+            );
+            continue;
+          }
+
+          final dueAt = _isUnstudied(unit)
+              ? slots[slot++]
+              // A resumed unit keeps its memory and comes back NOW — same
+              // sentence as [promoteIn].
+              : math.max(unit.dueAt ?? request.nowMs, request.nowMs);
+          dueAts.add(dueAt);
+          batch.update(
+            db.learningUnits,
+            LearningUnitsCompanion(
+              status: const Value(UnitStatus.active),
+              dueAt: Value(dueAt),
+              // Revives a dismissed sense unit in place. For a live unit this
+              // writes null over null; for a dead one, its snapshot carries
+              // the old `deletedAt`, so undo re-dismisses it exactly.
+              deletedAt: const Value(null),
+              // FSRS columns ABSENT on purpose — see [promoteIn].
+              updatedAt: Value(request.nowMs),
+            ),
+            where: (u) => u.id.equals(unit.id),
+          );
+        }
+      });
+
+      return PromoteAction(
+        before: before,
+        createdUnitIds: createdIds,
+        firstDueAt: dueAts.reduce(math.min),
+        lastDueAt: dueAts.reduce(math.max),
+      );
+    });
+  }
+
+  /// Resolves [lemmaIds] to the senses the batch will act on, in slot order.
+  ///
+  /// Skipped and therefore absent: gloss-less senses (unaskable), and senses
+  /// whose unit is alive and already active (nothing to do — and keeping them
+  /// out is what makes the plan count and `before.length` honest).
+  ///
+  /// The unit join is deliberately NOT filtered to alive rows: a dismissed
+  /// sense unit must be found and revived, because inserting past it violates
+  /// the partial unique index on `sense_id`.
+  static Future<List<_MeaningTarget>> _meaningTargets(
+    AppDatabase db,
+    List<String> lemmaIds,
+  ) async {
+    if (lemmaIds.isEmpty) return const [];
+    final s = db.senses;
+    final u = db.learningUnits;
+
+    final rows = await (db.select(s).join([
+      leftOuterJoin(u, u.senseId.equalsExp(s.id)),
+    ])..where(alive(s) & s.lemmaId.isIn(lemmaIds))).get();
+
+    final position = {for (var i = 0; i < lemmaIds.length; i++) lemmaIds[i]: i};
+    final targets = <_MeaningTarget>[];
+    for (final row in rows) {
+      final sense = row.readTable(s);
+      final unit = row.readTableOrNull(u);
+      if (GlossText.isEmpty(sense.gloss)) continue;
+      if (unit != null &&
+          unit.deletedAt == null &&
+          unit.status == UnitStatus.active) {
+        continue;
+      }
+      targets.add(_MeaningTarget(sense: sense, unit: unit));
+    }
+    // Caller's lemma order becomes the introduction order — same contract as
+    // [PromotionRequest.unitIds] — and `orderIndex` orders meanings inside a
+    // word, because sense 0 is the meaning the user most likely wants first.
+    targets.sort((a, b) {
+      final byLemma = position[a.sense.lemmaId]!.compareTo(
+        position[b.sense.lemmaId]!,
+      );
+      if (byLemma != 0) return byLemma;
+      return a.sense.orderIndex.compareTo(b.sense.orderIndex);
+    });
+    return targets;
   }
 
   /// «Отложить». Guarded to units that are actually scheduled.
@@ -410,4 +600,36 @@ class PromotionRequest {
 
   /// `AppSettings.dayCutoffHour`.
   final int cutoffHour;
+}
+
+/// Everything [PromotionService.promoteAllMeaningsIn] needs, and nothing that
+/// cannot cross an isolate boundary — same contract as [PromotionRequest].
+@immutable
+class AllMeaningsRequest {
+  const AllMeaningsRequest({
+    required this.lemmaIds,
+    required this.nowMs,
+    required this.dailyLimit,
+    required this.cutoffHour,
+  });
+
+  /// In the order the caller wants the words introduced.
+  final List<String> lemmaIds;
+
+  final int nowMs;
+
+  /// `AppSettings.dailyNewUnitLimit`.
+  final int dailyLimit;
+
+  /// `AppSettings.dayCutoffHour`.
+  final int cutoffHour;
+}
+
+/// One sense the batch will act on, with its unit if any — including a
+/// soft-deleted one, which is revived rather than duplicated.
+class _MeaningTarget {
+  const _MeaningTarget({required this.sense, this.unit});
+
+  final Sense sense;
+  final LearningUnit? unit;
 }

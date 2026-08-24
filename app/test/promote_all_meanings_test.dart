@@ -1,0 +1,270 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:palabra/src/data/capture_repository.dart';
+import 'package:palabra/src/data/db/app_database.dart';
+import 'package:palabra/src/data/db/tables.dart';
+import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
+import 'package:palabra/src/data/queries.dart';
+import 'package:palabra/src/data/settings_repository.dart';
+import 'package:palabra/src/domain/enrichment/local_dictionary_provider.dart';
+import 'package:palabra/src/domain/promotion/promotion_service.dart';
+import 'package:palabra/src/domain/text/gloss_text.dart';
+import 'package:palabra/src/domain/time/clock.dart';
+import 'package:uuid/uuid.dart';
+
+/// «Учить все значения»: one gesture that makes EVERY usable meaning of a word
+/// active — creating, promoting, resuming and reviving as needed, undoable as
+/// one action.
+///
+/// Driven against the REAL bundle, like promotion_service_test: the fact that
+/// `hablar` carries several senses is a fact about the shipped artifact.
+void main() {
+  late BundledDictionary dictionary;
+  late LocalDictionaryProvider provider;
+  late AppDatabase db;
+  late FixedClock clock;
+  late CaptureRepository capture;
+  late SettingsRepository settings;
+  late PromotionService promotion;
+
+  /// Local start of the review day the fixed clock sits in — day offset 0.
+  final dayStart = DateTime(2026, 8, 14, 4).millisecondsSinceEpoch;
+
+  setUpAll(() {
+    dictionary = BundledDictionary.fromFile(
+      'assets/dictionary/dictionary.sqlite',
+    );
+    provider = LocalDictionaryProvider(dictionary);
+  });
+
+  tearDownAll(() => dictionary.dispose());
+
+  setUp(() async {
+    db = AppDatabase.memory();
+    clock = FixedClock(DateTime(2026, 8, 14, 9));
+    capture = CaptureRepository(db, clock: clock);
+    settings = SettingsRepository(db, clock: clock);
+    await settings.ensureRow();
+    promotion = PromotionService(db, clock: clock, settings: settings);
+  });
+
+  tearDown(() => db.close());
+
+  Future<CaptureResult> captureWord(String word) async {
+    final enrichment = (await provider.lookup(
+      word,
+      lang: 'es',
+      glossLang: 'ru',
+    ))!;
+    return capture.captureSense(
+      enrichment: enrichment,
+      sense: enrichment.senses.first,
+    );
+  }
+
+  Future<LearningUnit> unit(String id) =>
+      (db.select(db.learningUnits)..where((u) => u.id.equals(id))).getSingle();
+
+  Future<List<Sense>> sensesOf(String lemmaId) =>
+      (db.select(db.senses)
+            ..where((s) => s.lemmaId.equals(lemmaId))
+            ..orderBy([(s) => OrderingTerm.asc(s.orderIndex)]))
+          .get();
+
+  Future<List<LearningUnit>> senseUnitsOf(String lemmaId) async {
+    final senses = await sensesOf(lemmaId);
+    final ids = [for (final s in senses) s.id];
+    return (db.select(
+      db.learningUnits,
+    )..where((u) => u.senseId.isIn(ids))).get();
+  }
+
+  group('promoteAllMeanings', () {
+    test(
+      'creates an active unit for every usable sense of an inbox word',
+      () async {
+        final hablar = await captureWord('hablar');
+
+        final action = await promotion.promoteAllMeanings([hablar.lemmaId]);
+
+        final senses = await sensesOf(hablar.lemmaId);
+        final usable = [
+          for (final s in senses)
+            if (!GlossText.isEmpty(s.gloss)) s,
+        ];
+        // The whole point of the feature needs a multi-sense word.
+        expect(
+          usable.length,
+          greaterThan(1),
+          reason: 'hablar must have several usable senses in the bundle',
+        );
+
+        final units = await senseUnitsOf(hablar.lemmaId);
+        expect(units, hasLength(usable.length));
+        for (final u in units) {
+          expect(u.status, UnitStatus.active);
+          expect(u.deletedAt, isNull);
+          expect(u.dueAt, isNotNull);
+          // FSRS is initialised from the FIRST GRADE, never fabricated here.
+          expect(u.fsrsState, FsrsState.fresh);
+          expect(u.reps, 0);
+          expect(u.fsrsStability, 0);
+        }
+
+        // ONE action: the captured inbox unit as a snapshot, the rest created.
+        expect(action.before, hasLength(1));
+        expect(action.before.single.id, hablar.learningUnitId);
+        expect(action.before.single.status, UnitStatus.inbox);
+        expect(action.createdUnitIds, hasLength(usable.length - 1));
+        expect(action.firstDueAt, dayStart);
+        // Promotion is not a review.
+        expect(await db.select(db.reviewLogs).get(), isEmpty);
+      },
+    );
+
+    test(
+      'slot order follows caller order of lemmas, then orderIndex',
+      () async {
+        await settings.setDailyNewUnitLimit(1);
+        final casa = await captureWord('casa');
+        final hablar = await captureWord('hablar');
+
+        await promotion.promoteAllMeanings([hablar.lemmaId, casa.lemmaId]);
+
+        final senseById = {
+          for (final s in await sensesOf(hablar.lemmaId)) s.id: s,
+        };
+        final hablarUnits = await senseUnitsOf(hablar.lemmaId)
+          ..sort(
+            (a, b) => senseById[a.senseId]!.orderIndex.compareTo(
+              senseById[b.senseId]!.orderIndex,
+            ),
+          );
+        // hablar was named first, so its sense 0 takes day offset 0 and each
+        // following sense the next day (limit 1/day makes the order readable).
+        expect(hablarUnits.first.dueAt, dayStart);
+        expect(hablarUnits[1].dueAt, dayStart + kMsPerDay);
+
+        final lastHablar = hablarUnits
+            .map((u) => u.dueAt!)
+            .reduce((a, b) => a > b ? a : b);
+        for (final u in await senseUnitsOf(casa.lemmaId)) {
+          expect(
+            u.dueAt! > lastHablar,
+            isTrue,
+            reason: 'casa was named second, so all its slots come after',
+          );
+        }
+      },
+    );
+
+    test('resumes suspended units and leaves active ones untouched', () async {
+      final hablar = await captureWord('hablar');
+      await promotion.promote([hablar.learningUnitId]);
+      await promotion.suspend([hablar.learningUnitId]);
+
+      final action = await promotion.promoteAllMeanings([hablar.lemmaId]);
+
+      expect((await unit(hablar.learningUnitId)).status, UnitStatus.active);
+      final suspended = action.before.where(
+        (s) => s.id == hablar.learningUnitId,
+      );
+      expect(
+        suspended.single.status,
+        UnitStatus.suspended,
+        reason: 'undo needs to put it back to suspended, not inbox',
+      );
+
+      // Everything is active now: a second run is a guarded no-op.
+      final again = await promotion.promoteAllMeanings([hablar.lemmaId]);
+      expect(again.isEmpty, isTrue);
+    });
+
+    test(
+      'revives a dismissed sense unit in place; undo re-dismisses it',
+      () async {
+        final casa = await captureWord('casa');
+        await promotion.dismiss([casa.learningUnitId]);
+
+        final action = await promotion.promoteAllMeanings([casa.lemmaId]);
+
+        final revived = await unit(casa.learningUnitId);
+        expect(revived.deletedAt, isNull);
+        expect(revived.status, UnitStatus.active);
+
+        await promotion.undo(action);
+
+        final back = await unit(casa.learningUnitId);
+        expect(back.deletedAt, isNotNull);
+        expect(
+          back.status,
+          UnitStatus.inbox,
+          reason: 'dismiss leaves status alone; undo must restore verbatim',
+        );
+        // Units the action created are hard-deleted, not tombstoned.
+        final units = await senseUnitsOf(casa.lemmaId);
+        expect(units.map((u) => u.id), [casa.learningUnitId]);
+      },
+    );
+
+    test('skips senses with no usable gloss', () async {
+      final casa = await captureWord('casa');
+      final now = clock.nowMs();
+      final glosslessId = const Uuid().v4();
+      await db
+          .into(db.senses)
+          .insert(
+            SensesCompanion.insert(
+              id: glosslessId,
+              lemmaId: casa.lemmaId,
+              gloss: '',
+              orderIndex: const Value(99),
+              dataSource: DataSource.user,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      await promotion.promoteAllMeanings([casa.lemmaId]);
+
+      final units = await senseUnitsOf(casa.lemmaId);
+      expect(units.map((u) => u.senseId), isNot(contains(glosslessId)));
+    });
+
+    test('planAllMeanings reports exactly what the write then does', () async {
+      final hablar = await captureWord('hablar');
+
+      final planned = await promotion.planAllMeanings([hablar.lemmaId]);
+      final action = await promotion.promoteAllMeanings([hablar.lemmaId]);
+
+      expect(planned, greaterThan(1));
+      expect(action.before.length + action.createdUnitIds.length, planned);
+      expect(
+        await promotion.planAllMeanings([hablar.lemmaId]),
+        0,
+        reason: 'everything is active now — the plan must say so',
+      );
+    });
+
+    test('an empty selection is a no-op, not a crash', () async {
+      expect((await promotion.promoteAllMeanings([])).isEmpty, isTrue);
+      expect(await promotion.planAllMeanings([]), 0);
+    });
+
+    test('undo is a full round trip', () async {
+      final hablar = await captureWord('hablar');
+      final unitsBefore = (await db.select(db.learningUnits).get()).length;
+      final inboxBefore = await unit(hablar.learningUnitId);
+
+      final action = await promotion.promoteAllMeanings([hablar.lemmaId]);
+      await promotion.undo(action);
+
+      expect((await db.select(db.learningUnits).get()).length, unitsBefore);
+      final restored = await unit(hablar.learningUnitId);
+      expect(restored.status, UnitStatus.inbox);
+      expect(restored.dueAt, isNull);
+      // Verbatim, not re-stamped — an undone action leaves no trace.
+      expect(restored.updatedAt, inboxBefore.updatedAt);
+    });
+  });
+}
