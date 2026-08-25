@@ -9,6 +9,7 @@ import 'data/db/app_database.dart';
 import 'data/dictionary/bundled_dictionary.dart';
 import 'data/editing_repository.dart';
 import 'data/review_repository.dart';
+import 'data/seed/level_import_runner.dart';
 import 'data/seed/level_import_service.dart';
 import 'data/seed/seed_import_runner.dart';
 import 'data/seed/seed_importer.dart';
@@ -42,6 +43,16 @@ typedef SeedImportCall = Future<SeedImportResult> Function({
   required int fromRankExclusive,
   required int toRankInclusive,
   SeedImportProgress? onProgress,
+});
+
+/// One level import, however it is executed.
+///
+/// A typedef for the same reason [SeedImportCall] is one: the isolate hop
+/// cannot run against `AppDatabase.memory()`, so tests swap in
+/// [LevelImportService.importLevel] directly.
+typedef LevelImportCall = Future<LevelImportResult> Function(
+  String level, {
+  LevelImportProgress? onProgress,
 });
 
 /// Everything the app needs, wired once at startup.
@@ -88,6 +99,7 @@ class PalabraServices {
     required this.tts,
     required this.importSeed,
     required this.levelImport,
+    required this.importLevel,
   });
 
   final AppDatabase db;
@@ -126,12 +138,13 @@ class PalabraServices {
   /// Runs a seed slice. See [SeedImportCall].
   final SeedImportCall importSeed;
 
-  /// Feeds the introduction queue from the enabled CEFR levels.
-  ///
-  /// Two callers by design: the Settings levels screen calls
-  /// [LevelImportService.topUpIfNeeded] when a level is toggled, and
-  /// [boot] fires the same check once per launch for the queue-ran-dry
-  /// case. Both are cheap no-ops while the queue is fed.
+  /// Imports one CEFR level into the Инбокс. See [LevelImportCall].
+  final LevelImportCall importLevel;
+
+  /// Removes an untriaged level's units. Screens call
+  /// [LevelImportService.removeLevel] on this directly — there is no
+  /// isolate hop for it, since deleting rows already found by id is cheap
+  /// enough for the calling isolate.
   final LevelImportService levelImport;
 
   /// Opens the bundle and the database and wires everything to them.
@@ -170,19 +183,6 @@ class PalabraServices {
       clock: clock,
     );
 
-    // The endless-feed half of the level catalog: if levels are enabled and
-    // the introduction queue has run dry, quietly refill it. Fire-and-forget
-    // for the same reason as the backup exclusion above — nothing on screen
-    // may wait for it, and a failed top-up costs one launch's worth of new
-    // words, never the boot.
-    unawaited(() async {
-      try {
-        await services.levelImport.topUpIfNeeded();
-      } catch (error, stack) {
-        ErrorLog.installed?.record(error, stack, context: 'level top-up');
-      }
-    }());
-
     return services;
   }
 
@@ -203,6 +203,7 @@ class PalabraServices {
     required String databasePath,
     Clock clock = const SystemClock(),
     SeedImportCall? importSeed,
+    LevelImportCall? importLevel,
     TtsService? tts,
     ArchiveSharer sharer = const SystemShareSheet(),
   }) async {
@@ -250,6 +251,9 @@ class PalabraServices {
           importSeed ??
           SeedImportRunner(db, dictionaryPath: dictionary.path).run,
       levelImport: LevelImportService(db, dictionary, clock: clock),
+      importLevel:
+          importLevel ??
+          LevelImportRunner(db, dictionaryPath: dictionary.path).importLevel,
     );
   }
 
@@ -360,10 +364,7 @@ class _PalabraAppState extends State<PalabraApp> {
   Widget build(BuildContext context) {
     // Above the `FutureBuilder`, so a restart survives the frame in which
     // `AppScope` and the whole `MaterialApp` under it are gone.
-    return AppRestart(
-      restart: _retry,
-      child: _bootGate(),
-    );
+    return AppRestart(restart: _retry, child: _bootGate());
   }
 
   Widget _bootGate() {
