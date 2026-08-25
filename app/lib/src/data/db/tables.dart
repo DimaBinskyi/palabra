@@ -440,11 +440,11 @@ class AppSettings extends Table with SyncReadyTable {
   /// the last copy is the single most honest number the app can display.
   IntColumn get lastExportAt => integer().nullable()();
 
-  /// Catalog levels feeding the introduction queue, as comma-separated
-  /// CEFR codes (`'A1,B1'`). Empty means none — the default, and the state
-  /// every pre-v4 user migrates into: nothing flows until the user enables
-  /// a level, which is the decision that replaces Inbox triage for catalog
-  /// words. **v4.**
+  /// Enabled catalog levels, as comma-separated CEFR codes (`'A1,B1'`).
+  /// Empty means none — the default, and the state every pre-v4 user
+  /// migrates into. Enabling a level fills the Инбокс with its words;
+  /// triage there stays the user's own decision, same as for any captured
+  /// word. **v4.**
   TextColumn get enabledLevels => text().withDefault(const Constant(''))();
 }
 

@@ -146,7 +146,7 @@ void main() {
   testWidgets('a nine-character headword and its IPA hold at 3x', (
     tester,
   ) async {
-    // `preguntar` — rank 39, nine characters, and one of the 1438 lemmas that
+    // `preguntar` — nine characters, and one of the 1438 lemmas that
     // carry IPA. A baseline-aligned `Row` with only the word `Flexible` in it
     // used to run the transcription off the right edge here, and an overflowing
     // row still PAINTS, so the exception is the assertion.

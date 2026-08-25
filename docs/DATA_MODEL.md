@@ -536,8 +536,8 @@ The introduction slot is what keeps a bulk promotion from landing on one morning
 `IntroductionScheduler` derives a fresh unit's `due_at` from a live `COUNT(*)` of units still
 queued — `dayOffset = (queued + i) ~/ daily_new_unit_limit` — so it needs no table of its own,
 two promotions minutes apart never collide, and undoing a promotion frees its day
-automatically. **The conjugation cascade consumes those slots too**: the reservation is made
-once for the true total, which is why promoting the 500-word slice is 1186 units and not 496.
+automatically. The reservation is made once for the true total of the gesture — a bulk
+promotion of a whole imported level reserves every unit's slot in one transaction.
 The review queue then enforces the same budget a second time, per day, because a skipped day
 would otherwise pile fresh units up.
 
