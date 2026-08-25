@@ -668,11 +668,11 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
             0,
           ),
           // This list is the whole v3 catalog now, filterable by level and
-          // topic — not the 2920-word textbook prefix it used to be — so the
-          // subtitle names the catalog and the AI-assigned levels rather than
-          // claiming every one of `total` words is «частых в учебниках
-          // A1–A2», which is false for most of them (see
-          // `bundleBrowseSubtitle`'s own description).
+          // topic — not the 2920-word retired-frequency-rank prefix it used
+          // to be — so the subtitle names the catalog and the AI-assigned
+          // levels rather than claiming every one of `total` words is
+          // «самых частых слов испанского», which is false for most of them
+          // (see `bundleBrowseSubtitle`'s own description).
           child: PalabraSectionLabel(l10n.bundleBrowseSubtitle(total)),
         ),
         Expanded(

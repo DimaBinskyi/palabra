@@ -16,13 +16,12 @@ import 'package:flutter_test/flutter_test.dart';
 ///     must not claim that no network activity can result from using it — so
 ///     every string that mentions the network has to name its subject.
 ///
-///  2. **The frequency claim.** Two honest sources exist and neither may be
-///     silent about which one it is: `frequency_rank` is derived from the
-///     owner's *Nuevo español en marcha* A1–A2 textbooks (`pizza` sits around
-///     rank 1500, so «самых частых» without «в учебник…» is falsifiable by
-///     scrolling the bundle browser for five seconds); `freq_global` is the v3
-///     subtitle-corpus frequency that drives the level feed and browser order,
-///     and must say «в субтитр…».
+///  2. **The frequency claim.** One honest source exists now: `freq_global`,
+///     the v3 subtitle-corpus frequency that drives every sort, rank label and
+///     distractor window in the app, and any claim about which Spanish words
+///     are common must say «в субтитр…». `frequency_rank`, the retired
+///     textbook rank, stays in the database as plumbing but renders nowhere —
+///     a string may no longer cite it to qualify a frequency claim.
 ///
 ///  3. **The level claim.** CEFR levels A1–C2 are our own AI estimate,
 ///     calibrated by subtitle frequency — not an Instituto Cervantes product
@@ -117,10 +116,10 @@ void main() {
 
     test('no string claims frequency without saying whose', () {
       final claimsFrequency = RegExp(r'част[ыоёе]');
-      // Two honest sources now exist: the textbook rank (legacy seed) and the
-      // v3 subtitle corpus (levels feed, browser order). A string may claim
-      // frequency only while naming one of them.
-      final qualified = RegExp(r'учебник|субтитр');
+      // One source left: the subtitle corpus. Letting «учебник» qualify a
+      // claim again would allow a future string to cite a textbook the app
+      // no longer contains.
+      final qualified = RegExp(r'субтитр');
 
       for (final entry in arb.entries) {
         if (!claimsFrequency.hasMatch(entry.value)) continue;
@@ -130,7 +129,19 @@ void main() {
           isTrue,
           reason:
               '${entry.key}: «${entry.value}» — say whose frequency: '
-              '«в учебник…» (textbook rank) or «в субтитр…» (freq_global).',
+              '«в субтитр…» (freq_global).',
+        );
+      }
+    });
+
+    test('nothing user-facing mentions the textbook at all', () {
+      for (final entry in arb.entries) {
+        expect(
+          entry.value.toLowerCase().contains('учебник'),
+          isFalse,
+          reason:
+              '${entry.key}: «${entry.value}» names a textbook the app no '
+              'longer imports from or ranks by.',
         );
       }
     });

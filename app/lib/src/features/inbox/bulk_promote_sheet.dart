@@ -31,17 +31,18 @@ import '../../ui/palabra_scaffold.dart';
 /// rather than a fait accompli.
 ///
 /// Without any of this the introduction queue is a trap the user cannot see:
-/// they tap a button that says «500 слов», and the app quietly commits them to
-/// meeting new words every day until October 2027.
+/// they tap «Разобрать всё» over a big Инбокс, and the app quietly commits
+/// them to meeting new words every day until October 2027.
 class BulkPromoteSheet extends StatefulWidget {
   const BulkPromoteSheet({required this.unitIds, super.key});
 
   /// The narrowest and widest pace the queue is allowed to run at.
   ///
-  /// Below five, a 2920-word bundle is a two-year queue and the sheet becomes a
-  /// joke. Above fifty, the introduction budget stops bounding the session at
-  /// all — `dailyReviewLimit` caps review-state units only, so fifty
-  /// introductions plus forty reviews is already the ~90-card worst case.
+  /// Below five, a 9000-word catalog is a five-year queue and the sheet
+  /// becomes a joke. Above fifty, the introduction budget stops bounding
+  /// the session at all — `dailyReviewLimit` caps review-state units only,
+  /// so fifty introductions plus forty reviews is already the ~90-card
+  /// worst case.
   static const minPerDay = 5;
   static const maxPerDay = 50;
 

@@ -67,7 +67,7 @@ The full dictionary entry. Copied from the **bundled `dictionary.sqlite`** on ca
 | part_of_speech | text | `verb`, `noun`, ... — **free text, possibly multi-valued** (`adj\|noun`) |
 | gender | text? | for nouns: masc / fem / common; null otherwise. **Filled in bundle v2** (1695 lemmas) |
 | ipa | text? | optional pronunciation (1438 lemmas in the bundle) |
-| frequency_rank | int? | corpus frequency, 1 = most frequent |
+| frequency_rank | int? | retired A1/A2-textbook rank, 1 = most frequent; kept as data (copy/capture plumbing) but drives no sort, label or distractor — see `freq_global` below |
 | data_source | enum | `open-data` \| `ai-filled` \| `user` |
 | created_at / updated_at / deleted_at | | |
 
@@ -96,7 +96,7 @@ row rather than fork it.
 > | Field | Type | Notes |
 > |-------|------|-------|
 > | **level** | text | CEFR level, `A1`..`C2`. `NOT NULL` — AI-assigned (`ai_levels.tsv`), calibrated against frequency anchors; the build aborts if any lemma lacks one |
-> | **freq_global** | int | Rank in the OpenSubtitles-derived Hermit Dave *FrequencyWords* corpus, 1 = most frequent, computed for every lemma including the frozen 2 920. Distinct from `frequency_rank`, which stays textbook-only and untouched |
+> | **freq_global** | int | Rank in the OpenSubtitles-derived Hermit Dave *FrequencyWords* corpus, 1 = most frequent, computed for every lemma including the frozen 2 920. Drives every sort, tiebreak, rank label and distractor window in the app; `frequency_rank` stays textbook-only, retired, and renders nowhere |
 >
 > **Append-only, not append-and-reorder.** The 2 920 lemmas already committed (`in_seed = 1`)
 > keep their ids, `frequency_rank` and ranking byte-identical — the same lemma-id gate that

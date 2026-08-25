@@ -95,9 +95,10 @@ class LocalDictionaryProvider implements EnrichmentProvider {
         final byTier = a.tier.compareTo(b.tier);
         if (byTier != 0) return byTier;
         // Unranked words sort last rather than first, which is what a null
-        // would do in a plain numeric compare.
-        final byRank = (a.hit.frequencyRank ?? _unranked).compareTo(
-          b.hit.frequencyRank ?? _unranked,
+        // would do in a plain numeric compare. `freqGlobal`, not the retired
+        // `frequencyRank`: it is the rank every bundle lemma actually carries.
+        final byRank = (a.hit.freqGlobal ?? _unranked).compareTo(
+          b.hit.freqGlobal ?? _unranked,
         );
         return byRank != 0 ? byRank : a.hit.word.compareTo(b.hit.word);
       });

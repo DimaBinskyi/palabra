@@ -150,7 +150,7 @@ class ReviewQueue {
 
     final now = scheduler.clock.nowUtc();
 
-    // The sibling key AND the route to `frequency_rank`: the lemma behind the
+    // The sibling key AND the route to `freq_global`: the lemma behind the
     // unit, resolved by kind. Never the form id — six forms of one verb have
     // six of those and would space against nothing.
     final lemmaKey = coalesce([s.lemmaId, f.lemmaId, p.headLemmaId]);

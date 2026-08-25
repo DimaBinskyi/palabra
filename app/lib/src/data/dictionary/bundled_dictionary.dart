@@ -229,7 +229,7 @@ class BundledDictionary {
     // user is waiting to find out whether their word exists.
     final folded = db.select(
       'SELECT * FROM lemma WHERE fold_es(text) = ? AND language = ? '
-      'ORDER BY frequency_rank IS NULL, frequency_rank LIMIT 1',
+      'ORDER BY freq_global IS NULL, freq_global LIMIT 1',
       [foldEs(q), language],
     );
     return folded.isEmpty ? null : folded.first;
@@ -451,7 +451,7 @@ class BundledDictionary {
     final q = prefix.trim();
     if (q.isEmpty) return db.select('SELECT * FROM lemma WHERE 0');
 
-    const order = 'ORDER BY frequency_rank IS NULL, frequency_rank LIMIT ?';
+    const order = 'ORDER BY freq_global IS NULL, freq_global LIMIT ?';
     final upper = _prefixUpperBound(q);
     final exact = upper == null
         ? db.select('SELECT * FROM lemma WHERE text >= ? $order', [q, limit])
