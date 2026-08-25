@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart' as zip;
-import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -442,8 +441,7 @@ void main() {
       await shutdown(tester);
     });
 
-    testWidgets('the Levels row exists above the legacy seed, and pushes '
-        'LevelsScreen', (tester) async {
+    testWidgets('the Levels row pushes the levels screen', (tester) async {
       // AppScope has to sit ABOVE MaterialApp here, unlike every other test in
       // this file: `_push` puts LevelsScreen on the ROOT navigator, which
       // makes the pushed screen a SIBLING of `home`, not its descendant — see
@@ -471,46 +469,11 @@ void main() {
       await frames(tester);
 
       expect(find.text(l10n.settingsLevelsRow), findsOneWidget);
-      // The seed is demoted, not removed: its own heading names it as legacy,
-      // and the general "Данные" heading still covers the unrelated rows
-      // below it (removed words, known words, restore).
-      expect(find.text(l10n.settingsSeedLegacy), findsOneWidget);
-      expect(find.text(l10n.settingsGroupData), findsOneWidget);
-
-      final levelsRow = tester.getTopLeft(find.text(l10n.settingsLevelsRow));
-      final legacySeed = tester.getTopLeft(find.text(l10n.settingsSeedLegacy));
-      expect(levelsRow.dy, lessThan(legacySeed.dy));
 
       await tester.tap(find.byKey(const ValueKey('settings-levels')));
       await frames(tester);
 
       expect(find.byType(LevelsScreen), findsOneWidget);
-      await shutdown(tester);
-    });
-
-    testWidgets('«добавить ещё 500» imports 501–1000 and moves the mark', (
-      tester,
-    ) async {
-      // A high-water RANK, not a count: the empty-gloss lemmas the importer
-      // skips leave gaps in the rank space, so topping up by count would
-      // re-offer them forever.
-      await services.settings.setSeedImportedRank(500);
-
-      await pump(tester, const SettingsScreen());
-      await frames(tester);
-
-      expect(find.text(l10n.settingsSeedProgress(500, 2920)), findsOneWidget);
-      await tester.tap(
-        find.widgetWithText(OutlinedButton, l10n.settingsSeedAddMore(500)),
-      );
-      await frames(tester, count: 40);
-
-      expect((await services.settings.read()).seedImportedRank, 1000);
-      // `montar` is rank 700 and arrived; `escuela` is rank 300 and was never
-      // in this slice, so the top-up really did start where the last one ended.
-      expect(await _hasLemma(db, 'montar'), isTrue);
-      expect(await _hasLemma(db, 'escuela'), isFalse);
-
       await shutdown(tester);
     });
 
@@ -655,13 +618,6 @@ int _sageBars(WidgetTester tester) => tester
 Future<int> _nonEmptyDays(PalabraServices services) async {
   final preview = await services.introductionScheduler.queuePreview();
   return preview.values.where((count) => count > 0).length;
-}
-
-Future<bool> _hasLemma(AppDatabase db, String word) async {
-  final rows = await (db.select(
-    db.lemmas,
-  )..where((l) => l.word.equals(word) & l.deletedAt.isNull())).get();
-  return rows.isNotEmpty;
 }
 
 /// A `.palabra` archive holding only a manifest.
