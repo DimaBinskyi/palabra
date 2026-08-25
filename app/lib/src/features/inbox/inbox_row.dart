@@ -151,7 +151,7 @@ class InboxRow extends StatelessWidget {
 
     final parts = <String>[
       if (partOfSpeech.isNotEmpty) partOfSpeech,
-      if (entry.frequencyRank case final rank?) '#$rank',
+      if (entry.rank case final rank?) '#$rank',
       if (entry.otherSenseCount > 0)
         l10n.inboxExtraSenses(entry.otherSenseCount),
       // «+6 форм» used to stand here, quoting the cascade a promotion would

@@ -184,6 +184,7 @@ class ReverseHit {
     this.gender,
     this.ipa,
     this.frequencyRank,
+    this.freqGlobal,
   });
 
   final String word;
@@ -191,6 +192,9 @@ class ReverseHit {
   final String? gender;
   final String? ipa;
   final int? frequencyRank;
+
+  /// 1 = most frequent in the global subtitle corpus.
+  final int? freqGlobal;
 
   /// The whole gloss that matched, unshortened — the caller decides how to
   /// render it, through `GlossText.display`.

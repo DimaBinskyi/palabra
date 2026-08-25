@@ -132,7 +132,7 @@ class TriageRepository {
         headword: lemma?.word ?? phrase?.phrase ?? form?.form ?? '?',
         gloss: sense?.gloss ?? phrase?.translation ?? '',
         partOfSpeech: pos,
-        frequencyRank: lemma?.frequencyRank,
+        rank: lemma?.freqGlobal,
         senseCount: senseCounts[lemma?.id] ?? (sense == null ? 0 : 1),
         dataSource:
             sense?.dataSource ??
@@ -358,7 +358,7 @@ class InboxEntry {
     required this.dataSource,
     required this.createdAt,
     this.lemmaId,
-    this.frequencyRank,
+    this.rank,
   });
 
   final String unitId;
@@ -375,7 +375,9 @@ class InboxEntry {
   final String gloss;
 
   final String partOfSpeech;
-  final int? frequencyRank;
+
+  /// Subtitle-corpus rank, for the '#N' chip.
+  final int? rank;
 
   /// Senses of this lemma, live. More than one renders «+2 значения» — the
   /// signal that promoting this row promotes ONE meaning, not the word.

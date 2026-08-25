@@ -96,7 +96,7 @@ void main() {
             word: 'palabra$i',
             language: 'es',
             partOfSpeech: isVerb[i]! ? 'verb' : 'noun',
-            frequencyRank: Value(i + 1),
+            freqGlobal: Value(i + 1),
             dataSource: DataSource.openData,
           ),
         );

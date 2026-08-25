@@ -497,7 +497,8 @@ class BundledDictionary {
     return db.select(
       'SELECT s.gloss AS gloss, s.order_index AS order_index, '
       'l.text AS text, l.part_of_speech AS part_of_speech, '
-      'l.gender AS gender, l.ipa AS ipa, l.frequency_rank AS frequency_rank '
+      'l.gender AS gender, l.ipa AS ipa, l.frequency_rank AS frequency_rank, '
+      'l.freq_global AS freq_global '
       'FROM sense s JOIN lemma l ON l.id = s.lemma_id '
       'WHERE instr(fold_ru(s.gloss), ?) > 0 '
       'ORDER BY l.frequency_rank IS NULL, l.frequency_rank LIMIT ?',

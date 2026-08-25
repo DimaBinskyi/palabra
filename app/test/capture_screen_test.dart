@@ -171,7 +171,7 @@ void main() {
         expect(find.text('[ˈkasa]'), findsOneWidget);
         // One meta line: part of speech · rank · provenance.
         expect(
-          find.textContaining(l10n.captureRankInTextbooks(6)),
+          find.textContaining(l10n.wordCardRank(86)),
           findsOneWidget,
         );
 
@@ -330,7 +330,8 @@ void main() {
       // Correction B4. In bundle v2 this was `pareja` (rank 281), one of 122
       // senses that shipped empty. Bundle v3's `ai_fill_v3.tsv` filled all of
       // those; the one sense left bundle-wide with an unusable gloss is
-      // `drama`'s (the Wiktionary artifact `[[]]`), at textbook rank 1665.
+      // `drama`'s (the Wiktionary artifact `[[]]`), at subtitle-corpus rank
+      // 2281.
       await type(tester, 'drama');
 
       expect(find.text(l10n.captureNoGloss), findsOneWidget);
@@ -339,7 +340,7 @@ void main() {
       // The WORD is in the bundle — only its translation is missing — so what
       // the bundle does know stays on screen.
       expect(
-        find.textContaining(l10n.captureRankInTextbooks(1665)),
+        find.textContaining(l10n.wordCardRank(2281)),
         findsOneWidget,
       );
       await shutdown(tester);

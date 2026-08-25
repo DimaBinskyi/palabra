@@ -234,7 +234,7 @@ void main() {
     expect(tener.kind, UnitKind.sense);
     expect(tener.lemmaId, isNotNull);
     expect(tener.gloss, isNotEmpty);
-    expect(tener.frequencyRank, 2);
+    expect(tener.rank, 12);
     expect(tener.isVerb, isTrue);
     // Six senses in the bundle, so the row says «+5 значений»: promoting this
     // takes up ONE meaning, not the word.

@@ -946,7 +946,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
 
   /// Part of speech · rank · provenance, in that order of usefulness.
   String _metaLine(AppLocalizations l10n, LemmaEnrichment result) {
-    final rank = result.frequencyRank;
+    final rank = result.freqGlobal;
     return [
       // Free text, and legitimately multi-valued: `adj|noun`. Four bundle
       // lemmas — `conmigo`, `tomo`, `dorar` and `galleta` — carry the
@@ -955,7 +955,7 @@ class _CaptureScreenState extends State<CaptureScreen> {
       // «galleta». `partOfSpeechLabel` is the one rule for that, shared with the
       // word card, the bundle browser, the Инбокс row and the review prompt.
       partOfSpeechLabel(result.partOfSpeech),
-      if (rank != null) l10n.captureRankInTextbooks(rank),
+      if (rank != null) l10n.wordCardRank(rank),
       if (result.dataSource == DataSource.aiFilled) l10n.captureAiFilledMark,
       // Filtered after the fact, because dropping the placeholder can leave the
       // first element empty and a bare join would open the line with « · ».

@@ -352,12 +352,6 @@ abstract class AppLocalizations {
   /// **'БЕЗ ПЕРЕВОДА В СЛОВАРЕ — НАПИШИТЕ СВОЙ'**
   String get captureNoGloss;
 
-  /// MUST name the textbooks. frequency_rank is derived from Nuevo español en marcha A1–A2, and a bare «№6» reads as a claim about Spanish at large, which pizza at ~1500 makes visibly false.
-  ///
-  /// In ru, this message translates to:
-  /// **'№{rank} в учебниках A1–A2'**
-  String captureRankInTextbooks(int rank);
-
   /// 204 of the bundle's lemmas carry glosses written at build time rather than taken from Wiktionary. Marked where the user decides to keep the word, not only on the attribution screen.
   ///
   /// In ru, this message translates to:
@@ -1186,10 +1180,10 @@ abstract class AppLocalizations {
   /// **'Этого слова больше нет.'**
   String get wordCardNotFound;
 
-  /// MUST name the textbooks. frequency_rank is derived from Nuevo español en marcha A1–A2, and a bare «№1500» reads as a claim about Spanish at large — which pizza, at about that rank, makes visibly false.
+  /// Names the corpus. freq_global is derived from the global subtitle corpus and covers every bundle lemma, unlike the retired textbook rank — a bare «№1500» would read as an unsourced claim about Spanish at large.
   ///
   /// In ru, this message translates to:
-  /// **'№{rank} в учебниках A1–A2'**
+  /// **'№{rank} по частоте в субтитрах'**
   String wordCardRank(int rank);
 
   /// No description provided for @wordCardSpeak.

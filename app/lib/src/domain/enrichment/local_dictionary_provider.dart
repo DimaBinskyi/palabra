@@ -77,6 +77,7 @@ class LocalDictionaryProvider implements EnrichmentProvider {
           gender: _nullIfBlank(row['gender'] as String?),
           ipa: _nullIfBlank(row['ipa'] as String?),
           frequencyRank: row['frequency_rank'] as int?,
+          freqGlobal: row['freq_global'] as int?,
           gloss: gloss,
           senseOrderIndex: row['order_index'] as int? ?? 0,
         ),

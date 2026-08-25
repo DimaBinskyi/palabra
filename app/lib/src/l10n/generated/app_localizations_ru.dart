@@ -233,11 +233,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get captureNoGloss => 'БЕЗ ПЕРЕВОДА В СЛОВАРЕ — НАПИШИТЕ СВОЙ';
 
   @override
-  String captureRankInTextbooks(int rank) {
-    return '№$rank в учебниках A1–A2';
-  }
-
-  @override
   String get captureAiFilledMark => 'перевод из модели';
 
   @override
@@ -755,7 +750,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String wordCardRank(int rank) {
-    return '№$rank в учебниках A1–A2';
+    return '№$rank по частоте в субтитрах';
   }
 
   @override

@@ -512,7 +512,7 @@ class _Header extends StatelessWidget {
     return [
       partOfSpeechLabel(lemma.partOfSpeech),
       if (lemma.gender case final gender?) l10n.wordCardGender(gender),
-      if (lemma.frequencyRank case final rank?) l10n.wordCardRank(rank),
+      if (lemma.freqGlobal case final rank?) l10n.wordCardRank(rank),
       if (lemma.dataSource == DataSource.aiFilled) l10n.wordCardAiFilledMarker,
     ].where((part) => part.isNotEmpty).join('   ');
   }

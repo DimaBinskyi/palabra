@@ -111,10 +111,11 @@ class Lemmas extends Table with SyncReadyTable {
 
   /// Global corpus frequency, 1 = most frequent in the subtitle corpus.
   ///
-  /// Lives NEXT TO [frequencyRank] rather than replacing it: the textbook
-  /// rank still backs the sort and rank-label copy `copy_truthfulness_test.dart`
-  /// checks, while this is the key the fresh tier and the introduction queue
-  /// order by from v4 on. **v4.**
+  /// Lives NEXT TO [frequencyRank] rather than replacing it: this is the key
+  /// every user-DB sort, tiebreak and rank label reads. [frequencyRank] is
+  /// retired for all of that — nothing sorts or renders by the textbook rank
+  /// any more — though the bundle-side browser order and the distractor pool
+  /// still key on it, pending their own re-key. **v4.**
   IntColumn get freqGlobal => integer().nullable()();
 
   TextColumn get dataSource => textEnum<DataSource>()();

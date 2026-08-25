@@ -500,7 +500,7 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
     partOfSpeech: hit.partOfSpeech,
     gender: hit.gender,
     ipa: hit.ipa,
-    frequencyRank: hit.frequencyRank,
+    freqGlobal: hit.freqGlobal,
     glosses: GlossText.isEmpty(hit.gloss) ? const [] : [hit.gloss],
   );
 
@@ -520,7 +520,7 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
       partOfSpeech: row['part_of_speech']! as String,
       gender: row['gender'] as String?,
       ipa: row['ipa'] as String?,
-      frequencyRank: row['frequency_rank'] as int?,
+      freqGlobal: row['freq_global'] as int?,
       glosses: [
         for (final sense in dictionary.sensesFor(id))
           if (sense['gloss'] case final String gloss)
@@ -725,7 +725,7 @@ class _BundleEntry {
     required this.glosses,
     this.gender,
     this.ipa,
-    this.frequencyRank,
+    this.freqGlobal,
   });
 
   /// `language|text|part_of_speech`, the key the exclusion set is built on.
@@ -736,7 +736,9 @@ class _BundleEntry {
   final String partOfSpeech;
   final String? gender;
   final String? ipa;
-  final int? frequencyRank;
+
+  /// 1 = most frequent in the global subtitle corpus.
+  final int? freqGlobal;
 
   /// Usable glosses only. A lemma with none falls through to the manual path.
   final List<String> glosses;
@@ -803,6 +805,6 @@ class _BundleRow extends StatelessWidget {
     // than a part of speech. See `partOfSpeechLabel`.
     partOfSpeechLabel(entry.partOfSpeech),
     if (entry.gender case final gender?) l10n.wordCardGender(gender),
-    if (entry.frequencyRank case final rank?) l10n.wordCardRank(rank),
+    if (entry.freqGlobal case final rank?) l10n.wordCardRank(rank),
   ].where((part) => part.isNotEmpty).join('   ');
 }

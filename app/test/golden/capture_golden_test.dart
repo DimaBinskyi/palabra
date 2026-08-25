@@ -103,11 +103,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      // The rank line must name the textbooks: `frequency_rank` is derived from
-      // *Nuevo español en marcha* A1–A2, and a bare «№1934» reads as a claim
-      // about Spanish at large that `pizza` at about this rank makes false.
+      // The rank line names the subtitle corpus: `freq_global` is what backs
+      // it now, and `foro` sits at 4931 there.
       expect(
-        find.textContaining(l10n.captureRankInTextbooks(1934)),
+        find.textContaining(l10n.wordCardRank(4931)),
         findsOneWidget,
       );
       // `foro` ships six usable senses, which is exactly why it is the fixture:

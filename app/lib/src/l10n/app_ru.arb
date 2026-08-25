@@ -155,13 +155,6 @@
   "@captureNoGloss": {
     "description": "122 senses ship with an unusable gloss and each is its lemma's only sense. The word IS in the bundle — its IPA, part of speech and rank stay on screen — so this must not say «НЕТ В СЛОВАРЕ»."
   },
-  "captureRankInTextbooks": "№{rank} в учебниках A1–A2",
-  "@captureRankInTextbooks": {
-    "description": "MUST name the textbooks. frequency_rank is derived from Nuevo español en marcha A1–A2, and a bare «№6» reads as a claim about Spanish at large, which pizza at ~1500 makes visibly false.",
-    "placeholders": {
-      "rank": {"type": "int"}
-    }
-  },
   "captureAiFilledMark": "перевод из модели",
   "@captureAiFilledMark": {
     "description": "204 of the bundle's lemmas carry glosses written at build time rather than taken from Wiktionary. Marked where the user decides to keep the word, not only on the attribution screen."
@@ -526,9 +519,9 @@
   },
   "wordCardSectionSources": "ГДЕ ВСТРЕЧАЛОСЬ",
   "wordCardNotFound": "Этого слова больше нет.",
-  "wordCardRank": "№{rank} в учебниках A1–A2",
+  "wordCardRank": "№{rank} по частоте в субтитрах",
   "@wordCardRank": {
-    "description": "MUST name the textbooks. frequency_rank is derived from Nuevo español en marcha A1–A2, and a bare «№1500» reads as a claim about Spanish at large — which pizza, at about that rank, makes visibly false.",
+    "description": "Names the corpus. freq_global is derived from the global subtitle corpus and covers every bundle lemma, unlike the retired textbook rank — a bare «№1500» would read as an unsourced claim about Spanish at large.",
     "placeholders": {
       "rank": {"type": "int"}
     }
