@@ -217,11 +217,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get captureEmptyBody => 'Начните с любого — запишите его выше.';
 
   @override
-  String get captureStarterTitle => 'Начните с частых слов из учебников A1–A2';
-
-  @override
-  String captureBundleLink(int count) {
-    return 'Ещё $count слов из учебника →';
+  String captureCatalogLink(int count) {
+    return 'Каталог: $count слов →';
   }
 
   @override
@@ -274,18 +271,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get inboxEmptyBody => 'Слова появятся здесь, когда вы их поймаете.';
 
   @override
-  String inboxSeedRemaining(int count) {
-    return 'В учебнике осталось ещё $count — открыть словарь учебника';
-  }
-
-  @override
   String get inboxFilterAll => 'Все';
 
   @override
   String get inboxFilterMine => 'Мои';
 
   @override
-  String get inboxFilterFromTextbook => 'Из учебника';
+  String get inboxFilterFromCatalog => 'Из каталога';
+
+  @override
+  String get inboxOpenCatalog => 'Открыть каталог';
 
   @override
   String get inboxFilterVerbs => 'Глаголы';
@@ -501,9 +496,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String bundleBrowseSubtitle(int count) {
     return '$count слов каталога, уровни A1–C2 оценены ИИ по частоте в субтитрах';
   }
-
-  @override
-  String get bundleFromTextbook => 'из учебников A1–A2';
 
   @override
   String get bundleAlreadyKnow => 'я это уже знаю';
@@ -1125,19 +1117,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsGroupData => 'Данные';
 
   @override
-  String settingsSeedProgress(int imported, int total) {
-    return 'Слова из учебника: импортировано $imported из $total';
-  }
-
-  @override
-  String settingsSeedAddMore(int count) {
-    return 'добавить ещё $count';
-  }
-
-  @override
-  String get settingsSeedAddAll => 'добавить все';
-
-  @override
   String get settingsRemovedWords => 'Убранные слова';
 
   @override
@@ -1179,9 +1158,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsRebalanceDone => 'Даты пересчитаны';
-
-  @override
-  String get settingsSeedAllImported => 'Все слова из учебника уже добавлены';
 
   @override
   String get settingsRestoreWord => 'Вернуть';
@@ -1422,9 +1398,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsLevelsRow => 'Уровни словаря (A1–C2)';
 
   @override
-  String get settingsSeedLegacy => 'Старый импорт по учебнику (A1–A2)';
-
-  @override
   String get onboardingLevelsBody =>
       'Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько — их слова попадут в инбокс.';
 
@@ -1449,19 +1422,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get onboardingTitle => 'С чего начать';
 
   @override
-  String onboardingBody(int count) {
-    return 'В приложении уже есть $count слов из учебников Nuevo español en marcha A1–A2. Начать можно с них или сразу со своих слов — это равные пути.';
-  }
-
-  @override
-  String get onboardingSeed500 => '500 самых частых из учебников A1–A2';
-
-  @override
-  String onboardingSeedAll(int count) {
-    return 'Все $count';
-  }
-
-  @override
   String get onboardingSeedNone => 'Начну со своих слов';
 
   @override
@@ -1483,9 +1443,4 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get onboardingLoopOffline =>
       'Офлайн — само приложение в сеть не ходит. Слова уходят с устройства только вашей резервной копией или вашим экспортом.';
-
-  @override
-  String onboardingImporting(int imported, int total) {
-    return 'Слова из учебника: импортировано $imported из $total';
-  }
 }

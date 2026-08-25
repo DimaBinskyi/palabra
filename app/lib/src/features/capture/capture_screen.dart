@@ -313,26 +313,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// watched three-way join over 2920 rows would re-deserialise the whole queue
   /// on the UI isolate every time one word is caught.
   ///
-  /// It also carries the two numbers the body needs in order not to LIE when the
-  /// queue is empty: how many words the archive holds, and how far into the
-  /// bundle the seed import has got. Both are single aggregate reads on a stream
-  /// that already does a query and a hydration per event.
+  /// It also carries the one number the body needs in order not to LIE when the
+  /// queue is empty: how many words the archive holds. A single aggregate read
+  /// on a stream that already does a query and a hydration per event.
   Stream<_Recent> _watchRecent(PalabraServices services) =>
       services.triage.watchCounts().asyncMap((counts) async {
         final ids = await services.triage.inboxIds();
         final entries = await services.triage.hydrate(
           ids.take(_recentLimit).toList(),
         );
-        // Read live rather than from `initialSettings`: importing the rest of
-        // the bundle happens while this screen is alive in the shell's
-        // `IndexedStack`, and the boot-time value would keep offering words the
-        // user already has.
-        final settings = await services.settings.read();
         return _Recent(
           total: counts.total,
           entries: entries,
           archiveWords: await services.vocabulary.wordCount(),
-          seedImportedRank: settings.seedImportedRank,
         );
       });
 
@@ -730,38 +723,19 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// cannot fight the field for the taps that belong to it.
   static const _dismissKeyboard = ScrollViewKeyboardDismissBehavior.onDrag;
 
-  /// How many bundle words the seed import has NOT taken yet.
-  ///
-  /// The same arithmetic the Инбокс's empty state uses, and it has to be the
-  /// same: this screen offered «Ещё 2920 слов из учебника →» to a user who had
-  /// already imported all 2920, which is the app inviting somebody to do a thing
-  /// it has already done.
-  ///
-  /// `seed_lemmas`, NOT `lemmas`: since bundle v3, `lemmas` counts the whole
-  /// CEFR catalog (9000), while the seed import only ever offers the frozen
-  /// textbook prefix `seedImportedRank` is a high-water mark over.
-  int _bundleRemaining(_Recent recent) {
-    final words =
-        int.tryParse(_services?.dictionary.meta['seed_lemmas'] ?? '') ?? 0;
-    final remaining = words - recent.seedImportedRank;
-    return remaining < 0 ? 0 : remaining;
-  }
-
   /// Nothing caught, ever. The screen's own voice on an archive that is empty.
   Widget _buildEmpty(AppLocalizations l10n, _Recent recent) {
     // One line into the bundle browser, and nothing else. A grid of starter
     // chips was cut here (correction B5): four separate surfaces for "get more
     // words in" is three too many, and the browser is the permanent one.
-    final remaining = _bundleRemaining(recent);
-
     return PalabraEmptyState(
       // The two sentences are one thought and read as one paragraph — this is
       // the screen's own voice on an empty archive, not a list's empty slot.
       title: '${l10n.captureEmptyTitle}\n${l10n.captureEmptyBody}',
-      actionLabel: remaining > 0 ? l10n.captureBundleLink(remaining) : null,
-      onAction: remaining > 0
-          ? () => unawaited(PalabraRoutes.bundleBrowse(context))
-          : null,
+      actionLabel: l10n.captureCatalogLink(
+        int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0,
+      ),
+      onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
     );
   }
 
@@ -773,15 +747,13 @@ class _CaptureScreenState extends State<CaptureScreen> {
   /// here rather than inventing a third sentence also keeps the two screens from
   /// drifting apart in the one state a user in good standing lives in.
   Widget _buildTriaged(AppLocalizations l10n, _Recent recent) {
-    final remaining = _bundleRemaining(recent);
-
     return PalabraEmptyState(
       title: l10n.inboxEmptyTitle,
       body: l10n.inboxEmptyBody,
-      actionLabel: remaining > 0 ? l10n.captureBundleLink(remaining) : null,
-      onAction: remaining > 0
-          ? () => unawaited(PalabraRoutes.bundleBrowse(context))
-          : null,
+      actionLabel: l10n.captureCatalogLink(
+        int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0,
+      ),
+      onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
     );
   }
 
@@ -1027,7 +999,6 @@ class _Recent {
     required this.total,
     required this.entries,
     required this.archiveWords,
-    required this.seedImportedRank,
   });
 
   final int total;
@@ -1036,10 +1007,6 @@ class _Recent {
   /// Words in «Словарь», one row per lemma. What tells an archive nobody has
   /// started from an Инбокс somebody has finished.
   final int archiveWords;
-
-  /// Highest bundle rank already imported, so the link into the bundle browser
-  /// offers what is left rather than the whole file.
-  final int seedImportedRank;
 }
 
 /// A headword and its pronunciation.

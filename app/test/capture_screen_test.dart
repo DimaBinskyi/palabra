@@ -601,7 +601,8 @@ void main() {
       // "get more words in" path from here. The destination is asserted through
       // an observer rather than by its contents, so this test stays a test of
       // the LINK when the browser behind it changes.
-      await tester.tap(find.text(l10n.captureBundleLink(2920)));
+      final catalogWords = int.parse(dictionary.meta['lemmas']!);
+      await tester.tap(find.text(l10n.captureCatalogLink(catalogWords)));
       await settle(tester);
       expect(pushes.routes, hasLength(1));
       await shutdown(tester);

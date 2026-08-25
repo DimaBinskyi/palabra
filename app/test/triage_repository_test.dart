@@ -45,7 +45,7 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<String> captureWord(String word, {bool fromTextbook = false}) async {
+  Future<String> captureWord(String word, {bool fromCatalog = false}) async {
     final enrichment = (await provider.lookup(
       word,
       lang: 'es',
@@ -55,10 +55,10 @@ void main() {
       enrichment: enrichment,
       sense: enrichment.senses.first,
     );
-    if (fromTextbook) {
+    if (fromCatalog) {
       await capture.addSource(
         learningUnitId: result.learningUnitId,
-        kind: SourceKind.lesson,
+        kind: SourceKind.catalogLevel,
         note: 'Nuevo español en marcha A1–A2',
       );
     }
@@ -68,9 +68,9 @@ void main() {
   /// A seed batch (ranks 1, 2, 6) stamped with one shared timestamp, then a
   /// hand-captured word a minute later.
   Future<void> seedFixture() async {
-    await captureWord('ir', fromTextbook: true);
-    await captureWord('tener', fromTextbook: true);
-    await captureWord('casa', fromTextbook: true);
+    await captureWord('ir', fromCatalog: true);
+    await captureWord('tener', fromCatalog: true);
+    await captureWord('casa', fromCatalog: true);
     clock.advance(const Duration(minutes: 1));
     await captureWord('ordenador');
   }
@@ -114,10 +114,10 @@ void main() {
     ]);
   });
 
-  test('Мои and Из учебника are complements', () async {
+  test('Мои and Из каталога are complements', () async {
     await seedFixture();
 
-    expect(await headwordsIn(const InboxFilter(source: InboxSource.textbook)), [
+    expect(await headwordsIn(const InboxFilter(source: InboxSource.catalog)), [
       'ir',
       'tener',
       'casa',
@@ -166,7 +166,7 @@ void main() {
 
     expect(
       await headwordsIn(
-        const InboxFilter(source: InboxSource.textbook, verbsOnly: true),
+        const InboxFilter(source: InboxSource.catalog, verbsOnly: true),
       ),
       ['ir', 'tener'],
     );
@@ -282,7 +282,7 @@ void main() {
     await seedFixture();
     await pumpEventQueue();
 
-    expect(counts.last, const InboxCounts(total: 4, fromTextbook: 3));
+    expect(counts.last, const InboxCounts(total: 4, fromCatalog: 3));
     expect(counts.last.mine, 1);
 
     await capture.softDelete((await triage.inboxIds()).first);

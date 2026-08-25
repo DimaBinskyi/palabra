@@ -134,13 +134,6 @@ void main() {
         );
       }
     });
-
-    test('the first-run button carries the qualifier itself', () {
-      // The most prominent label in the product, and the one a user quotes
-      // back. The body text above it is not a substitute: labels travel alone.
-      expect(arb['onboardingSeed500'], contains('учебник'));
-      expect(arb['onboardingSeed500'], contains('A1–A2'));
-    });
   });
 
   group('the level claim', () {

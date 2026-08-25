@@ -150,16 +150,16 @@ class TriageRepository {
   Stream<InboxCounts> watchCounts() {
     final u = _db.learningUnits;
     final total = u.id.count();
-    final fromTextbook = u.id.count(filter: _hasLessonSource());
+    final fromCatalog = u.id.count(filter: _hasCatalogSource());
     final query = _db.selectOnly(u)
       ..join(_targetJoins())
-      ..addColumns([total, fromTextbook])
+      ..addColumns([total, fromCatalog])
       ..where(inInbox(u) & _targetIsLive());
 
     return query.watchSingle().map((row) {
       final all = row.read(total) ?? 0;
-      final textbook = row.read(fromTextbook) ?? 0;
-      return InboxCounts(total: all, fromTextbook: textbook);
+      final catalog = row.read(fromCatalog) ?? 0;
+      return InboxCounts(total: all, fromCatalog: catalog);
     });
   }
 
@@ -263,20 +263,20 @@ class TriageRepository {
 
   Expression<bool> _sourcePredicate(InboxSource source) => switch (source) {
     InboxSource.all => const Constant(true),
-    InboxSource.mine => _hasLessonSource().not(),
-    InboxSource.textbook => _hasLessonSource(),
+    InboxSource.mine => _hasCatalogSource().not(),
+    InboxSource.catalog => _hasCatalogSource(),
   };
 
-  /// «Из учебника»: the seed importer stamps every row it creates with a
-  /// `lesson` Source, so provenance is a fact about the data rather than a flag
-  /// somebody has to remember to set.
-  Expression<bool> _hasLessonSource() => existsQuery(
+  /// «Из каталога»: the level import stamps every unit it creates with a
+  /// `catalogLevel` Source, so provenance is a fact about the data rather than
+  /// a flag somebody has to remember to set.
+  Expression<bool> _hasCatalogSource() => existsQuery(
     _db.selectOnly(_db.sources)
       ..addColumns([_db.sources.id])
       ..where(
         alive(_db.sources) &
             _db.sources.learningUnitId.equalsExp(_db.learningUnits.id) &
-            _db.sources.kind.equalsValue(SourceKind.lesson),
+            _db.sources.kind.equalsValue(SourceKind.catalogLevel),
       ),
   );
 
@@ -331,8 +331,8 @@ class InboxFilter {
   int get hashCode => Object.hash(source, sort, verbsOnly);
 }
 
-/// Where the words came from. «Мои» and «Из учебника» are complements.
-enum InboxSource { all, mine, textbook }
+/// Where the words came from. «Мои» and «Из каталога» are complements.
+enum InboxSource { all, mine, catalog }
 
 /// «новые» / «по частоте» / «старые».
 enum InboxSort { newestFirst, byFrequency, oldestFirst }
@@ -387,27 +387,27 @@ class InboxEntry {
 
 /// The live Инбокс counts.
 class InboxCounts {
-  const InboxCounts({required this.total, required this.fromTextbook});
+  const InboxCounts({required this.total, required this.fromCatalog});
 
   /// The nav badge. Sage with espresso numerals, never red — the brief permits
   /// a functional notification and forbids a manipulation device.
   final int total;
 
-  final int fromTextbook;
+  final int fromCatalog;
 
-  /// Hand-captured words: the complement of [fromTextbook].
-  int get mine => total - fromTextbook;
+  /// Hand-captured words: the complement of [fromCatalog].
+  int get mine => total - fromCatalog;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is InboxCounts &&
           other.total == total &&
-          other.fromTextbook == fromTextbook;
+          other.fromCatalog == fromCatalog;
 
   @override
-  int get hashCode => Object.hash(total, fromTextbook);
+  int get hashCode => Object.hash(total, fromCatalog);
 
   @override
-  String toString() => 'InboxCounts(total: $total, textbook: $fromTextbook)';
+  String toString() => 'InboxCounts(total: $total, catalog: $fromCatalog)';
 }

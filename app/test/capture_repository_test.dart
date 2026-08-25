@@ -455,7 +455,7 @@ void main() {
     );
     await repo.addSource(
       learningUnitId: captured.learningUnitId,
-      kind: SourceKind.lesson,
+      kind: SourceKind.manual,
       note: 'Nuevo español en marcha A1–A2',
       contextPhrase: 'Vamos al chiringuito.',
     );

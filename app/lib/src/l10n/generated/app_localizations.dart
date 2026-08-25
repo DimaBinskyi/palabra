@@ -328,17 +328,11 @@ abstract class AppLocalizations {
   /// **'Начните с любого — запишите его выше.'**
   String get captureEmptyBody;
 
-  /// No description provided for @captureStarterTitle.
+  /// The one link out of an empty capture screen. `count` is the whole catalog from the bundle manifest (meta lemmas), never a remaining-arithmetic — the catalog is browsed, not consumed.
   ///
   /// In ru, this message translates to:
-  /// **'Начните с частых слов из учебников A1–A2'**
-  String get captureStarterTitle;
-
-  /// No description provided for @captureBundleLink.
-  ///
-  /// In ru, this message translates to:
-  /// **'Ещё {count} слов из учебника →'**
-  String captureBundleLink(int count);
+  /// **'Каталог: {count} слов →'**
+  String captureCatalogLink(int count);
 
   /// Shown when the query is mostly Cyrillic: a Russian speaker's phone sits in the Cyrillic layout, so ru→es lookup is a normal path, not a dead end.
   ///
@@ -418,12 +412,6 @@ abstract class AppLocalizations {
   /// **'Слова появятся здесь, когда вы их поймаете.'**
   String get inboxEmptyBody;
 
-  /// No description provided for @inboxSeedRemaining.
-  ///
-  /// In ru, this message translates to:
-  /// **'В учебнике осталось ещё {count} — открыть словарь учебника'**
-  String inboxSeedRemaining(int count);
-
   /// No description provided for @inboxFilterAll.
   ///
   /// In ru, this message translates to:
@@ -436,11 +424,17 @@ abstract class AppLocalizations {
   /// **'Мои'**
   String get inboxFilterMine;
 
-  /// No description provided for @inboxFilterFromTextbook.
+  /// No description provided for @inboxFilterFromCatalog.
   ///
   /// In ru, this message translates to:
-  /// **'Из учебника'**
-  String get inboxFilterFromTextbook;
+  /// **'Из каталога'**
+  String get inboxFilterFromCatalog;
+
+  /// No description provided for @inboxOpenCatalog.
+  ///
+  /// In ru, this message translates to:
+  /// **'Открыть каталог'**
+  String get inboxOpenCatalog;
 
   /// No description provided for @inboxFilterVerbs.
   ///
@@ -741,12 +735,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'{count} слов каталога, уровни A1–C2 оценены ИИ по частоте в субтитрах'**
   String bundleBrowseSubtitle(int count);
-
-  /// No description provided for @bundleFromTextbook.
-  ///
-  /// In ru, this message translates to:
-  /// **'из учебников A1–A2'**
-  String get bundleFromTextbook;
 
   /// No description provided for @bundleAlreadyKnow.
   ///
@@ -1702,24 +1690,6 @@ abstract class AppLocalizations {
   /// **'Данные'**
   String get settingsGroupData;
 
-  /// No description provided for @settingsSeedProgress.
-  ///
-  /// In ru, this message translates to:
-  /// **'Слова из учебника: импортировано {imported} из {total}'**
-  String settingsSeedProgress(int imported, int total);
-
-  /// No description provided for @settingsSeedAddMore.
-  ///
-  /// In ru, this message translates to:
-  /// **'добавить ещё {count}'**
-  String settingsSeedAddMore(int count);
-
-  /// No description provided for @settingsSeedAddAll.
-  ///
-  /// In ru, this message translates to:
-  /// **'добавить все'**
-  String get settingsSeedAddAll;
-
   /// No description provided for @settingsRemovedWords.
   ///
   /// In ru, this message translates to:
@@ -1797,12 +1767,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Даты пересчитаны'**
   String get settingsRebalanceDone;
-
-  /// No description provided for @settingsSeedAllImported.
-  ///
-  /// In ru, this message translates to:
-  /// **'Все слова из учебника уже добавлены'**
-  String get settingsSeedAllImported;
 
   /// No description provided for @settingsRestoreWord.
   ///
@@ -2188,12 +2152,6 @@ abstract class AppLocalizations {
   /// **'Уровни словаря (A1–C2)'**
   String get settingsLevelsRow;
 
-  /// Retitles the pre-v3 textbook-seed group. The seed import still works and is not being removed, but the Levels screen is now the primary way in, so this label says «старый», not «legacy» dressed up as current.
-  ///
-  /// In ru, this message translates to:
-  /// **'Старый импорт по учебнику (A1–A2)'**
-  String get settingsSeedLegacy;
-
   /// Introduces the level checkboxes on first run. MUST credit the AI assignment («оценены ИИ») and name the subtitle corpus («частоте в субтитрах») — same two honesty rules as levelsProvenance, restated because labels and body text travel separately.
   ///
   /// In ru, this message translates to:
@@ -2236,24 +2194,6 @@ abstract class AppLocalizations {
   /// **'С чего начать'**
   String get onboardingTitle;
 
-  /// The second sentence is the fix for a hierarchy that read as «take our list, or dismiss this screen». The product's whole difference from a course is that the user learns their OWN words, so the empty start is named as an equal path in the copy as well as in the layout.
-  ///
-  /// In ru, this message translates to:
-  /// **'В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2. Начать можно с них или сразу со своих слов — это равные пути.'**
-  String onboardingBody(int count);
-
-  /// MUST carry «из учебников A1–A2». frequency_rank is derived from the owner's Nuevo español en marcha A1–A2 books, not from a corpus of Spanish: pizza sits at rank ~1500, so «500 самых частых» on its own is falsifiable by scrolling the bundle browser for five seconds.
-  ///
-  /// In ru, this message translates to:
-  /// **'500 самых частых из учебников A1–A2'**
-  String get onboardingSeed500;
-
-  /// No description provided for @onboardingSeedAll.
-  ///
-  /// In ru, this message translates to:
-  /// **'Все {count}'**
-  String onboardingSeedAll(int count);
-
   /// Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the two seed options — same button, same width, first in the column.
   ///
   /// In ru, this message translates to:
@@ -2289,12 +2229,6 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Офлайн — само приложение в сеть не ходит. Слова уходят с устройства только вашей резервной копией или вашим экспортом.'**
   String get onboardingLoopOffline;
-
-  /// No description provided for @onboardingImporting.
-  ///
-  /// In ru, this message translates to:
-  /// **'Слова из учебника: импортировано {imported} из {total}'**
-  String onboardingImporting(int imported, int total);
 }
 
 class _AppLocalizationsDelegate

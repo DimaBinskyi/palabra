@@ -515,13 +515,7 @@ void main() {
       await pumpInbox(tester);
 
       expect(find.text(l10n.inboxEmptyTitle), findsOneWidget);
-      // 2920 in the shipped bundle's frozen textbook seed, none imported.
-      // NOT `meta['lemmas']` (9000, the whole v3 catalog since the level/topic
-      // chips shipped) — reusing that key here would make this assertion pass
-      // even if the screen went back to offering the catalog's own count.
-      final seedWords = int.parse(dictionary.meta['seed_lemmas']!);
-      expect(seedWords, 2920);
-      expect(find.text(l10n.inboxSeedRemaining(seedWords)), findsOneWidget);
+      expect(find.text(l10n.inboxOpenCatalog), findsOneWidget);
 
       await tester.tap(find.text(l10n.inboxFilterVerbs));
       await pumpFrames(tester, frames: 6);

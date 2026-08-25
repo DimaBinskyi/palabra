@@ -1,6 +1,6 @@
 {
   "@@locale": "ru",
-  "@@x-notes": "The single source of every user-facing string. Russian is the only UI locale; the app forces it. Keys are grouped by surface and the plural forms are ICU one/few/many/other because Russian needs all four (1 слово, 2 слова, 5 слов, 1.5 слова). Copy discipline that is load-bearing: frequency_rank comes from the owner's Nuevo espanol en marcha A1-A2 textbooks, so every string says «в учебниках A1–A2» and never «самых частых слов испанского» — pizza sits around rank 1500 and makes the broader claim visibly false. Second load-bearing rule, same kind: a network claim names THE APP as its subject («само приложение в сеть не ходит»), never all traffic. The app opts its database into platform backup, the export leaves through the system share sheet, and Android's system TTS may fetch a voice — so «ни один байт не уходит в сеть» is false three ways. Both rules are enforced by copy_truthfulness_test.dart.",
+  "@@x-notes": "The single source of every user-facing string. Russian is the only UI locale; the app forces it. Keys are grouped by surface and the plural forms are ICU one/few/many/other because Russian needs all four (1 слово, 2 слова, 5 слов, 1.5 слова). Copy discipline that is load-bearing: a frequency claim must name its source — «в учебниках A1–A2» for the legacy frequency_rank or «в субтитрах» for the v3 corpus that backs the catalog — and never the bare «самых частых слов испанского», since pizza sits around rank 1500 in that ranking and makes the broader claim visibly false. Second load-bearing rule, same kind: a network claim names THE APP as its subject («само приложение в сеть не ходит»), never all traffic. The app opts its database into platform backup, the export leaves through the system share sheet, and Android's system TTS may fetch a voice — so «ни один байт не уходит в сеть» is false three ways. Both rules are enforced by copy_truthfulness_test.dart.",
 
   "appTitle": "Palabra",
   "@appTitle": {
@@ -132,9 +132,9 @@
   },
   "captureEmptyTitle": "Тихий архив слов, с которыми вы живёте.",
   "captureEmptyBody": "Начните с любого — запишите его выше.",
-  "captureStarterTitle": "Начните с частых слов из учебников A1–A2",
-  "captureBundleLink": "Ещё {count} слов из учебника →",
-  "@captureBundleLink": {
+  "captureCatalogLink": "Каталог: {count} слов →",
+  "@captureCatalogLink": {
+    "description": "The one link out of an empty capture screen. `count` is the whole catalog from the bundle manifest (meta lemmas), never a remaining-arithmetic — the catalog is browsed, not consumed.",
     "placeholders": {
       "count": {"type": "int"}
     }
@@ -194,15 +194,10 @@
   },
   "inboxEmptyTitle": "Инбокс пуст.",
   "inboxEmptyBody": "Слова появятся здесь, когда вы их поймаете.",
-  "inboxSeedRemaining": "В учебнике осталось ещё {count} — открыть словарь учебника",
-  "@inboxSeedRemaining": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
   "inboxFilterAll": "Все",
   "inboxFilterMine": "Мои",
-  "inboxFilterFromTextbook": "Из учебника",
+  "inboxFilterFromCatalog": "Из каталога",
+  "inboxOpenCatalog": "Открыть каталог",
   "inboxFilterVerbs": "Глаголы",
   "inboxSortNewest": "новые",
   "inboxSortFrequency": "по частоте в учебнике",
@@ -386,7 +381,6 @@
       "count": {"type": "int"}
     }
   },
-  "bundleFromTextbook": "из учебников A1–A2",
   "bundleAlreadyKnow": "я это уже знаю",
   "bundleAddToInbox": "В инбокс",
 
@@ -778,20 +772,6 @@
   "settingsRebalanceOffer": "Пересчитать даты для уже отобранных слов?",
   "settingsRebalance": "Пересчитать",
   "settingsGroupData": "Данные",
-  "settingsSeedProgress": "Слова из учебника: импортировано {imported} из {total}",
-  "@settingsSeedProgress": {
-    "placeholders": {
-      "imported": {"type": "int"},
-      "total": {"type": "int"}
-    }
-  },
-  "settingsSeedAddMore": "добавить ещё {count}",
-  "@settingsSeedAddMore": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "settingsSeedAddAll": "добавить все",
   "settingsRemovedWords": "Убранные слова",
   "settingsKnownWords": "Слова, которые я знаю",
   "settingsRestore": "Восстановить из файла",
@@ -821,7 +801,6 @@
     "description": "Label above the queuePreview histogram. The bars are a SHAPE — what changing the daily limit does to the pace — never a progress bar."
   },
   "settingsRebalanceDone": "Даты пересчитаны",
-  "settingsSeedAllImported": "Все слова из учебника уже добавлены",
   "settingsRestoreWord": "Вернуть",
   "settingsRestoredWord": "«{word}» вернулось",
   "@settingsRestoredWord": {
@@ -1012,10 +991,6 @@
     }
   },
   "settingsLevelsRow": "Уровни словаря (A1–C2)",
-  "settingsSeedLegacy": "Старый импорт по учебнику (A1–A2)",
-  "@settingsSeedLegacy": {
-    "description": "Retitles the pre-v3 textbook-seed group. The seed import still works and is not being removed, but the Levels screen is now the primary way in, so this label says «старый», not «legacy» dressed up as current."
-  },
   "onboardingLevelsBody": "Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько — их слова попадут в инбокс.",
   "@onboardingLevelsBody": {
     "description": "Introduces the level checkboxes on first run. MUST credit the AI assignment («оценены ИИ») and name the subtitle corpus («частоте в субтитрах») — same two honesty rules as levelsProvenance, restated because labels and body text travel separately."
@@ -1033,23 +1008,6 @@
   },
 
   "onboardingTitle": "С чего начать",
-  "onboardingBody": "В приложении уже есть {count} слов из учебников Nuevo español en marcha A1–A2. Начать можно с них или сразу со своих слов — это равные пути.",
-  "@onboardingBody": {
-    "description": "The second sentence is the fix for a hierarchy that read as «take our list, or dismiss this screen». The product's whole difference from a course is that the user learns their OWN words, so the empty start is named as an equal path in the copy as well as in the layout.",
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "onboardingSeed500": "500 самых частых из учебников A1–A2",
-  "@onboardingSeed500": {
-    "description": "MUST carry «из учебников A1–A2». frequency_rank is derived from the owner's Nuevo español en marcha A1–A2 books, not from a corpus of Spanish: pizza sits at rank ~1500, so «500 самых частых» on its own is falsifiable by scrolling the bundle browser for five seconds."
-  },
-  "onboardingSeedAll": "Все {count}",
-  "@onboardingSeedAll": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
   "onboardingSeedNone": "Начну со своих слов",
   "@onboardingSeedNone": {
     "description": "Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the two seed options — same button, same width, first in the column."
@@ -1064,12 +1022,5 @@
   "onboardingLoopOffline": "Офлайн — само приложение в сеть не ходит. Слова уходят с устройства только вашей резервной копией или вашим экспортом.",
   "@onboardingLoopOffline": {
     "description": "Shown here and in Настройки → «Как это работает». The subject of the claim is THE APP: «ни один байт не уходит в сеть» was false three ways — the app opts its database into Google One / iCloud backup, export leaves through the share sheet, and Android's system TTS may fetch a voice. Naming the two exits is what keeps the line true and still plain."
-  },
-  "onboardingImporting": "Слова из учебника: импортировано {imported} из {total}",
-  "@onboardingImporting": {
-    "placeholders": {
-      "imported": {"type": "int"},
-      "total": {"type": "int"}
-    }
   }
 }

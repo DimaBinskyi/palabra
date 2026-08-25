@@ -483,7 +483,7 @@ void main() {
       final unitId = (await db.select(db.learningUnits).get()).first.id;
       await capture.addSource(
         learningUnitId: unitId,
-        kind: SourceKind.lesson,
+        kind: SourceKind.manual,
         contextPhrase: 'hay que hacer la cama',
       );
 

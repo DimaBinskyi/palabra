@@ -127,9 +127,6 @@ class InboxScreenState extends State<InboxScreen> {
   /// Discards the result of a load a newer one has overtaken.
   int _generation = 0;
 
-  /// How far the seed import has reached, for the empty state's one link out.
-  int _seedImportedRank = 0;
-
   final Set<String> _selected = {};
   bool _selecting = false;
 
@@ -217,14 +214,12 @@ class InboxScreenState extends State<InboxScreen> {
 
     try {
       final ids = await services.triage.inboxIds(_filter);
-      final settings = await services.settings.read();
       if (!mounted || token != _generation) return;
 
       final live = ids.toSet();
       setState(() {
         _ids = ids;
         _loadedCount = ids.length;
-        _seedImportedRank = settings.seedImportedRank;
         _loading = false;
         _selected.removeWhere((id) => !live.contains(id));
         if (_selected.isEmpty) _exitSelectionState();
@@ -672,7 +667,7 @@ class InboxScreenState extends State<InboxScreen> {
     const SizedBox(width: PalabraSpacing.sm),
   ];
 
-  /// Все / Мои / Из учебника, plus Глаголы.
+  /// Все / Мои / Из каталога, plus Глаголы.
   ///
   /// The first three are one choice — provenance — and «Глаголы» is orthogonal
   /// to them, because it is a part of speech. Making it a fourth value of the
@@ -700,7 +695,7 @@ class InboxScreenState extends State<InboxScreen> {
             for (final entry in <InboxSource, String>{
               InboxSource.all: l10n.inboxFilterAll,
               InboxSource.mine: l10n.inboxFilterMine,
-              InboxSource.textbook: l10n.inboxFilterFromTextbook,
+              InboxSource.catalog: l10n.inboxFilterFromCatalog,
             }.entries)
               Padding(
                 padding: const EdgeInsets.only(right: PalabraSpacing.sm),
@@ -869,29 +864,13 @@ class InboxScreenState extends State<InboxScreen> {
       return PalabraEmptyState(title: l10n.inboxFilterEmpty);
     }
 
-    final services = _services;
-    // `seed_lemmas`, NOT `lemmas`: since bundle v3, `lemmas` counts the whole
-    // CEFR catalog (9000), while `_seedImportedRank` is a high-water mark
-    // over the frozen textbook prefix only — the same distinction
-    // `_bundleRemaining` in `capture_screen.dart` makes for the same reason.
-    // This offered «Ещё 9000 слов из учебника →» to a user who had already
-    // imported all 2920 of them, which named the seed import's own bundle by
-    // a number belonging to a different, larger list.
-    final bundleWords =
-        int.tryParse(services?.dictionary.meta['seed_lemmas'] ?? '') ?? 0;
-    final remaining = bundleWords - _seedImportedRank;
-
     return PalabraEmptyState(
       title: l10n.inboxEmptyTitle,
       body: l10n.inboxEmptyBody,
-      // The one link out of an empty triage queue, and the only surviving
-      // entry point to the words the seed import did not take — the starter
-      // chips that used to duplicate it were cut for being a second UI for one
-      // job.
-      actionLabel: remaining > 0 ? l10n.inboxSeedRemaining(remaining) : null,
-      onAction: remaining > 0
-          ? () => unawaited(PalabraRoutes.bundleBrowse(context))
-          : null,
+      // The one link out of an empty triage queue: the catalog, which is
+      // where levels and single captures both draw from.
+      actionLabel: l10n.inboxOpenCatalog,
+      onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
     );
   }
 
