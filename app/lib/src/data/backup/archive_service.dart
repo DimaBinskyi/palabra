@@ -811,7 +811,9 @@ abstract final class ArchiveAttribution {
   /// `attributionModified`
   static const modified =
       'Данные изменены: значения отобраны и переформатированы, разметка '
-      'удалена, добавлены частотность и формы спряжения';
+      'удалена, добавлены частотность по учебникам A1-A2 (историческая '
+      'колонка), частотность по субтитрам, уровни A1–C2 (оценены ИИ) и '
+      'формы спряжения';
 
   /// `attributionLicenseName`
   static const licenseName = 'CC BY-SA 3.0/4.0';

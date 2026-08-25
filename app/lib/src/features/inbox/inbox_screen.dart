@@ -913,7 +913,7 @@ class InboxScreenState extends State<InboxScreen> {
               FilledButton(
                 // Display order, not selection order: the ids handed to
                 // `promote` become the order of the introduction slots, so a
-                // level run keeps arriving in textbook frequency order.
+                // level run keeps arriving in subtitle frequency order.
                 onPressed: _busy ? null : () => unawaited(_promote(ids)),
                 child: Text(l10n.inboxPromoteSelected(ids.length)),
               ),

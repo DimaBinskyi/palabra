@@ -135,7 +135,13 @@ void main() {
     });
 
     test('nothing user-facing mentions the textbook at all', () {
+      // `attributionModified` is exempt for the same reason as above: the
+      // CC BY-SA §3(a) notice has to name `frequency_rank`'s A1-A2-textbook
+      // provenance, because the column still ships in the artifact. Dropping
+      // that fact would make the notice understated, which is its own kind
+      // of false.
       for (final entry in arb.entries) {
+        if (exempt.containsKey(entry.key)) continue;
         expect(
           entry.value.toLowerCase().contains('учебник'),
           isFalse,

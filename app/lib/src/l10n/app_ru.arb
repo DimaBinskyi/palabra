@@ -577,7 +577,7 @@
   "wordCardNoSources": "Пока ни одной записанной встречи.",
   "wordCardAddEncounter": "+ ещё одна встреча",
   "wordCardEncounterAdded": "Встреча записана",
-  "wordCardSourceKind": "{kind, select, manual{записано вручную} lesson{импорт} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}",
+  "wordCardSourceKind": "{kind, select, manual{записано вручную} lesson{старый импорт} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}",
   "@wordCardSourceKind": {
     "description": "Screen-reader label behind the SourceKind icon on the timeline.",
     "placeholders": {
@@ -820,7 +820,7 @@
   "@attributionSourceUri": {
     "description": "Rendered as selectable text and NEVER as a tappable link: nothing in this app may initiate a network request."
   },
-  "attributionModified": "Данные изменены: значения отобраны и переформатированы, разметка удалена, добавлены частотность и формы спряжения",
+  "attributionModified": "Данные изменены: значения отобраны и переформатированы, разметка удалена, добавлены частотность по учебникам A1-A2 (историческая колонка), частотность по субтитрам, уровни A1–C2 (оценены ИИ) и формы спряжения",
   "attributionRedistribution": "Весь встроенный словарь распространяется под CC BY-SA 4.0.",
   "attributionAiFilled": "{filled} из {total} значений написаны при сборке модели, а не взяты из Викисловаря",
   "@attributionAiFilled": {
@@ -926,7 +926,7 @@
   },
   "levelsEnableHint": "Включите уровень — его слова попадут в инбокс. Что учить, решаете вы; выключение убирает неразобранные обратно.",
   "@levelsEnableHint": {
-    "description": "Sits above the level checkboxes. Enabling a level is the decision that lets catalog words bypass the Инбокс straight into the introduction queue, so the hint says what happens, not just what the switch is called."
+    "description": "Sits above the level checkboxes. Explains what enabling a level does: its words land in the Инбокс, untriaged; disabling removes the untriaged ones. Nothing is scheduled by the toggle."
   },
   "levelsCard": "{level}: {total} слов",
   "@levelsCard": {

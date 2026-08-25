@@ -112,10 +112,10 @@ class Lemmas extends Table with SyncReadyTable {
   /// Global corpus frequency, 1 = most frequent in the subtitle corpus.
   ///
   /// Lives NEXT TO [frequencyRank] rather than replacing it: this is the key
-  /// every user-DB sort, tiebreak and rank label reads. [frequencyRank] is
-  /// retired for all of that — nothing sorts or renders by the textbook rank
-  /// any more — though the bundle-side browser order and the distractor pool
-  /// still key on it, pending their own re-key. **v4.**
+  /// every sort, tiebreak, rank label and distractor window reads — the
+  /// bundle-side browser order and the distractor pool included.
+  /// [frequencyRank] is retired data: it stays in the schema (CC BY-SA change
+  /// notice, schema stability) but drives nothing and renders nowhere. **v4.**
   IntColumn get freqGlobal => integer().nullable()();
 
   TextColumn get dataSource => textEnum<DataSource>()();

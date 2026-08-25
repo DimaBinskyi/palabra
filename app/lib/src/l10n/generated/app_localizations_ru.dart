@@ -815,7 +815,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String wordCardSourceKind(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'manual': 'записано вручную',
-      'lesson': 'импорт',
+      'lesson': 'старый импорт',
       'photo': 'фото',
       'conversation': 'разговор',
       'chat': 'переписка',
@@ -1193,7 +1193,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get attributionModified =>
-      'Данные изменены: значения отобраны и переформатированы, разметка удалена, добавлены частотность и формы спряжения';
+      'Данные изменены: значения отобраны и переформатированы, разметка удалена, добавлены частотность по учебникам A1-A2 (историческая колонка), частотность по субтитрам, уровни A1–C2 (оценены ИИ) и формы спряжения';
 
   @override
   String get attributionRedistribution =>

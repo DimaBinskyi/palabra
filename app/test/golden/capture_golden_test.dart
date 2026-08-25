@@ -28,9 +28,9 @@ import 'package:path/path.dart' as p;
 /// screen at once.
 ///
 /// The fixture is the worst hit the shipped bundle can produce, with nothing
-/// edited: `foro`, rank 1934, whose SIX senses include the longest gloss in the
-/// dictionary at 187 characters. If a six-item decision list with one enormous
-/// option holds, every shorter one does.
+/// edited: `foro`, rank 4931 in the subtitle corpus, whose SIX senses include
+/// the longest gloss in the dictionary at 187 characters. If a six-item
+/// decision list with one enormous option holds, every shorter one does.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

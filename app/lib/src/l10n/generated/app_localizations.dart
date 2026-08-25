@@ -1273,7 +1273,7 @@ abstract class AppLocalizations {
   /// Screen-reader label behind the SourceKind icon on the timeline.
   ///
   /// In ru, this message translates to:
-  /// **'{kind, select, manual{записано вручную} lesson{импорт} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}'**
+  /// **'{kind, select, manual{записано вручную} lesson{старый импорт} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}'**
   String wordCardSourceKind(String kind);
 
   /// No description provided for @reviewTitle.
@@ -1831,7 +1831,7 @@ abstract class AppLocalizations {
   /// No description provided for @attributionModified.
   ///
   /// In ru, this message translates to:
-  /// **'Данные изменены: значения отобраны и переформатированы, разметка удалена, добавлены частотность и формы спряжения'**
+  /// **'Данные изменены: значения отобраны и переформатированы, разметка удалена, добавлены частотность по учебникам A1-A2 (историческая колонка), частотность по субтитрам, уровни A1–C2 (оценены ИИ) и формы спряжения'**
   String get attributionModified;
 
   /// No description provided for @attributionRedistribution.
@@ -2092,7 +2092,7 @@ abstract class AppLocalizations {
   /// **'Уровни A1–C2 оценены ИИ по частоте слов в субтитрах фильмов и сериалов. Это ориентир, а не сертификат.'**
   String get levelsProvenance;
 
-  /// Sits above the level checkboxes. Enabling a level is the decision that lets catalog words bypass the Инбокс straight into the introduction queue, so the hint says what happens, not just what the switch is called.
+  /// Sits above the level checkboxes. Explains what enabling a level does: its words land in the Инбокс, untriaged; disabling removes the untriaged ones. Nothing is scheduled by the toggle.
   ///
   /// In ru, this message translates to:
   /// **'Включите уровень — его слова попадут в инбокс. Что учить, решаете вы; выключение убирает неразобранные обратно.'**

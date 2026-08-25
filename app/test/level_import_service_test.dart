@@ -366,6 +366,50 @@ void main() {
     });
 
     test(
+      'a capture that dedupes onto a still-untriaged catalog unit is '
+      'removed with it — the documented loss',
+      () async {
+        await import.importLevel('A1');
+
+        // `casa` is an A1 word, already sitting untriaged in the Инбокс from
+        // the import above. Capturing it again is the normal outcome of
+        // meeting a word a second time before triaging it once.
+        final enrichment = (await provider.lookup(
+          'casa',
+          lang: 'es',
+          glossLang: 'ru',
+        ))!;
+        final own = await capture.captureSense(
+          enrichment: enrichment,
+          sense: enrichment.senses.first,
+        );
+
+        expect(
+          own.wasAlreadyCaptured,
+          isTrue,
+          reason:
+              'casa is an A1 word: capture must dedupe onto the import\'s '
+              'unit, not fork a second one',
+        );
+
+        await import.removeLevel('A1');
+
+        final survivor = await (db.select(
+          db.learningUnits,
+        )..where((u) => u.id.equals(own.learningUnitId))).getSingleOrNull();
+        expect(
+          survivor,
+          isNull,
+          reason:
+              'the dedupe only added a Source — the unit itself stayed '
+              '`inbox` and still carried the catalogLevel source removeLevel '
+              'selects on, so it goes with the rest. Promoting the word, not '
+              'meeting it again, is what would have protected it.',
+        );
+      },
+    );
+
+    test(
       're-enabling brings the removed words back, without re-copying',
       () async {
         final first = await import.importLevel('A1');

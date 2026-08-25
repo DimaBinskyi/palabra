@@ -36,10 +36,11 @@ import 'package:path/path.dart' as p;
 /// that stopped being italic.
 ///
 /// The fixture is the worst real data the shipped bundle contains, so that the
-/// picture is of the hard case and not of `casa`: `preguntar` (rank 39, nine
-/// characters, IPA, a verb and therefore a six-row presente grid) carrying the
-/// LONGEST gloss in the dictionary — 187 characters, from `foro` — and a source
-/// line with the longest Russian word in it.
+/// picture is of the hard case and not of `casa`: `preguntar` (rank 151 in the
+/// subtitle corpus, nine characters, IPA, a verb and therefore a six-row
+/// presente grid) carrying the LONGEST gloss in the dictionary — 187
+/// characters, from `foro` — and a source line with the longest Russian word
+/// in it.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

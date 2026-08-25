@@ -50,6 +50,18 @@ exercised, because a simulator build is not signed.
 
 ---
 
+## 2026-08-25 — Frequency means the subtitle corpus, everywhere
+
+**Decision:** Every sort, tiebreak, rank label and distractor window keys on `freq_global`
+(the v3 subtitle-corpus rank, present on all 9000 lemmas). `frequency_rank` — the retired
+textbook rank, NULL for 6080 catalog lemmas — stays as shipped data (CC BY-SA change notice,
+schema stability) but drives nothing and renders nowhere. Distractor bands scaled ×3 to keep
+the same relative window in the larger rank space; this also fixed catalog-only words getting
+no near-frequency distractors at all. Copy says «по частоте в субтитрах»;
+`copy_truthfulness_test` now rejects any user-facing «учебник».
+
+---
+
 ## 2026-08-25 — Levels fill the Инбокс: the bypass is repealed
 
 **Decision:** Enabling a CEFR level imports the WHOLE level into the Инбокс — status

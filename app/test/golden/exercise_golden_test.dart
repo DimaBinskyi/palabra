@@ -34,12 +34,13 @@ import 'package:path/path.dart' as p;
 /// still the italic side of the card, and that the blank is still a blank.
 ///
 /// Both fixtures are real rows from the shipped bundle, chosen for being hard.
-/// `preguntar` is rank 39 with the longest gloss in the dictionary pasted onto
-/// it (187 characters, from `foro`), which is what forces `GlossText.display`
-/// to cap the correct option to the same length as its distractors — option
-/// length is otherwise a free tell. `sol` is rank 183 and its only bundled
-/// example is a 110-character sentence from the Reina Valera bible with a
-/// citation CC BY-SA obliges the app to carry verbatim.
+/// `preguntar` is rank 151 in the subtitle corpus with the longest gloss in
+/// the dictionary pasted onto it (187 characters, from `foro`), which is what
+/// forces `GlossText.display` to cap the correct option to the same length as
+/// its distractors — option length is otherwise a free tell. `sol` is rank
+/// 693 and its only bundled example is a 110-character sentence from the
+/// Reina Valera bible with a citation CC BY-SA obliges the app to carry
+/// verbatim.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -97,7 +98,6 @@ void main() {
     required String word,
     required String gloss,
     required String partOfSpeech,
-    required int frequencyRank,
     String? ipa,
     String? gender,
     _Example? example,
@@ -113,7 +113,6 @@ void main() {
             partOfSpeech: partOfSpeech,
             gender: Value(gender),
             ipa: Value(ipa),
-            frequencyRank: Value(frequencyRank),
             dataSource: DataSource.openData,
             createdAt: 0,
             updatedAt: 0,
@@ -168,24 +167,22 @@ void main() {
         );
   }
 
-  /// `preguntar`, rank 39, carrying the longest gloss in the dictionary.
+  /// `preguntar`, rank 151, carrying the longest gloss in the dictionary.
   Future<void> seedRecognitionCard() => seedUnit(
     id: 'preguntar',
     word: 'preguntar',
     gloss: worstGloss,
     partOfSpeech: 'verb',
-    frequencyRank: 39,
     ipa: '[pɾe̞ɣũnˈtaɾ]',
   );
 
-  /// `sol`, rank 183, and the only example sentence the bundle has for it.
+  /// `sol`, rank 693, and the only example sentence the bundle has for it.
   Future<void> seedClozeCard() => seedUnit(
     id: 'sol',
     word: 'sol',
     gloss: 'солнце',
     partOfSpeech: 'noun',
     gender: 'm',
-    frequencyRank: 183,
     ipa: '[sol]',
     example: const _Example(
       sentence:

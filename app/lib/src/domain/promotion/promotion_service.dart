@@ -196,9 +196,9 @@ class PromotionService {
       if (rows.isEmpty) return const PromoteAction(before: []);
 
       // Back into the caller's order. The Inbox hands its ids over in display
-      // order, which after a level import is textbook frequency — so the words
-      // the user is most likely to meet get the earliest introduction slots
-      // instead of whatever order SQLite returned rows in.
+      // order, which after a level import is subtitle frequency — so the
+      // words the user is most likely to meet get the earliest introduction
+      // slots instead of whatever order SQLite returned rows in.
       //
       // First-wins: a repeated id must keep its FIRST position — a duplicate
       // must not bump a word later in the introduction order.

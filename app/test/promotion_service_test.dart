@@ -114,9 +114,10 @@ void main() {
         libro.learningUnitId,
       ]);
 
-      // The Inbox hands its ids over in display order, which after a seed
-      // import is textbook frequency — so that order has to survive into the
-      // queue instead of being replaced by whatever SQLite returned.
+      // The Inbox hands its ids over in display order, which after an
+      // imported level batch is subtitle frequency — so that order has to
+      // survive into the queue instead of being replaced by whatever SQLite
+      // returned.
       expect((await unit(mesa.learningUnitId)).dueAt, dayStart);
       expect((await unit(casa.learningUnitId)).dueAt, dayStart + kMsPerDay);
       expect(

@@ -81,9 +81,8 @@ class LevelImportService {
 
     final result = await _db.transaction(() async {
       final localIdByKey = await _localLemmaIdsByKey();
-      // Same table, same answer as a separate `existingLemmaKeys` scan would
-      // give — the id this map already carries makes that second scan
-      // pointless.
+      // Same table, same answer as a separate keys-only scan would give — the
+      // id this map already carries makes that second scan pointless.
       final knownKeys = Set<String>.of(localIdByKey.keys);
       final dismissedKeys = await dismissedLemmaKeys(_db);
 
@@ -230,15 +229,21 @@ class LevelImportService {
   ///
   /// Hard, not soft: these rows were never reviewed and never chosen, and a
   /// tombstone for a row the user never saw is noise every query steps over
-  /// forever — the same rule undo applies to units it created. Everything
-  /// the user DID decide — promoted, suspended, dismissed, hand-captured —
-  /// is out of reach by the `inInbox` + provenance guard. Reference rows
+  /// forever — the same rule undo applies to units it created. What survives
+  /// is anything the user's own decision moved OUT of `inInbox`: promoted
+  /// (`active`), suspended, or dismissed (soft-deleted). Reference rows
   /// (lemma, senses, examples, forms) stay; [importLevel]'s revive path is
   /// what makes re-enabling cheap.
   ///
-  /// Every source on those units goes with them, including a hand-added
-  /// «встреча» (`SourceKind.manual`) logged on an untriaged row from the
-  /// word card — that loss is accepted, not an oversight.
+  /// A unit whose ONLY claim on existing is the level toggle is not made
+  /// safe by anything short of one of those three decisions. In particular,
+  /// a user capture that DEDUPES onto a still-untriaged catalog unit — the
+  /// normal outcome of typing a word this level already imported — adds a
+  /// `Source`, not a new unit: the unit stays `inbox`, still carries the
+  /// `catalogLevel` source this query selects on, and every source on it
+  /// goes with it, including a hand-added «встреча» (`SourceKind.manual`)
+  /// logged from the word card. That loss is accepted, not an oversight —
+  /// promoting the word is what actually protects it.
   ///
   /// Returns how many units were removed.
   Future<int> removeLevel(String level) {

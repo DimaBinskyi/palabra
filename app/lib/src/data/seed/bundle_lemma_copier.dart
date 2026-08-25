@@ -5,7 +5,6 @@ import 'package:uuid/uuid.dart';
 import '../../domain/text/text_fold.dart';
 import '../db/app_database.dart';
 import '../db/tables.dart';
-import '../queries.dart';
 
 /// The ONE shape in which bundle reference rows become user-database rows.
 ///
@@ -154,25 +153,6 @@ DataSource bundleDataSource(String? raw) => switch (raw) {
 
 /// The pipeline writes `''` rather than NULL where it found nothing.
 String? nullIfBlank(String? s) => (s == null || s.trim().isEmpty) ? null : s;
-
-/// `language|text|part_of_speech` for every lemma already in [db].
-///
-/// Deliberately NOT filtered through `alive()`: the UNIQUE constraint on
-/// `(language, text, part_of_speech)` does not exempt soft-deleted rows,
-/// so a "removed" lemma is still a collision.
-Future<Set<String>> existingLemmaKeys(AppDatabase db) async {
-  final table = db.lemmas;
-  final query = db.selectOnly(table)
-    ..addColumns([table.language, table.word, table.partOfSpeech]);
-  return {
-    for (final row in await query.get())
-      lemmaKeyOf(
-        language: row.read(table.language)!,
-        text: row.read(table.word)!,
-        partOfSpeech: row.read(table.partOfSpeech)!,
-      ),
-  };
-}
 
 /// The keys behind «Слова, которые я знаю».
 ///

@@ -461,9 +461,9 @@ There are **two** SQLite databases, and only one of them is ever written to.
 > capture the bundle never heard of) and **`freqGlobal`** columns, next to rather than replacing
 > `frequencyRank`; `AppSettings` gained **`enabledLevels`**; `Source.kind` gained
 > **`catalogLevel`**; and a new single-purpose table, **`LevelImportCursors`**
-> (`level` text primary key, `importedFreqGlobal` int, default 0), tracks how far the level
-> import has read into each enabled level's `freq_global` ordering — one row per level, so a
-> later top-up never re-introduces a word it already queued.
+> (`level` text primary key, `importedFreqGlobal` int, default 0). **Retired**: nothing reads
+> or writes it since level imports began filling the Инбокс whole; it stays because dropping a
+> table is a migration this schema does not otherwise need.
 
 The shipped bundle is **v4** (`BundledDictionary.bundleVersion = 4`, 29,868,032 bytes — 6.6MB
 gzipped, which is what ships over the wire): 9000 lemmas — 2920 of them the frozen textbook
@@ -547,25 +547,14 @@ Lemma + all its Senses (+ frequency) into the user DB → the sense the user mea
 to `active`. Other senses sit in the lemma card, unused. On a dictionary miss the user types the
 translation themselves; nothing calls the network.
 
-> **First launch asks, and imports from the BUNDLE** (corrected 2026-08-14; this document used
-> to promise that `app/assets/dictionary/seed_inbox.tsv` was loaded). Three choices: «500 самых
-> частых» (default) · «Все 2920» · «Пока ничего». The import reads
-> `in_seed = 1 AND frequency_rank BETWEEN ?` out of the bundle, creates **exactly one Inbox
-> unit per lemma** (`status = inbox`, `due_at` null — never straight into SRS) and copies the
-> other senses and any presente forms as reference rows only.
->
-> Measured against the shipped bundle: ranks 1–500 yield **496** importable lemmas and the
-> full range yields **2799**, because a lemma whose every sense gloss is empty is skipped —
-> 121 senses ship empty and each is its lemma's only sense. Silently importing a word the app
-> cannot ask about would train FSRS on a card that can only ever be graded Again.
->
-> **`seed_inbox.tsv` is no longer a shipped asset.** All 2920 bundle lemmas carry `in_seed = 1`
-> with ranks 1–2920, so the TSV was a strict duplicate — and lossier, because its gloss column
-> is a `;`-join: `ir` reads «идти; ехать» there, where the bundle holds three distinct senses.
-> The file remains in the repo as a pipeline artifact. See `DECISIONS.md` 2026-08-14 §5.
->
-> `seed_imported_rank` records how far the import got, so «добавить ещё» tops up (ranks
-> 501–2920) instead of duplicating.
+> **First launch offers a choice, not a seed import** (rewritten 2026-08-25 — the fixed-slice
+> seed importer this section used to describe is deleted; see `DECISIONS.md` 2026-08-25
+> «Levels fill the Инбокс: the bypass is repealed»). The choices are «Начну со своих слов»
+> (nothing imported — the user's own captures are the whole catalog) or one or more CEFR
+> levels (`A1`..`C2`). Enabling a level imports it WHOLE: every one of its catalog lemmas
+> becomes an untriaged **Inbox unit** (`LearningUnit(kind: sense, status: inbox)`, `due_at`
+> null — never straight into SRS), in `freq_global` order. Disabling a level removes only the
+> untriaged units it created; anything the user already promoted or dismissed survives.
 
 > **PDF / text import was CUT** (2026-08-14, reversing the 2026-06-26 scope decision). The
 > "import candidate" tables this document used to promise were never built and are not in the

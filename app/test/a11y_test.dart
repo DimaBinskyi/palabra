@@ -119,11 +119,11 @@ void main() {
 
   /// The worst real data the bundle can produce, on words the bundle really has.
   ///
-  /// `preguntar` is rank 39: nine characters, IPA, and a verb, so its card also
-  /// renders the six-row presente grid. Its gloss is replaced with the LONGEST
-  /// gloss in the shipped dictionary and its source line carries the longest
-  /// Russian word in it. Nothing here is invented — every string is one this app
-  /// will really render.
+  /// `preguntar` is rank 151 in the subtitle corpus: nine characters, IPA, and
+  /// a verb, so its card also renders the six-row presente grid. Its gloss is
+  /// replaced with the LONGEST gloss in the shipped dictionary and its source
+  /// line carries the longest Russian word in it. Nothing here is invented —
+  /// every string is one this app will really render.
   Future<void> seed() async {
     final preguntar = await capture('preguntar');
     await services.editing.editGloss(

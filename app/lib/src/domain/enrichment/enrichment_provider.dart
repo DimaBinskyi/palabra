@@ -183,7 +183,6 @@ class ReverseHit {
     required this.senseOrderIndex,
     this.gender,
     this.ipa,
-    this.frequencyRank,
     this.freqGlobal,
   });
 
@@ -191,7 +190,6 @@ class ReverseHit {
   final String partOfSpeech;
   final String? gender;
   final String? ipa;
-  final int? frequencyRank;
 
   /// 1 = most frequent in the global subtitle corpus.
   final int? freqGlobal;
