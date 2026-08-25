@@ -24,7 +24,7 @@ import 'package:palabra/src/l10n/generated/app_localizations.dart';
 /// real `ArchiveService` writing real zips, and a text size a person can
 /// actually set on their phone.
 ///
-/// **The tests share device state and run in order.** T1 imports the seed, T2
+/// **The tests share device state and run in order.** T1 imports A1, T2
 /// exports it, T4 restores that export, T6 checks the undo. Each `testWidgets`
 /// body pumps a fresh `PalabraApp`, which is a genuine restart: the previous
 /// service graph is disposed and the database is opened again from the file.
@@ -166,7 +166,11 @@ void main() {
 
   Future<void> openSettings(WidgetTester tester) async {
     await tap(tester, find.text('Словарь'), 'the Словарь tab');
-    await tap(tester, find.byIcon(Icons.settings_outlined), 'the settings gear');
+    await tap(
+      tester,
+      find.byIcon(Icons.settings_outlined),
+      'the settings gear',
+    );
     expect(find.text('Настройки'), findsWidgets);
   }
 
@@ -197,19 +201,24 @@ void main() {
         error.split('\n').first,
   ];
 
-  /// Leaves the app in the shell, importing the seed if this is a first run.
+  /// Leaves the app in the shell, importing A1 if this is a first run.
   ///
   /// T1–T7 run in order and hand each other their state; T8–T10 would otherwise
   /// be unrunnable on their own, which is exactly when a test is needed most —
   /// checking that a fix went red before it went green. So they CREATE what
-  /// they need instead of skipping: an empty install gets the same 500-word
-  /// import a first-time user takes, and a device that already has one carries
-  /// straight on.
+  /// they need instead of skipping: an empty install gets the same A1 import a
+  /// first-time user takes, and a device that already has one carries straight
+  /// on.
   Future<void> enterShell(WidgetTester tester, {required bool words}) async {
-    final seed = find.text('500 самых частых из учебников A1–A2');
-    if (seed.evaluate().isNotEmpty) {
+    final gate = find.byKey(const ValueKey('onboarding-level-A1'));
+    if (gate.evaluate().isNotEmpty) {
       if (words) {
-        await tap(tester, seed, 'the 500-word seed button');
+        await tap(tester, gate, 'the A1 checkbox');
+        await tap(
+          tester,
+          find.text('Включить выбранные уровни'),
+          'the levels start button',
+        );
         await settle(tester, frames: 250);
       } else {
         await tap(tester, find.text('Начну со своих слов'), '«Начну со своих»');
@@ -242,13 +251,18 @@ void main() {
   ) async {
     await boot(tester);
 
-    final seed = find.text('500 самых частых из учебников A1–A2');
+    final gate = find.byKey(const ValueKey('onboarding-level-A1'));
     expect(
-      seed,
+      gate,
       findsOneWidget,
       reason: 'T1 must run against a clean install — uninstall the app first',
     );
-    await tap(tester, seed, 'the 500-word seed button');
+    await tap(tester, gate, 'the A1 checkbox');
+    await tap(
+      tester,
+      find.text('Включить выбранные уровни'),
+      'the levels start button',
+    );
     await settle(tester, frames: 250);
     expect(find.byType(NavigationBar), findsOneWidget);
 
@@ -283,7 +297,7 @@ void main() {
     // named in document order, so one downward pass reaches all of them.
     for (final row in [
       'Озвучивание',
-      'Слова из учебника',
+      'Уровни словаря (A1–C2)',
       'Убранные слова',
       'Источники и лицензии',
       'Журнал ошибок',
@@ -343,7 +357,7 @@ void main() {
     expect(
       archive.lengthSync(),
       greaterThan(50000),
-      reason: 'a 496-word archive cannot be this small',
+      reason: 'an A1-sized archive cannot be this small',
     );
     // The signature every zip starts with. The `.palabra` extension is ours;
     // the format has to be one any tool on any desktop can open.
@@ -358,26 +372,38 @@ void main() {
     );
 
     // Kept out of the staging directory, which the next export wipes.
-    _seedArchive = await archive.copy(
+    _levelArchive = await archive.copy(
       '${archive.parent.parent.path}/t2-archive.palabra',
     );
+    // The word count this archive carries, so a later restore can be checked
+    // against what was actually exported rather than a number written down
+    // by hand.
+    _levelArchiveWords = await AppScope.of(
+      tester.element(find.text('Настройки').first),
+    ).vocabulary.wordCount();
   });
 
   testWidgets('T3 экспорт не морозит экран', (tester) async {
     await boot(tester);
     await openSettings(tester);
 
-    // The whole textbook, so the archive is the biggest one this app can make.
-    await tap(tester, find.text('добавить все'), '«добавить все»');
+    // A2 on top of A1, so the archive is the biggest one this run has made.
+    await tap(tester, find.text('Уровни словаря (A1–C2)'), 'the Levels row');
+    await tap(
+      tester,
+      find.byKey(const ValueKey('level-A2')),
+      'the A2 checkbox',
+    );
     for (var i = 0; i < 900; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      if (find.textContaining('уже добавлены').evaluate().isNotEmpty) break;
+      if (find.textContaining('в инбоксе').evaluate().isNotEmpty) break;
     }
     expect(
-      find.textContaining('уже добавлены'),
+      find.textContaining('в инбоксе'),
       findsWidgets,
-      reason: '«добавить все» never finished',
+      reason: 'enabling A2 never finished',
     );
+    await tap(tester, find.byType(BackButton), 'back out of «Уровни»');
 
     // «Экспорт данных» is the first thing on the screen; the import button is
     // most of the way down it.
@@ -408,7 +434,7 @@ void main() {
     expect(
       _sharer.last!.lengthSync(),
       greaterThan(500000),
-      reason: 'the full-bundle archive should be far bigger than the 500 one',
+      reason: 'the A1+A2 archive should be far bigger than the A1-only one',
     );
     expect(
       longestFrame,
@@ -422,19 +448,25 @@ void main() {
   testWidgets('T4 восстановление требует напечатать «заменить»', (
     tester,
   ) async {
-    // The export from T2: 496 words and a seed mark of 500, against the 2920
-    // that T3 imported. Restoring it is therefore visible in one number.
-    final archive = _seedArchive;
+    // The export from T2: A1 alone, against A1+A2 that T3 left behind.
+    // Restoring it is therefore visible in the word count.
+    final archive = _levelArchive;
     expect(archive.existsSync(), isTrue, reason: 'T2 left no archive');
 
     await boot(tester);
     await openSettings(tester);
-    await scrollTo(tester, find.textContaining('Слова из учебника'));
+    final services = AppScope.of(tester.element(find.text('Настройки').first));
+    final beforeRestore = await services.vocabulary.wordCount();
+    final a1 = services.dictionary.levelCounts['A1'] ?? 0;
     expect(
-      textMatching('импортировано 2920'),
-      isNotNull,
-      reason: 'T3 should have left the whole textbook imported',
+      beforeRestore,
+      greaterThan(a1),
+      reason:
+          'T3 should have left A2 imported on top of A1 '
+          '($beforeRestore words, A1 alone is $a1)',
     );
+    // T6 checks that a later "undo" brings back exactly this number.
+    _beforeT4RestoreWords = beforeRestore;
 
     // The one place the operating system is faked: `openFile()` opens the
     // system document browser, which no test can drive. The screen, the
@@ -492,10 +524,10 @@ void main() {
   ) async {
     await boot(tester);
     await openSettings(tester);
-    await scrollTo(tester, find.textContaining('Слова из учебника'));
+    final services = AppScope.of(tester.element(find.text('Настройки').first));
     expect(
-      textMatching('импортировано 500 из'),
-      isNotNull,
+      await services.vocabulary.wordCount(),
+      _levelArchiveWords,
       reason: 'the restart did not come up on the archive T4 restored',
     );
 
@@ -535,10 +567,10 @@ void main() {
   testWidgets('T6 копия вернула ровно то, что было до замены', (tester) async {
     await boot(tester);
     await openSettings(tester);
-    await scrollTo(tester, find.textContaining('Слова из учебника'));
+    final services = AppScope.of(tester.element(find.text('Настройки').first));
     expect(
-      textMatching('импортировано 2920'),
-      isNotNull,
+      await services.vocabulary.wordCount(),
+      _beforeT4RestoreWords,
       reason:
           'the pre-restore copy did not bring back the state T4 replaced — '
           'the undo the backup screen offers does not undo',
@@ -591,12 +623,13 @@ void main() {
     final services = AppScope.of(tester.element(find.byType(Navigator).first));
     if (await services.introductionScheduler.queuedCount() == 0) {
       final promotable = [
-        for (final row in await services.db
-            .customSelect(
-              "SELECT id FROM learning_units WHERE deleted_at IS NULL "
-              "AND status = 'inbox' LIMIT 12",
-            )
-            .get())
+        for (final row
+            in await services.db
+                .customSelect(
+                  "SELECT id FROM learning_units WHERE deleted_at IS NULL "
+                  "AND status = 'inbox' LIMIT 12",
+                )
+                .get())
           row.read<String>('id'),
       ];
       expect(promotable, isNotEmpty, reason: 'nothing to promote');
@@ -611,10 +644,15 @@ void main() {
     await openSettings(tester);
     await tap(tester, find.text('Как это работает'), '«Как это работает»');
     await settle(tester, frames: 20);
-    expect(find.byType(AlertDialog), findsOneWidget, reason: 'no dialog opened');
+    expect(
+      find.byType(AlertDialog),
+      findsOneWidget,
+      reason: 'no dialog opened',
+    );
 
     // Logical pixels of the screen this dialog has to fit inside.
-    final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final screen =
+        tester.view.physicalSize.height / tester.view.devicePixelRatio;
 
     // «Закрыть» first: an unclosable dialog is worse than an unreadable one.
     // Without a scrollable content the four paragraphs push the actions bar
@@ -690,9 +728,7 @@ void main() {
   ) async {
     await boot(tester);
     await enterShell(tester, words: true);
-    final services = AppScope.of(
-      tester.element(find.byType(Navigator).first),
-    );
+    final services = AppScope.of(tester.element(find.byType(Navigator).first));
 
     // The precondition this test needs and the suite does not have: units in
     // the rotation, and one graded answer in the history. Promotion and
@@ -700,18 +736,19 @@ void main() {
     // the archive, and driving a whole review session through the pixels would
     // make this test fail for somebody else's screen.
     final promotable = [
-      for (final row in await services.db
-          .customSelect(
-            "SELECT id FROM learning_units WHERE deleted_at IS NULL "
-            "AND status = 'inbox' LIMIT 120",
-          )
-          .get())
+      for (final row
+          in await services.db
+              .customSelect(
+                "SELECT id FROM learning_units WHERE deleted_at IS NULL "
+                "AND status = 'inbox' LIMIT 120",
+              )
+              .get())
         row.read<String>('id'),
     ];
     expect(
       promotable.length,
       greaterThan(60),
-      reason: 'the seed should have left a full inbox to promote from',
+      reason: 'the level import should have left a full inbox to promote from',
     );
     await services.promotion.promote(promotable);
     await services.review.recordAnswer(
@@ -826,12 +863,13 @@ void main() {
     // ten of these land on today.
     if ((await services.review.overview()).sessionSize <= 5) {
       final promotable = [
-        for (final row in await services.db
-            .customSelect(
-              "SELECT id FROM learning_units WHERE deleted_at IS NULL "
-              "AND status = 'inbox' LIMIT 120",
-            )
-            .get())
+        for (final row
+            in await services.db
+                .customSelect(
+                  "SELECT id FROM learning_units WHERE deleted_at IS NULL "
+                  "AND status = 'inbox' LIMIT 120",
+                )
+                .get())
           row.read<String>('id'),
       ];
       expect(promotable, isNotEmpty, reason: 'nothing to promote');
@@ -955,5 +993,12 @@ Future<int> _reviewLogCount(AppDatabase db) async {
   return row.read<int>('n');
 }
 
-/// The 500-word archive T2 exported, kept where T3's export cannot wipe it.
-late File _seedArchive;
+/// The A1-only archive T2 exported, kept where T3's export cannot wipe it.
+late File _levelArchive;
+
+/// The word count `_levelArchive` carries, read at export time.
+late int _levelArchiveWords;
+
+/// The word count on the device right before T4 restores `_levelArchive` —
+/// the state T5's safety copy is supposed to bring back in T6.
+late int _beforeT4RestoreWords;

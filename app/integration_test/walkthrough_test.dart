@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:palabra/src/app.dart';
 import 'package:palabra/src/diagnostics/error_log.dart';
+import 'package:palabra/src/domain/level/cefr_level.dart';
 import 'package:palabra/src/features/inbox/inbox_row.dart';
 import 'package:palabra/src/features/review/review_session_controller.dart';
 import 'package:palabra/src/features/review/review_session_scope.dart';
@@ -10,8 +11,8 @@ import 'package:palabra/src/features/vocabulary/word_card_screen.dart';
 import 'package:palabra/src/l10n/generated/app_localizations.dart';
 
 /// The whole product in one file, walked the way its owner walks it: install,
-/// answer the first question, import the textbook slice, triage it, and get to
-/// a finished review session.
+/// answer the first question, fill the Инбокс from a CEFR level, triage it,
+/// and get to a finished review session.
 ///
 /// Every other file in `integration_test/` drives ONE area deeply. This one owns
 /// the seams between them, which is where the app was actually unusable: the
@@ -119,7 +120,6 @@ void main() {
       await services.db.customStatement('DELETE FROM $table');
     }
 
-    await services.settings.setSeedImportedRank(0);
     await services.settings.setDailyNewUnitLimit(10);
     await services.settings.setDailyReviewLimit(40);
     await services.settings.setReviewExerciseType(null);
@@ -163,26 +163,36 @@ void main() {
     expect(
       page,
       findsWidgets,
-      reason: 'the capture screen has nothing to drag, so the keyboard that '
+      reason:
+          'the capture screen has nothing to drag, so the keyboard that '
           'covers the tab bar can never be dismissed',
     );
     await tester.drag(page.first, const Offset(0, -160));
     await settle(tester, frames: 20);
   }
 
-  /// Cold launch onto a shell that holds the 500-word textbook slice.
+  /// The A1 checkbox on the levels gate, by the key the screen gives it.
+  Finder levelCheckbox(String level) =>
+      find.byKey(ValueKey('onboarding-level-$level'));
+
+  /// Cold launch onto a shell that holds A1's words in the Инбокс.
   ///
   /// The precondition every case after the first two needs, CREATED rather than
-  /// hoped for: through the real first-run gate when it is up, and through the
-  /// real import service when this file is being re-run against a device that
-  /// is already past it.
+  /// hoped for: through the real first-run gate when it is up, checking A1 and
+  /// starting exactly the way a person would, and through the level import
+  /// service directly when this file is being re-run against a device that is
+  /// already past the gate.
   Future<void> bootSeeded(WidgetTester tester, {required String at}) async {
     await pump(tester, at: at);
 
-    final seed = find.text(l10n.onboardingSeed500);
-    if (seed.evaluate().isNotEmpty) {
-      await tester.tap(seed.first, warnIfMissed: false);
-      // ~1200 rows through a background isolate; give it real time.
+    if (find.text(l10n.onboardingTitle).evaluate().isNotEmpty) {
+      await tester.tap(levelCheckbox('A1'), warnIfMissed: false);
+      await settle(tester, frames: 4);
+      await tester.tap(
+        find.text(l10n.onboardingLevelsStart),
+        warnIfMissed: false,
+      );
+      // ~522 lemmas through a background isolate; give it real time.
       await settle(tester, frames: 300);
     }
     expect(
@@ -195,14 +205,10 @@ void main() {
     final counts = await services.triage.watchCounts().first;
     if (counts.total == 0) {
       // A device whose queue has already been emptied — by an earlier case here
-      // or by a previous run. Top up through the same call the gate makes, from
-      // the high-water mark, so there is always something to triage and the case
-      // that needs one never has to shrug.
-      final settings = await services.settings.read();
-      await services.importSeed(
-        fromRankExclusive: settings.seedImportedRank,
-        toRankInclusive: settings.seedImportedRank + 100,
-      );
+      // or by a previous run. Top up with a level A1 has not already used up,
+      // so there is always something to triage and the case that needs one
+      // never has to shrug.
+      await services.levelImport.importLevel('A2');
       await settle(tester, frames: 80);
     }
   }
@@ -278,15 +284,14 @@ void main() {
 
   // --- the walk ---------------------------------------------------------------
 
-  testWidgets('a clean install asks one question and offers three answers', (
-    tester,
-  ) async {
+  testWidgets('a clean install asks one question and offers own words or a '
+      'level', (tester) async {
     await pump(tester, at: 'cold');
 
     if (find.byType(NavigationBar).evaluate().isNotEmpty) {
       // This device has been walked before. Rather than skip the first run —
-      // which is what let the seed import go untested on every re-run — put the
-      // database back and boot again.
+      // which is what let the level import go untested on every re-run — put
+      // the database back and boot again.
       await reinstall(tester);
       await pump(tester, at: 'after reinstall');
     }
@@ -295,44 +300,52 @@ void main() {
     expect(
       find.text(l10n.onboardingTitle),
       findsOneWidget,
-      reason: 'a clean install did not show the first-run question. On screen: '
+      reason:
+          'a clean install did not show the first-run question. On screen: '
           '${screen(tester)}',
     );
 
-    // The whole-bundle answer states its own size, read from the bundle's meta
-    // table exactly as the screen reads it — a hard-coded 2920 here would make
-    // this case fail the day the bundle is rebuilt, for no reason.
-    final bundleWords =
-        int.tryParse(servicesOf(tester).dictionary.meta['lemmas'] ?? '') ?? 0;
     expect(
-      bundleWords,
-      greaterThan(0),
-      reason: 'the bundled dictionary reports no words at all',
+      find.text(l10n.onboardingSeedNone),
+      findsOneWidget,
+      reason: 'the own-words path is missing from the gate',
     );
-
-    for (final answer in [
-      l10n.onboardingSeedNone,
-      l10n.onboardingSeed500,
-      l10n.onboardingSeedAll(bundleWords),
-    ]) {
+    for (final level in cefrLevels) {
       expect(
-        find.text(answer),
+        levelCheckbox(level),
         findsOneWidget,
-        reason: 'the first-run question is missing the answer «$answer»',
+        reason: '$level has no checkbox on the gate',
       );
     }
+    expect(
+      find.text(l10n.onboardingLevelsStart),
+      findsOneWidget,
+      reason: 'the levels path offers no way to start',
+    );
   });
 
-  testWidgets('«500 самых частых» imports and opens the shell', (tester) async {
+  testWidgets('checking A1 imports it and opens the shell', (tester) async {
     await pump(tester, at: 'gate');
     if (find.byType(NavigationBar).evaluate().isNotEmpty) {
       await reinstall(tester);
       await pump(tester, at: 'gate after reinstall');
     }
 
-    final seed = find.text(l10n.onboardingSeed500);
-    expect(seed, findsOneWidget, reason: 'the seed choice is not on the gate');
-    await tester.tap(seed, warnIfMissed: false);
+    final checkbox = levelCheckbox('A1');
+    expect(checkbox, findsOneWidget, reason: 'A1 is not on the gate');
+    await tester.tap(checkbox, warnIfMissed: false);
+    await settle(tester, frames: 4);
+    final start = find.text(l10n.onboardingLevelsStart);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.ancestor(of: start, matching: find.byType(OutlinedButton)),
+          )
+          .onPressed,
+      isNotNull,
+      reason: 'checking A1 did not enable the start button',
+    );
+    await tester.tap(start, warnIfMissed: false);
 
     // The step that crashed a physical iPhone with «Illegal argument in isolate
     // message: object is unsendable» while every unit test passed. Driven
@@ -346,7 +359,7 @@ void main() {
       if (find.byType(NavigationBar).evaluate().isNotEmpty) break;
     }
 
-    expect(tester.takeException(), isNull, reason: 'the seed import threw');
+    expect(tester.takeException(), isNull, reason: 'the level import threw');
     expect(
       reportedProgress,
       isTrue,
@@ -355,15 +368,18 @@ void main() {
     expect(
       find.byType(NavigationBar),
       findsOneWidget,
-      reason: 'the import finished but the gate never opened the shell. '
+      reason:
+          'the import finished but the gate never opened the shell. '
           'On screen: ${screen(tester)}',
     );
 
     final counts = await servicesOf(tester).triage.watchCounts().first;
+    final a1 = servicesOf(tester).dictionary.levelCounts['A1'] ?? 0;
+    expect(a1, greaterThan(0), reason: 'the bundle reports no A1 words at all');
     expect(
       counts.total,
-      greaterThanOrEqualTo(496),
-      reason: 'the 500-word slice landed as ${counts.total} words to triage',
+      greaterThanOrEqualTo((a1 * 0.9).floor()),
+      reason: 'A1 ($a1 words) landed as only ${counts.total} words to triage',
     );
   });
 
@@ -379,7 +395,8 @@ void main() {
     expect(
       keyboardHeight(tester),
       0,
-      reason: 'dragging the launch screen left the keyboard up, so the tab bar '
+      reason:
+          'dragging the launch screen left the keyboard up, so the tab bar '
           'stays behind it and no other tab can be tapped',
     );
 
@@ -410,13 +427,15 @@ void main() {
     expect(
       find.text('галета; лепёшка'),
       findsWidgets,
-      reason: 'the bundle holds «galleta» and looking it up found nothing. '
+      reason:
+          'the bundle holds «galleta» and looking it up found nothing. '
           'On screen: ${screen(tester)}',
     );
     expect(
       texts(tester).where((line) => line.contains('unknown')),
       isEmpty,
-      reason: 'the lookup answered with the internal tag «unknown». On screen: '
+      reason:
+          'the lookup answered with the internal tag «unknown». On screen: '
           '${screen(tester)}',
     );
     // And the line it does print must not open with a dangling separator where
@@ -424,7 +443,8 @@ void main() {
     expect(
       texts(tester).where((line) => line.trimLeft().startsWith('·')),
       isEmpty,
-      reason: 'a line begins with the separator of a part of speech that was '
+      reason:
+          'a line begins with the separator of a part of speech that was '
           'dropped. On screen: ${screen(tester)}',
     );
   });
@@ -447,7 +467,8 @@ void main() {
     expect(
       find.text(l10n.inboxGestureHint),
       findsOneWidget,
-      reason: 'nothing on the Инбокс says how a word leaves it. On screen: '
+      reason:
+          'nothing on the Инбокс says how a word leaves it. On screen: '
           '${screen(tester)}',
     );
 
@@ -458,18 +479,22 @@ void main() {
     expect(
       after.total,
       before.total - 1,
-      reason: 'a swipe right did not take «${promoted.single}» out of the queue',
+      reason:
+          'a swipe right did not take «${promoted.single}» out of the queue',
     );
     expect(
       texts(tester).any((line) => line.startsWith('осталось')),
       isTrue,
-      reason: 'the header never acknowledged that the queue got shorter. '
+      reason:
+          'the header never acknowledged that the queue got shorter. '
           'On screen: ${screen(tester)}',
     );
     expect(tester.takeException(), isNull, reason: 'the swipe threw');
   });
 
-  testWidgets('promoted words turn up on «Сегодня» — _theChain', (tester) async {
+  testWidgets('promoted words turn up on «Сегодня» — _theChain', (
+    tester,
+  ) async {
     await bootSeeded(tester, at: 'chain');
     await dismissKeyboard(tester);
     await tapTab(tester, l10n.tabInbox);
@@ -494,25 +519,29 @@ void main() {
     expect(
       overview.activeUnits,
       greaterThanOrEqualTo(promoted.length),
-      reason: 'five words were swiped into «Словарь» ($promoted) and only '
+      reason:
+          'five words were swiped into «Словарь» ($promoted) and only '
           '${overview.activeUnits} units are active there',
     );
     expect(
       due,
       greaterThanOrEqualTo(1),
-      reason: 'five words were promoted through the real gesture ($promoted) '
+      reason:
+          'five words were promoted through the real gesture ($promoted) '
           'and «Сегодня» has nothing to offer — $overview',
     );
     expect(
       find.text(l10n.reviewDueLine(due)),
       findsOneWidget,
-      reason: '«Сегодня» does not say what the queue holds ($due). On screen: '
+      reason:
+          '«Сегодня» does not say what the queue holds ($due). On screen: '
           '${screen(tester)}',
     );
     expect(
       find.text(l10n.actionStart),
       findsOneWidget,
-      reason: 'promoted words are due and «Сегодня» still offers no way to '
+      reason:
+          'promoted words are due and «Сегодня» still offers no way to '
           'start. On screen: ${screen(tester)}',
     );
   });
@@ -577,7 +606,8 @@ void main() {
     expect(
       find.text(l10n.reviewSummaryTitle),
       findsOneWidget,
-      reason: 'the session never reached its summary. On screen: '
+      reason:
+          'the session never reached its summary. On screen: '
           '${screen(tester)}',
     );
     // A session that graded cards must not report the sentence for a day with
@@ -585,7 +615,8 @@ void main() {
     expect(
       find.text(l10n.reviewNothingDueEver),
       findsNothing,
-      reason: 'a session that answered $answered cards summarised itself as '
+      reason:
+          'a session that answered $answered cards summarised itself as '
           '«На сегодня всё»',
     );
 
@@ -604,7 +635,8 @@ void main() {
     expect(
       after,
       lessThan(before),
-      reason: 'the session graded $answered cards and «Сегодня» still counts '
+      reason:
+          'the session graded $answered cards and «Сегодня» still counts '
           '$after of the $before it started with',
     );
     if (after == 0) {
@@ -613,14 +645,16 @@ void main() {
           (line) => line.startsWith(l10n.reviewNothingDueEver.split('.').first),
         ),
         isTrue,
-        reason: 'nothing is due and «Сегодня» does not say so. On screen: '
+        reason:
+            'nothing is due and «Сегодня» does not say so. On screen: '
             '${screen(tester)}',
       );
     } else {
       expect(
         find.text(l10n.reviewDueLine(after)),
         findsOneWidget,
-        reason: '«Сегодня» is out of step with the queue after a session. '
+        reason:
+            '«Сегодня» is out of step with the queue after a session. '
             'On screen: ${screen(tester)}',
       );
     }
@@ -652,7 +686,8 @@ void main() {
     expect(
       row,
       findsWidgets,
-      reason: '«$word» was swiped into «Словарь» and searching for it there '
+      reason:
+          '«$word» was swiped into «Словарь» and searching for it there '
           'finds nothing. On screen: ${screen(tester)}',
     );
 
@@ -662,7 +697,8 @@ void main() {
     expect(
       find.byType(WordCardScreen),
       findsOneWidget,
-      reason: 'tapping «$word» in «Словарь» opened no card. On screen: '
+      reason:
+          'tapping «$word» in «Словарь» opened no card. On screen: '
           '${screen(tester)}',
     );
     // The placeholder the schema uses for a word with no known part of speech
@@ -670,7 +706,8 @@ void main() {
     expect(
       texts(tester).any((line) => line.contains('unknown')),
       isFalse,
-      reason: 'the word card shows the internal tag «unknown». On screen: '
+      reason:
+          'the word card shows the internal tag «unknown». On screen: '
           '${screen(tester)}',
     );
 
@@ -682,7 +719,8 @@ void main() {
     expect(
       back,
       findsOneWidget,
-      reason: 'the word card has no back button, so the only way out is the '
+      reason:
+          'the word card has no back button, so the only way out is the '
           'iOS edge swipe. On screen: ${screen(tester)}',
     );
     await tester.tap(back, warnIfMissed: false);
@@ -703,7 +741,8 @@ void main() {
     expect(
       gear,
       findsWidgets,
-      reason: 'Settings is unreachable: the gear on «Словарь» is the only way '
+      reason:
+          'Settings is unreachable: the gear on «Словарь» is the only way '
           'in, and it is not on screen',
     );
     await tester.tap(gear.first, warnIfMissed: false);
@@ -727,7 +766,8 @@ void main() {
     expect(
       attribution,
       findsWidgets,
-      reason: 'the bundled dictionary is CC BY-SA and its attribution cannot be '
+      reason:
+          'the bundled dictionary is CC BY-SA and its attribution cannot be '
           'reached by scrolling Настройки. On screen: ${screen(tester)}',
     );
     await tester.tap(attribution.first, warnIfMissed: false);
@@ -740,7 +780,8 @@ void main() {
     expect(
       texts(tester).any((line) => line.contains('CC BY-SA')),
       isTrue,
-      reason: 'the attribution screen does not name the licence. On screen: '
+      reason:
+          'the attribution screen does not name the licence. On screen: '
           '${screen(tester)}',
     );
   });
@@ -755,7 +796,11 @@ void main() {
     // «Разобрать всё» is the first morning's real gesture: five hundred words
     // arrived in one import and nobody swipes five hundred rows.
     final all = find.text(l10n.inboxTriageAll);
-    expect(all, findsOneWidget, reason: 'the Инбокс offers no way to bulk-sort');
+    expect(
+      all,
+      findsOneWidget,
+      reason: 'the Инбокс offers no way to bulk-sort',
+    );
     await tester.tap(all, warnIfMissed: false);
     await settle(tester, frames: 20);
 
@@ -764,7 +809,8 @@ void main() {
     expect(
       confirm,
       findsOneWidget,
-      reason: 'the sheet does not offer to promote the $waiting waiting words. '
+      reason:
+          'the sheet does not offer to promote the $waiting waiting words. '
           'On screen: ${screen(tester)}',
     );
     await tester.tap(confirm, warnIfMissed: false);
@@ -796,26 +842,21 @@ void main() {
     expect(
       find.textContaining(l10n.captureEmptyTitle),
       findsNothing,
-      reason: 'the archive holds $words words and the launch screen says it is '
+      reason:
+          'the archive holds $words words and the launch screen says it is '
           'empty. On screen: ${screen(tester)}',
     );
 
-    // The one line it does offer must also be true: what is LEFT of the bundle,
-    // never the whole of it.
+    // The one line it does offer must name the whole catalog: it is browsed,
+    // not consumed, so the count never shrinks as levels get imported.
     final bundleWords =
         int.tryParse(servicesOf(tester).dictionary.meta['lemmas'] ?? '') ?? 0;
-    final imported = (await servicesOf(tester).settings.read()).seedImportedRank;
     expect(
-      find.text(l10n.captureBundleLink(bundleWords)),
-      findsNothing,
-      reason: 'the launch screen still offers all $bundleWords bundle words '
-          'after $imported of them were imported. On screen: ${screen(tester)}',
-    );
-    expect(
-      find.text(l10n.captureBundleLink(bundleWords - imported)),
+      find.text(l10n.captureCatalogLink(bundleWords)),
       findsOneWidget,
-      reason: 'the launch screen does not offer what is left of the bundle. '
-          'On screen: ${screen(tester)}',
+      reason:
+          'the launch screen does not offer the catalog link. On screen: '
+          '${screen(tester)}',
     );
   });
 

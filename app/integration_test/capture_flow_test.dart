@@ -53,14 +53,17 @@ void main() {
       tester.view.viewInsets.bottom / tester.view.devicePixelRatio;
 
   bool fieldHasFocus(WidgetTester tester) =>
-      tester.widget<TextField>(find.byType(TextField).first).focusNode?.hasFocus ??
+      tester
+          .widget<TextField>(find.byType(TextField).first)
+          .focusNode
+          ?.hasFocus ??
       false;
 
   PalabraServices servicesOf(WidgetTester tester) =>
       AppScope.of(tester.element(find.byType(MaterialApp)));
 
-  /// Boots the real app and leaves it in the shell, importing the seed if this
-  /// device has never been past the first-run gate.
+  /// Boots the real app and leaves it in the shell, taking the own-words path
+  /// through the first-run gate if this device has never been past it.
   ///
   /// A key on every pump, because `PalabraApp` boots once per State: without it
   /// a second `pumpWidget` reuses the old service graph and nothing that
@@ -69,10 +72,10 @@ void main() {
     await tester.pumpWidget(PalabraApp(key: ValueKey(at)));
     await settle(tester);
 
-    final firstRun = find.text('500 самых частых из учебников A1–A2');
-    if (firstRun.evaluate().isNotEmpty) {
-      await tester.tap(firstRun.first, warnIfMissed: false);
-      await settle(tester, frames: 120);
+    final ownWords = find.text('Начну со своих слов');
+    if (ownWords.evaluate().isNotEmpty) {
+      await tester.tap(ownWords.first, warnIfMissed: false);
+      await settle(tester, frames: 40);
     }
     expect(
       find.byType(NavigationBar),
@@ -171,12 +174,14 @@ void main() {
 
       final covered = keyboardHeight(tester);
       final bar = tester.getRect(find.byType(NavigationBar));
-      final height = tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      final height =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
       if (covered > 0) {
         expect(
           bar.bottom,
           greaterThan(height - covered),
-          reason: 'this case is only meaningful while the keyboard covers the '
+          reason:
+              'this case is only meaningful while the keyboard covers the '
               'tab bar, and on this device it does not',
         );
       }
@@ -194,7 +199,8 @@ void main() {
       expect(
         fieldHasFocus(tester),
         isFalse,
-        reason: 'dragging the page left the keyboard up, so the tab bar stayed '
+        reason:
+            'dragging the page left the keyboard up, so the tab bar stayed '
             'unreachable — this is the whole defect',
       );
       expect(
@@ -227,10 +233,14 @@ void main() {
     expect(
       tester.widget<TextField>(find.byType(TextField).at(1)).controller?.text,
       isEmpty,
-      reason: 'the translation written for «chapuza» is still in the field '
+      reason:
+          'the translation written for «chapuza» is still in the field '
           'under «guiri»',
     );
-    await tester.tap(find.text('Сохранить в инбокс').first, warnIfMissed: false);
+    await tester.tap(
+      find.text('Сохранить в инбокс').first,
+      warnIfMissed: false,
+    );
     await settle(tester, frames: 25);
 
     expect(
@@ -242,13 +252,18 @@ void main() {
     expect(screen(tester), contains('нужен перевод'));
   });
 
-  testWidgets('a translation added on a second capture is kept', (tester) async {
+  testWidgets('a translation added on a second capture is kept', (
+    tester,
+  ) async {
     await boot(tester, at: 'second capture');
     await forget(tester, ['chiringuito']);
 
     // The capture this screen exists for: a word met without knowing it.
     await type(tester, 'chiringuito');
-    await tester.tap(find.text('Сохранить в инбокс').first, warnIfMissed: false);
+    await tester.tap(
+      find.text('Сохранить в инбокс').first,
+      warnIfMissed: false,
+    );
     await settle(tester, frames: 25);
     expect(
       screen(tester),
@@ -261,7 +276,10 @@ void main() {
     await type(tester, 'chiringuito');
     await tester.enterText(find.byType(TextField).at(1), 'пляжный бар');
     await settle(tester, frames: 6);
-    await tester.tap(find.text('Сохранить в инбокс').first, warnIfMissed: false);
+    await tester.tap(
+      find.text('Сохранить в инбокс').first,
+      warnIfMissed: false,
+    );
     await settle(tester, frames: 25);
 
     expect(
@@ -271,84 +289,100 @@ void main() {
     );
   });
 
-  testWidgets('the first-run gate imports, reports progress and opens the shell', (
-    tester,
-  ) async {
-    // Put the device back to a genuinely empty first run. Emptying the archive
-    // as well as the two flags is what makes this a real import: with the seed
-    // still in place every lemma is «уже было», the loop finishes before a
-    // single frame is painted, and a progress bar that never renders would pass
-    // an assertion that it moved.
-    await boot(tester, at: 'reset for first run');
-    final services = servicesOf(tester);
-    for (final table in const [
-      'sources',
-      'review_logs',
-      'learning_units',
-      'example_sentences',
-      'senses',
-      'conjugation_forms',
-      'phrases',
-      'lemmas',
-      'dismissed_lemmas',
-    ]) {
-      await services.db.customStatement('DELETE FROM $table');
-    }
-    await services.settings.setSeedImportedRank(0);
-    await services.settings.setOnboardingSeen(value: false);
-    await settle(tester, frames: 10);
-
-    await tester.pumpWidget(PalabraApp(key: const ValueKey('first run')));
-    await settle(tester);
-    expect(
-      find.text('С чего начать'),
-      findsOneWidget,
-      reason: 'the first-run gate did not come back',
-    );
-
-    // The whole bundle, not the 500-word slice: it is the choice that takes an
-    // order of magnitude longer, so it is the one whose progress bar has to be
-    // determinate — and the 2798 rows it writes are the load the import isolate
-    // is actually for.
-    final started = DateTime.now();
-    await tester.tap(find.text('Все 2920').first, warnIfMissed: false);
-
-    // The import runs on a background isolate — the one that used to die with
-    // «object is unsendable» the moment a real UI callback was attached to it.
-    final progress = <String>{};
-    while (DateTime.now().difference(started) < const Duration(seconds: 60)) {
-      await tester.pump(const Duration(milliseconds: 16));
-      for (final text in tester.widgetList<Text>(find.byType(Text))) {
-        final line = text.data;
-        if (line != null && line.startsWith('Слова из учебника')) {
-          progress.add(line);
-        }
+  testWidgets(
+    'the first-run gate imports a level, reports progress and opens the '
+    'shell',
+    (tester) async {
+      // Put the device back to a genuinely empty first run. Emptying the
+      // archive as well as the flag is what makes this a real import: with
+      // A1's words already present every lemma is «уже было», the loop
+      // finishes before a single frame is painted, and a progress bar that
+      // never renders would pass an assertion that it moved.
+      await boot(tester, at: 'reset for first run');
+      final services = servicesOf(tester);
+      for (final table in const [
+        'sources',
+        'review_logs',
+        'learning_units',
+        'example_sentences',
+        'senses',
+        'conjugation_forms',
+        'phrases',
+        'lemmas',
+        'dismissed_lemmas',
+      ]) {
+        await services.db.customStatement('DELETE FROM $table');
       }
-      if (find.byType(NavigationBar).evaluate().isNotEmpty) break;
-    }
-    final took = DateTime.now().difference(started);
+      await services.settings.setOnboardingSeen(value: false);
+      await settle(tester, frames: 10);
 
-    expect(
-      find.byType(NavigationBar),
-      findsOneWidget,
-      reason: 'importing the whole bundle never opened the shell (took $took)',
-    );
-    expect(
-      progress.length,
-      greaterThan(1),
-      reason: 'the progress line never moved during a $took import, so the bar '
-          'was decoration',
-    );
+      await tester.pumpWidget(PalabraApp(key: const ValueKey('first run')));
+      await settle(tester);
+      expect(
+        find.text('С чего начать'),
+        findsOneWidget,
+        reason: 'the first-run gate did not come back',
+      );
 
-    // The queue is read by a watched query, so it lands a frame or two after
-    // the gate opens.
-    await settle(tester, frames: 30);
-    expect(
-      screen(tester),
-      contains('ИНБОКС — 2798'),
-      reason: 'the import did not land the whole bundle in the queue',
-    );
-  });
+      // A1: ~522 lemmas, enough to cross the importer's progress tick more
+      // than once, so the determinate bar this case exists to catch is
+      // exercised for real rather than finishing before a frame paints.
+      await tester.tap(
+        find.byKey(const ValueKey('onboarding-level-A1')),
+        warnIfMissed: false,
+      );
+      await settle(tester, frames: 4);
+
+      final started = DateTime.now();
+      await tester.tap(
+        find.text('Включить выбранные уровни').first,
+        warnIfMissed: false,
+      );
+
+      // The import runs on a background isolate — the one that used to die
+      // with «object is unsendable» the moment a real UI callback was
+      // attached to it.
+      final progress = <String>{};
+      while (DateTime.now().difference(started) < const Duration(seconds: 60)) {
+        await tester.pump(const Duration(milliseconds: 16));
+        for (final text in tester.widgetList<Text>(find.byType(Text))) {
+          final line = text.data;
+          if (line != null && line.startsWith('A1:')) {
+            progress.add(line);
+          }
+        }
+        if (find.byType(NavigationBar).evaluate().isNotEmpty) break;
+      }
+      final took = DateTime.now().difference(started);
+
+      expect(
+        find.byType(NavigationBar),
+        findsOneWidget,
+        reason: 'importing A1 never opened the shell (took $took)',
+      );
+      expect(
+        progress.length,
+        greaterThan(1),
+        reason:
+            'the progress line never moved during a $took import, so the bar '
+            'was decoration',
+      );
+
+      // The queue is read by a watched query, so it lands a frame or two after
+      // the gate opens.
+      await settle(tester, frames: 30);
+      final a1 = servicesOf(tester).dictionary.levelCounts['A1'] ?? 0;
+      expect(a1, greaterThan(0), reason: 'the bundle reports no A1 words');
+      final counts = await services.triage.watchCounts().first;
+      expect(
+        counts.total,
+        greaterThanOrEqualTo((a1 * 0.9).floor()),
+        reason:
+            'A1 ($a1 words) landed as only ${counts.total} words in the '
+            'queue',
+      );
+    },
+  );
 
   testWidgets('an unreadable dictionary copy repairs itself instead of '
       'bricking the app', (tester) async {
@@ -371,13 +405,16 @@ void main() {
       reason: 'the case only bites while the stamp still claims to be current',
     );
 
-    await tester.pumpWidget(PalabraApp(key: const ValueKey('after corruption')));
+    await tester.pumpWidget(
+      PalabraApp(key: const ValueKey('after corruption')),
+    );
     await settle(tester, frames: 40);
 
     expect(
       find.text('Не удалось открыть словарь'),
       findsNothing,
-      reason: 'a corrupt copy of a file the app package still holds took the '
+      reason:
+          'a corrupt copy of a file the app package still holds took the '
           'whole app down',
     );
     expect(find.byType(NavigationBar), findsOneWidget);

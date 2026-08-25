@@ -48,19 +48,32 @@ void main() {
     }
   }
 
+  PalabraServices servicesOf(WidgetTester tester) =>
+      AppScope.of(tester.element(find.byType(InboxScreen)));
+
   /// Cold launch, through the first-run gate if it is up, onto the Инбокс.
   ///
-  /// The seed import is a PRECONDITION, not a step that may be skipped: an
+  /// A level import is a PRECONDITION, not a step that may be skipped: an
   /// Инбокс with nothing in it answers none of the questions below, and a test
   /// that shrugs at an empty one is how the suite stayed green.
   Future<void> boot(WidgetTester tester) async {
     await tester.pumpWidget(const PalabraApp());
     await settle(tester, frames: 60);
 
-    final seed = find.text('500 самых частых из учебников A1–A2');
-    if (seed.evaluate().isNotEmpty) {
-      await tester.tap(seed.first, warnIfMissed: false);
-      // ~1200 rows through an isolate; give it real time.
+    if (find
+        .byKey(const ValueKey('onboarding-level-A1'))
+        .evaluate()
+        .isNotEmpty) {
+      await tester.tap(
+        find.byKey(const ValueKey('onboarding-level-A1')),
+        warnIfMissed: false,
+      );
+      await settle(tester, frames: 4);
+      await tester.tap(
+        find.text('Включить выбранные уровни'),
+        warnIfMissed: false,
+      );
+      // ~522 rows through an isolate; give it real time.
       await settle(tester, frames: 300);
     }
     expect(
@@ -72,15 +85,22 @@ void main() {
     l10n = AppLocalizations.of(tester.element(find.byType(NavigationBar)));
     await tester.tap(find.text(l10n.tabInbox), warnIfMissed: false);
     await settle(tester);
+
+    final services = servicesOf(tester);
+    if ((await services.triage.watchCounts().first).total == 0) {
+      // A device whose A1 queue has already been triaged clean by an earlier
+      // case here or by a previous run. Top up with a level A1 does not
+      // already cover, so the Инбокс this file needs is CREATED rather than
+      // hoped for.
+      await services.levelImport.importLevel('A2');
+      await settle(tester, frames: 80);
+    }
     expect(
       find.byType(InboxRow),
       findsWidgets,
       reason: 'the Инбокс is empty, so nothing here can be triaged',
     );
   }
-
-  PalabraServices servicesOf(WidgetTester tester) =>
-      AppScope.of(tester.element(find.byType(InboxScreen)));
 
   List<String> headwords(WidgetTester tester) => [
     for (final row in tester.widgetList<InboxRow>(find.byType(InboxRow)))
@@ -250,14 +270,12 @@ void main() {
           final count = int.parse(match.group(1)!);
           final noun = match.group(2)!;
           final stem = noun.startsWith('значени') ? 'значени' : 'форм';
-          seen.add('$stem${declineOf(count, const [
-            'one',
-            'few',
-            'many',
-          ])}');
+          seen.add('$stem${declineOf(count, const ['one', 'few', 'many'])}');
           if (noun != declineOf(count, forms[stem]!)) {
-            wrong.add('«${match.group(0)}» should be '
-                '«+$count ${declineOf(count, forms[stem]!)}»');
+            wrong.add(
+              '«${match.group(0)}» should be '
+              '«+$count ${declineOf(count, forms[stem]!)}»',
+            );
           }
         }
       }
@@ -293,9 +311,7 @@ void main() {
     );
   });
 
-  testWidgets('promoting a verb creates no conjugation cards', (
-    tester,
-  ) async {
+  testWidgets('promoting a verb creates no conjugation cards', (tester) async {
     await boot(tester);
 
     // Was «Отменить» takes back the six forms a verb creates. There are no forms

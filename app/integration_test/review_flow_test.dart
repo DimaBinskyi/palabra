@@ -102,17 +102,18 @@ void main() {
     final now = services.clock.nowMs();
     final week = now + const Duration(days: 7).inMilliseconds;
 
-    await (db.update(db.learningUnits)..where((u) => u.dueAt.isNotNull()))
-        .write(
-          LearningUnitsCompanion(
-            fsrsState: const Value(FsrsState.review),
-            fsrsStability: const Value(20),
-            fsrsDifficulty: const Value(5),
-            reps: const Value(1),
-            lastReviewedAt: Value(now),
-            dueAt: Value(week),
-          ),
-        );
+    await (db.update(
+      db.learningUnits,
+    )..where((u) => u.dueAt.isNotNull())).write(
+      LearningUnitsCompanion(
+        fsrsState: const Value(FsrsState.review),
+        fsrsStability: const Value(20),
+        fsrsDifficulty: const Value(5),
+        reps: const Value(1),
+        lastReviewedAt: Value(now),
+        dueAt: Value(week),
+      ),
+    );
     // The introduction budget and every «сегодня» number are derived from this
     // table, so a day with no answers in it is the only way to start one.
     await db.delete(db.reviewLogs).go();
@@ -220,7 +221,6 @@ void main() {
     ]) {
       await services.db.customStatement('DELETE FROM $table');
     }
-    await services.settings.setSeedImportedRank(0);
     await services.settings.setDailyNewUnitLimit(10);
     await services.settings.setDailyReviewLimit(40);
     await services.settings.setReviewExerciseType(null);
@@ -517,7 +517,8 @@ void main() {
     expect(
       find.textContaining('режим'),
       findsWidgets,
-      reason: 'the summary never explained that the MODE, not the day, was empty',
+      reason:
+          'the summary never explained that the MODE, not the day, was empty',
     );
 
     // «Сегодня» still has them, so the user can change mode and go on.
@@ -635,7 +636,7 @@ void main() {
     );
   });
 
-  testWidgets('the seed import, promoted, gives a session that can be played', (
+  testWidgets('a level import, promoted, gives a session that can be played', (
     tester,
   ) async {
     final services = await boot(tester);
@@ -646,10 +647,10 @@ void main() {
     // produces is five times longer than the one a real first morning gets.
     await services.settings.setDailyNewUnitLimit(10);
 
-    // The onboarding button's own call, on a slice small enough to run inside
-    // a test: this is the path the reported «Сегодня says nothing is due»
-    // walkthrough took, and it has to end in a playable session.
-    await services.importSeed(fromRankExclusive: 0, toRankInclusive: 60);
+    // The level import's own call, direct rather than through the onboarding
+    // isolate wrapper: this is the path the reported «Сегодня says nothing is
+    // due» walkthrough took, and it has to end in a playable session.
+    await services.levelImport.importLevel('A1');
     await settle(tester, frames: 20);
 
     await tester.tap(find.text('Инбокс').first, warnIfMissed: false);
@@ -657,14 +658,18 @@ void main() {
     expect(
       find.text('Разобрать всё'),
       findsOneWidget,
-      reason: 'the imported seed never reached the Инбокс',
+      reason: 'the imported level never reached the Инбокс',
     );
 
     // «Разобрать всё» -> the bulk sheet -> «В словарь (N)» -> «Готово».
     await tester.tap(find.text('Разобрать всё').first, warnIfMissed: false);
     await settle(tester, frames: 30);
     final confirm = find.textContaining('В словарь');
-    expect(confirm, findsWidgets, reason: 'the bulk sheet offered no promotion');
+    expect(
+      confirm,
+      findsWidgets,
+      reason: 'the bulk sheet offered no promotion',
+    );
     await tester.tap(confirm.first, warnIfMissed: false);
     await settle(tester, frames: 120);
     expect(
@@ -681,7 +686,7 @@ void main() {
           find.textContaining('ждёт возвращения').evaluate().isNotEmpty,
       isTrue,
       reason:
-          'nothing was due after importing and promoting the seed — the first '
+          'nothing was due after importing and promoting the level — the first '
           'morning of the product is empty',
     );
     expect(find.text('Начать'), findsOneWidget);
@@ -703,12 +708,12 @@ void main() {
     expect(
       answered,
       greaterThanOrEqualTo(10),
-      reason: 'the first session out of the seed served fewer than ten cards',
+      reason: 'the first session out of the level served fewer than ten cards',
     );
     expect(
       find.text('Итог подхода'),
       findsOneWidget,
-      reason: 'the seed session never finished',
+      reason: 'the level session never finished',
     );
   });
 
@@ -745,12 +750,11 @@ void main() {
   ) async {
     final services = await boot(tester);
     await firstMorning(services);
-    // Enough of the textbook slice to reach the Инбокс with real rows. The five
-    // most frequent are ir, tener, hacer, gustar and mucho — four verbs, which
-    // is what makes this the sequence that broke: every verb swipe reserves
-    // seven introduction slots and then defers six of them to tomorrow, so the
-    // day's budget of ten is spent laying out two cards.
-    await services.importSeed(fromRankExclusive: 0, toRankInclusive: 30);
+    // A1's most frequent words carry several verbs, which is what makes this
+    // the sequence that broke: every verb swipe reserves seven introduction
+    // slots and then defers six of them to tomorrow, so the day's budget of
+    // ten is spent laying out far fewer than five cards.
+    await services.levelImport.importLevel('A1');
     await settle(tester, frames: 25);
 
     await openTab(tester, 'Инбокс');
@@ -771,7 +775,8 @@ void main() {
     expect(
       find.text('${promoted.length} слов ждут возвращения'),
       findsOneWidget,
-      reason: '«Сегодня» does not say what the queue holds. On screen: '
+      reason:
+          '«Сегодня» does not say what the queue holds. On screen: '
           '${textsOf(tester).join(' | ')}',
     );
 
@@ -783,7 +788,8 @@ void main() {
       expect(
         asked,
         contains(word),
-        reason: '«$word» was swiped into «Словарь» this morning and the '
+        reason:
+            '«$word» was swiped into «Словарь» this morning and the '
             'session never asked about it. Asked: $asked',
       );
     }
@@ -795,13 +801,15 @@ void main() {
     expect(
       after.freshDue,
       0,
-      reason: 'the forms of a verb introduced minutes ago were offered the '
+      reason:
+          'the forms of a verb introduced minutes ago were offered the '
           'same day — $after',
     );
     expect(
       find.textContaining('На сегодня всё'),
       findsWidgets,
-      reason: 'the morning is done and «Сегодня» does not say so. On screen: '
+      reason:
+          'the morning is done and «Сегодня» does not say so. On screen: '
           '${textsOf(tester).join(' | ')}',
     );
   });
@@ -811,7 +819,7 @@ void main() {
   ) async {
     final services = await boot(tester);
     await firstMorning(services);
-    await services.importSeed(fromRankExclusive: 0, toRankInclusive: 30);
+    await services.levelImport.importLevel('A1');
     await settle(tester, frames: 25);
 
     await openTab(tester, 'Инбокс');
@@ -837,26 +845,30 @@ void main() {
     expect(
       overview.remainingNewToday,
       greaterThanOrEqualTo(later.length),
-      reason: 'this case only means anything while the day still has room for '
+      reason:
+          'this case only means anything while the day still has room for '
           'new words — $overview',
     );
     expect(
       overview.freshDue,
       later.length,
-      reason: '$later were promoted after the session, the day still had '
+      reason:
+          '$later were promoted after the session, the day still had '
           '${overview.remainingNewToday} new words in it, and «Сегодня» offers '
           '${overview.freshDue}. $overview',
     );
     expect(
       find.text('Начать'),
       findsOneWidget,
-      reason: '«Сегодня» offers no way to reach the words just promoted '
+      reason:
+          '«Сегодня» offers no way to reach the words just promoted '
           '($later). On screen: ${textsOf(tester).join(' | ')}',
     );
     expect(
       find.textContaining('На сегодня всё'),
       findsNothing,
-      reason: '«Сегодня» said the day was done about words promoted a moment '
+      reason:
+          '«Сегодня» said the day was done about words promoted a moment '
           'ago. On screen: ${textsOf(tester).join(' | ')}',
     );
   });

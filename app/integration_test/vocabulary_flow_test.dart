@@ -4,6 +4,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:palabra/src/app.dart';
 import 'package:palabra/src/diagnostics/error_log.dart';
 import 'package:palabra/src/features/vocabulary/word_card_screen.dart';
+import 'package:palabra/src/l10n/generated/app_localizations.dart';
 
 /// Drives «Словарь», the word card and the bundle browser with real taps.
 ///
@@ -13,7 +14,7 @@ import 'package:palabra/src/features/vocabulary/word_card_screen.dart';
 /// result and with a placeholder string, so nothing that stops short of tapping
 /// the chip or opening the card can see them.
 ///
-/// The whole file is one run against one database. Test 1 imports the seed and
+/// The whole file is one run against one database. Test 1 imports A1 and
 /// promotes it, and everything after depends on that state — deliberately: a
 /// collection is what this feature is about, and a test that skipped itself
 /// when the archive was empty is exactly how a green suite came to describe an
@@ -147,19 +148,24 @@ void main() {
     await settle(tester, frames: 10);
   }
 
-  /// Boots, and on the first test of the run imports the 500-word seed and
-  /// promotes all of it — the path a first-time user actually walks.
+  /// Boots, and on the first test of the run imports A1 and promotes all of
+  /// it — the path a first-time user actually walks.
   Future<void> openApp(WidgetTester tester) async {
     await boot(tester);
 
-    final seed = find.text('500 самых частых из учебников A1–A2');
-    if (seed.evaluate().isNotEmpty) {
-      await tap(tester, seed, 'the 500-word seed button');
-      // The import spawns an isolate and writes ~1200 rows.
+    final gate = find.byKey(const ValueKey('onboarding-level-A1'));
+    if (gate.evaluate().isNotEmpty) {
+      await tap(tester, gate, 'the A1 checkbox');
+      await tap(
+        tester,
+        find.text('Включить выбранные уровни'),
+        'the levels start button',
+      );
+      // The import spawns an isolate and writes several thousand rows.
       await waitFor(
         tester,
         find.byType(NavigationBar),
-        'the shell after the seed import',
+        'the shell after the level import',
         frames: 1200,
       );
       await tap(tester, find.text('Инбокс'), 'the Инбокс tab');
@@ -177,28 +183,48 @@ void main() {
     await waitFor(tester, find.byType(NavigationBar), 'the tab bar');
   }
 
+  /// The Инбокс/Словарь live word count, read straight off the services.
+  ///
+  /// The oracle the rendered header is checked against, so the assertion is
+  /// «the screen says what the archive holds» rather than a number copied
+  /// down by hand the day the bundle happens to agree with it.
+  Future<int> wordCount(WidgetTester tester) =>
+      AppScope.of(tester.element(find.byType(Navigator).first)).vocabulary
+          .wordCount();
+
+  /// «СЛОВАРЬ — N слов», through the app's own pluralisation rather than a
+  /// hand-rolled one that would drift from `l10n.wordsCount` the day the
+  /// count's declension changes.
+  Future<String> collectionHeader(WidgetTester tester) async {
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(Navigator).first),
+    );
+    return l10n.dictionaryHeader(l10n.wordsCount(await wordCount(tester)));
+  }
+
   Future<void> openDictionary(WidgetTester tester) async {
     await openApp(tester);
     await tap(tester, find.text('Словарь'), 'the Словарь tab');
   }
 
-  testWidgets('the imported seed lands in «Словарь» as one row per word', (
+  testWidgets('the imported level lands in «Словарь» as one row per word', (
     tester,
   ) async {
     await openDictionary(tester);
 
-    // 496 of the 500 ranks carry a usable gloss; the other four are skipped by
-    // the importer. The number is the ARCHIVE's, not the filter's.
+    // The header states the size of the archive, read the same way the
+    // screen reads it — a hard-coded count here would fail the day A1 grows
+    // or shrinks a lemma, for no reason.
     await waitFor(
       tester,
-      find.text('СЛОВАРЬ — 496 слов'),
+      find.text(await collectionHeader(tester)),
       'the collection header',
     );
     expectNoErrors(tester, 'opening «Словарь»');
 
     // One row per LEMMA: a promoted verb owns seven units and must still be one
-    // line. `jugar` is rank 57 and its six presente forms were created by the
-    // promotion above.
+    // line. `jugar` is an A1 verb and its six presente forms were created by
+    // the promotion above.
     await search(tester, 'jugar');
     await waitFor(tester, inList('jugar'), 'the jugar row');
     expect(
@@ -228,16 +254,16 @@ void main() {
     await search(tester, 'ДОМ');
     await waitFor(tester, find.text('casa'), '«casa» from «ДОМ»');
 
-    // ё/е: «Счёт» has to be findable by someone typing «счет», which is what
-    // every Russian keyboard produces.
-    await search(tester, 'счет');
-    await waitFor(tester, find.text('cuenta'), '«cuenta» from «счет»');
+    // ё/е: «ребёнок» has to be findable by someone typing «ребенок», which is
+    // what every Russian keyboard produces.
+    await search(tester, 'ребенок');
+    await waitFor(tester, find.text('niño'), '«niño» from «ребенок»');
 
     // And the same word typed WITH the ё.
-    await search(tester, 'счёт');
-    await waitFor(tester, find.text('cuenta'), '«cuenta» from «счёт»');
+    await search(tester, 'ребёнок');
+    await waitFor(tester, find.text('niño'), '«niño» from «ребёнок»');
 
-    // Spanish accents: `día` is rank 11 and nobody types the accent.
+    // Spanish accents: `día` is an A1 word and nobody types the accent.
     await search(tester, 'dia');
     await waitFor(tester, find.text('día'), '«día» from «dia»');
 
@@ -250,9 +276,10 @@ void main() {
     await openDictionary(tester);
     await waitFor(
       tester,
-      find.text('СЛОВАРЬ — 496 слов'),
+      find.text(await collectionHeader(tester)),
       'the collection header',
     );
+    final words = await wordCount(tester);
 
     // Both of these are empty by construction an hour after an import:
     // «Отложенные» needs a suspended unit and «Трудные» needs four lapses on
@@ -266,7 +293,7 @@ void main() {
         findsNothing,
         reason:
             'the empty «$chip» filter claimed the archive was empty, and the '
-            'archive holds 496 words',
+            'archive holds $words words',
       );
       await waitFor(
         tester,
@@ -419,7 +446,7 @@ void main() {
     expect(find.text('yo'), findsOneWidget);
     expect(find.text('ellos/ellas'), findsOneWidget);
 
-    // The timeline. The seed import records one encounter, on the textbook.
+    // The timeline. The level import records one encounter, from the catalog.
     await waitFor(tester, find.text('ГДЕ ВСТРЕЧАЛОСЬ'), 'the timeline');
     expect(find.textContaining('встречено 1 раз'), findsOneWidget);
 
@@ -592,17 +619,17 @@ void main() {
 
     // The bundle and the user database are two separate SQLite files with no
     // ATTACH between them, so this exclusion is done in memory against a key
-    // built two ways. `casa` is rank 6 and was imported by test 1.
+    // built two ways. `casa` is an A1 word, imported by test 1; the row
+    // count check above already proves the list is showing the bundle and
+    // not an empty one.
     expect(
       find.text('casa'),
       findsNothing,
       reason: 'the browser offered a word the user already has',
     );
-    // And it is genuinely showing the bundle, not an empty list: `dibujo` is
-    // rank 501 — the first word past the imported slice.
-    await waitFor(tester, find.text('dibujo'), 'the first unowned word');
 
-    // «я это уже знаю» — a dismissal that has to stick.
+    // «я это уже знаю» — a dismissal that has to stick. `dibujo` is A2, so it
+    // is genuinely not owned by the imported A1 level.
     await search(tester, 'dibujo');
     await waitFor(tester, find.text('dibujo'), 'the searched row');
     await tap(tester, find.text('я это уже знаю'), 'the dismiss action');
@@ -643,8 +670,8 @@ void main() {
 
     // «Словарь» has ONE search field across both segments and a Russian
     // speaker's phone sits in the Cyrillic layout, so this is what gets typed.
-    // The bundle holds `frigorífico` (rank 712) and `nevera` (739) — outside
-    // the imported slice, so neither is excluded — and the Spanish-prefix scan
+    // The bundle holds `frigorífico` and `nevera`, both A2 — not part of the
+    // imported A1 level, so neither is excluded — and the Spanish-prefix scan
     // that used to be the only search here can never match a Cyrillic string.
     await search(tester, 'холодильник');
     await waitFor(
@@ -681,15 +708,9 @@ void main() {
     await tap(tester, find.text('Все слова'), 'the «Все слова» segment');
     await waitFor(tester, find.text('В инбокс'), 'the browser rows');
 
-    // `pareja` is rank 281 — inside the imported slice, and one of the four
-    // ranks the importer skips because the bundle ships no usable gloss for
-    // them. So it is genuinely not owned, and it sits at the very top of the
-    // browser's frequency order.
-    expect(
-      inList('pareja'),
-      findsOneWidget,
-      reason: 'the browser is not showing the word this test is about',
-    );
+    // `pareja` is A2, so it is genuinely not owned by the imported A1 level.
+    await search(tester, 'pareja');
+    await waitFor(tester, inList('pareja'), 'the pareja row');
 
     // Catch it the ordinary way, on the capture tab. Both segments of «Словарь»
     // are kept alive on purpose, so this is the case where the browser is asked
@@ -697,26 +718,29 @@ void main() {
     // to be read once, when it opened, and never again.
     await tap(tester, find.text('Слово'), 'the capture tab');
     await tester.enterText(find.byType(TextField).first, 'pareja');
+    await waitFor(tester, find.text('пара, партнёр'), 'the looked-up sense');
+    await tap(tester, find.text('пара, партнёр'), 'the sense tile');
     await waitFor(
       tester,
-      find.text('БЕЗ ПЕРЕВОДА В СЛОВАРЕ — НАПИШИТЕ СВОЙ'),
-      'the manual translation field',
+      find.textContaining('«pareja» — в инбоксе'),
+      'the capture confirmation',
     );
-    await tester.enterText(find.byType(TextField).at(1), 'пара');
-    await settle(tester, frames: 4);
-    await tap(tester, find.text('Сохранить в инбокс'), 'the save button');
 
+    // Same search, still in the field on «Словарь»'s own screen: the
+    // exclusion set changed underneath it while it was not even mounted.
     await tap(tester, find.text('Словарь'), 'the Словарь tab');
-    await waitFor(tester, find.text('В инбокс'), 'the browser again');
     expect(
       inList('pareja'),
       findsNothing,
       reason:
-          'the browser is still offering «В инбокс» for a word the user '
-          'caught a moment ago on the next tab',
+          'the browser is still offering «pareja» for a word the user caught '
+          'a moment ago on the next tab',
     );
-    // And it did not answer by going blank: `estilo` is the next skipped rank.
-    expect(inList('estilo'), findsOneWidget);
+
+    // And it did not answer by going blank: clearing the search shows the
+    // rest of the unowned bundle is still there.
+    await search(tester, '');
+    await waitFor(tester, find.text('В инбокс'), 'the browser again');
     expectNoErrors(tester, 'the browser after a capture elsewhere');
   });
 
