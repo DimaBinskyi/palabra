@@ -172,8 +172,8 @@ void main() {
     expect(
       (await vocabulary.browse(sort: VocabularySort.frequency))
           .map((e) => e.headword),
-      // ranks 6, 19, 124
-      ['casa', 'hablar', 'libro'],
+      // freq_global ranks 71, 86, 384
+      ['hablar', 'casa', 'libro'],
     );
     expect((await vocabulary.browse()).map((e) => e.headword), [
       'libro',
