@@ -26,7 +26,7 @@ class BundledDictionary {
 
   /// Where the bundle actually lives on disk.
   ///
-  /// The seed-import isolate needs this: neither `rootBundle` nor
+  /// The level-import isolate needs this: neither `rootBundle` nor
   /// `getApplicationSupportDirectory` exists in a spawned isolate, so the only
   /// way to reopen the bundle there is to carry a path across.
   final String path;
@@ -118,8 +118,8 @@ class BundledDictionary {
 
   /// Opens a dictionary file directly, bypassing the asset copy.
   ///
-  /// For tests, dev tooling and the seed-import isolate, none of which have an
-  /// asset bundle or an application support directory.
+  /// For tests, dev tooling and the level-import isolate, none of which have
+  /// an asset bundle or an application support directory.
   factory BundledDictionary.fromFile(String path) =>
       BundledDictionary._(_openVerified(path), path);
 
@@ -306,65 +306,6 @@ class BundledDictionary {
     [senseId],
   );
 
-  /// The slice of the seed the first-run import copies into the user database.
-  ///
-  /// `(fromRankExclusive, toRankInclusive]` so a user who took the 500-word
-  /// slice and later wants everything asks for `(500, 2920]` and gets exactly
-  /// the words they do not have. Verified against the shipped bundle: all 2920
-  /// lemmas carry `in_seed = 1` and ranks 1..2920, with no gaps.
-  ///
-  /// Exactly three queries regardless of slice size. The import runs inside
-  /// `computeWithDatabase`, where a per-lemma round trip would turn a 2920-word
-  /// import into 8760 statements.
-  SeedSlice seedSlice({
-    required int fromRankExclusive,
-    required int toRankInclusive,
-  }) {
-    const range = 'in_seed = 1 AND frequency_rank > ? AND frequency_rank <= ?';
-    final bounds = [fromRankExclusive, toRankInclusive];
-
-    final senses = <String, List<Row>>{};
-    for (final row in db.select(
-      'SELECT s.* FROM sense s JOIN lemma l ON l.id = s.lemma_id '
-      'WHERE $range ORDER BY s.lemma_id, s.order_index',
-      bounds,
-    )) {
-      (senses[row['lemma_id'] as String] ??= []).add(row);
-    }
-
-    final conjugations = <String, List<Row>>{};
-    for (final row in db.select(
-      'SELECT c.* FROM conjugation c JOIN lemma l ON l.id = c.lemma_id '
-      "WHERE $range ORDER BY c.lemma_id, c.mood, c.tense, "
-      "CASE c.number WHEN 'sg' THEN 0 ELSE 1 END, c.person",
-      bounds,
-    )) {
-      (conjugations[row['lemma_id'] as String] ??= []).add(row);
-    }
-
-    final lemmas = <Row>[];
-    for (final row in db.select(
-      'SELECT * FROM lemma WHERE $range ORDER BY frequency_rank',
-      bounds,
-    )) {
-      // A lemma the app has no question for is not importable. 122 senses ship
-      // with an unusable gloss and each is its lemma's only sense, so importing
-      // them would put words in the Inbox that no exercise can ever ask about.
-      // Judged with `GlossText.isEmpty`, not `gloss.isEmpty`: one of the 122 is
-      // the Wiktionary artifact `[[]]`, and others are bare register labels.
-      final usable = senses[row['id'] as String] ?? const <Row>[];
-      if (usable.any((s) => !GlossText.isEmpty(s['gloss'] as String))) {
-        lemmas.add(row);
-      }
-    }
-
-    return SeedSlice(
-      lemmas: lemmas,
-      sensesByLemma: senses,
-      conjugationsByLemma: conjugations,
-    );
-  }
-
   /// A page of headwords for the bundle browser.
   ///
   /// The caller over-fetches and filters out already-captured lemmas in memory:
@@ -440,15 +381,16 @@ class BundledDictionary {
     );
   }
 
-  /// Reference rows for exactly [lemmas], shaped like [seedSlice].
+  /// Reference rows for exactly [lemmas], grouped the way [SeedSlice] shapes
+  /// them.
   ///
   /// The level import picks its own lemma page first (see [levelLemmas]) and
-  /// then needs the same bulk reads the seed import gets; returning a
-  /// [SeedSlice] keeps `firstUsableSense` — the rule for WHICH sense becomes
-  /// the learning unit — defined once. A lemma whose every gloss is unusable
-  /// is dropped from `lemmas` exactly as [seedSlice] drops it; it has
-  /// already advanced the caller's cursor, which is correct — it is
-  /// unimportable forever, not postponed.
+  /// then needs the senses, conjugations and usability rule bulk reads a page
+  /// like that in three queries; returning a [SeedSlice] keeps
+  /// `firstUsableSense` — the rule for WHICH sense becomes the learning
+  /// unit — defined once. A lemma whose every gloss is unusable is dropped
+  /// from `lemmas`; it has already advanced the caller's cursor, which is
+  /// correct — it is unimportable forever, not postponed.
   SeedSlice sliceForLemmas(List<Row> lemmas) {
     if (lemmas.isEmpty) {
       return const SeedSlice(
@@ -615,12 +557,12 @@ enum BundleBrowseOrder {
   final String _sql;
 }
 
-/// One bulk read of the seed, grouped by lemma.
+/// One bulk read of lemmas for import, grouped by lemma.
 ///
 /// Raw [Row]s rather than domain objects: the importer copies these straight
-/// into the user database and never renders them, so mapping 2920 lemmas
-/// through `LemmaEnrichment` would allocate an intermediate model nothing looks
-/// at — inside an isolate whose whole job is to be fast.
+/// into the user database and never renders them, so mapping a whole level's
+/// lemmas through `LemmaEnrichment` would allocate an intermediate model
+/// nothing looks at — inside an isolate whose whole job is to be fast.
 class SeedSlice {
   const SeedSlice({
     required this.lemmas,

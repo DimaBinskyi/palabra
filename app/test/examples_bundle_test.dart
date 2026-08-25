@@ -259,7 +259,10 @@ void main() {
       // `cafe`/`café` below — and now legitimately surfaces `cáscara`, whose
       // FOLDED form starts with `cas` but whose accented raw form does not.
       // The invariant the fallback actually promises is on the folded form.
-      expect(cas, everyElement(predicate<String>((w) => foldEs(w).startsWith('cas'))));
+      expect(
+        cas,
+        everyElement(predicate<String>((w) => foldEs(w).startsWith('cas'))),
+      );
 
       // The indexed range scan is accent-sensitive by construction, so this can
       // only come from the folded fallback.
@@ -301,27 +304,19 @@ void main() {
     });
   });
 
-  group('seed slice', () {
-    test('the first 500 ranks come back importable and grouped', () {
-      final slice = dictionary.seedSlice(
-        fromRankExclusive: 0,
-        toRankInclusive: 500,
-      );
+  group('sliceForLemmas', () {
+    // `seedSlice` is gone — the level import is the only caller left, and it
+    // feeds `sliceForLemmas` whatever `levelLemmas` hands back. These tests
+    // exercise that real pipeline against A1, rather than a rank range
+    // nothing calls with any more.
+    test('A1 comes back importable and grouped', () {
+      final level = dictionary
+          .levelLemmas(cursorByLevel: {'A1': 0}, limit: 10000)
+          .toList();
+      // Derived from the manifest, not hand-counted: this is the whole level.
+      expect(level, hasLength(dictionary.levelCounts['A1']!));
 
-      // In bundle v2, 4 of the first 500 ranks were dropped: every one of
-      // their senses shipped with an unusable gloss. `ai_fill_v3.tsv` filled
-      // all four, so v3's first 500 ranks come back whole.
-      expect(slice.lemmas, hasLength(500));
-      expect(
-        slice.lemmas.map((l) => l['frequency_rank'] as int),
-        everyElement(allOf(greaterThan(0), lessThanOrEqualTo(500))),
-      );
-      expect(
-        slice.lemmas.map((l) => l['frequency_rank'] as int),
-        orderedEquals(
-          slice.lemmas.map((l) => l['frequency_rank'] as int).toList()..sort(),
-        ),
-      );
+      final slice = dictionary.sliceForLemmas(level);
 
       for (final lemma in slice.lemmas) {
         final id = lemma['id'] as String;
@@ -333,46 +328,34 @@ void main() {
         );
       }
 
-      // What this slice actually carries: reference paradigms, and no cards.
-      // Promoting the 500-word slice creates 500 sense units and nothing else —
-      // the per-verb cascade that used to add 6 more each is gone. Verified
-      // against the shipped bundle.
-      final verbs = slice.lemmas
-          .where((l) => slice.conjugationsByLemma.containsKey(l['id']))
-          .toList();
-      expect(verbs, hasLength(116));
-      // Not `everyElement(123)`: the paradigm is complete for each verb, but its
-      // SIZE is per verb — a weather verb has 8 slots, not 123, because `yo
-      // lluevo` is not a word.
-      expect(
-        verbs.map((v) => slice.conjugationsByLemma[v['id']]!.length),
-        everyElement(greaterThan(0)),
-      );
-      expect(
-        verbs.fold<int>(
-          0,
-          (sum, v) => sum + slice.conjugationsByLemma[v['id']]!.length,
-        ),
-        14168,
-      );
+      // Every conjugation row `sliceForLemmas` returns for a verb is exactly
+      // the bundle's own paradigm for that lemma — no row dropped, none
+      // invented — checked against an independent query rather than a
+      // hand-counted total that would silently rot if A1's verb mix changes.
+      for (final lemma in slice.lemmas) {
+        final id = lemma['id'] as String;
+        final forms = slice.conjugationsByLemma[id] ?? const [];
+        final independent =
+            dictionary.db.select(
+                  'SELECT COUNT(*) AS n FROM conjugation '
+                  'WHERE lemma_id = ?',
+                  [id],
+                ).first['n']
+                as int;
+        expect(forms.length, independent, reason: id);
+      }
     });
 
     test('the filter drops exactly the lemmas nothing can ask about', () {
-      final slice = dictionary.seedSlice(
-        fromRankExclusive: 0,
-        toRankInclusive: 500,
-      );
+      final level = dictionary
+          .levelLemmas(cursorByLevel: {'A1': 0}, limit: 10000)
+          .toList();
+      final slice = dictionary.sliceForLemmas(level);
       final kept = {for (final l in slice.lemmas) l['id'] as String};
-      final dropped = slice.sensesByLemma.keys.where(
-        (id) => !kept.contains(id),
-      );
+      final dropped = level
+          .map((l) => l['id'] as String)
+          .where((id) => !kept.contains(id));
 
-      // Nothing left to drop in this slice: `ai_fill_v3.tsv` filled the 4
-      // that bundle v2 dropped here. The one bundle-wide lemma the filter
-      // still would drop (`drama`, rank 1665) sits outside ranks 1-500 — see
-      // `seed_importer_test.dart`'s "leave out the words nothing can ask
-      // about".
-      expect(dropped, isEmpty);
       for (final id in dropped) {
         expect(
           slice.sensesByLemma[id]!.every(
@@ -383,35 +366,6 @@ void main() {
         );
       }
     });
-
-    test(
-      'slices are exclusive at the bottom, so a top-up never duplicates',
-      () {
-        final firstRun = dictionary.seedSlice(
-          fromRankExclusive: 0,
-          toRankInclusive: 500,
-        );
-        final topUp = dictionary.seedSlice(
-          fromRankExclusive: 500,
-          toRankInclusive: 2920,
-        );
-        final everything = dictionary.seedSlice(
-          fromRankExclusive: 0,
-          toRankInclusive: 2920,
-        );
-
-        final a = {for (final l in firstRun.lemmas) l['id'] as String};
-        final b = {for (final l in topUp.lemmas) l['id'] as String};
-
-        expect(a.intersection(b), isEmpty);
-        expect(a.length + b.length, everything.lemmas.length);
-        // NOT `metaInt('lemmas')`: that key is now the whole v3 catalog
-        // (9000), while this slice's range is capped at 2920 — the frozen
-        // textbook prefix, addressable by `frequency_rank` — so the literal
-        // count belongs here instead. Only `drama` (rank 1665) is dropped.
-        expect(everything.lemmas, hasLength(2920 - 1));
-      },
-    );
   });
 
   group('folding', () {

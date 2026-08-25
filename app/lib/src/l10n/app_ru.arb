@@ -1010,7 +1010,7 @@
   "onboardingTitle": "С чего начать",
   "onboardingSeedNone": "Начну со своих слов",
   "@onboardingSeedNone": {
-    "description": "Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the two seed options — same button, same width, first in the column."
+    "description": "Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the levels path below it — same button, same width, first in the column."
   },
   "onboardingReassurance": "Ничего не расписано заранее: слова уровней ждут в инбоксе, пока вы не решите их учить. Слова, пойманные из жизни, — тоже.",
   "@onboardingReassurance": {

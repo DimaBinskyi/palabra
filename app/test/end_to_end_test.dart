@@ -101,6 +101,11 @@ void main() {
     final imported = await services.levelImport.importLevel('A1');
     final unitsCreated = imported.unitsCreated;
 
+    // The shipped bundle's own count for A1 — read from the manifest, not
+    // typed in here — so this fails the day the level import and the bundle
+    // disagree about how many words A1 has.
+    expect(imported.unitsCreated, dictionary.levelCounts['A1']);
+
     // A fresh install has nothing local yet, so nothing this run touches can
     // be a revive: every unit created copies a lemma, one for one.
     expect(
@@ -110,14 +115,21 @@ void main() {
     );
     expect(await units(), hasLength(unitsCreated));
 
-    // Reference forms only, whole paradigms — read off the live database
-    // rather than pinned, since the count is a fact about the shipped bundle,
-    // not about this test. Not one of them is a card: units are created
-    // lazily, the first time a form is practised, which is what keeps the
-    // Инбокс a queue of decisions rather than thousands of rows of
-    // `hablo`/`hablas`/`habla`.
+    // Reference forms only, whole paradigms — checked against an independent
+    // count of the bundle's OWN conjugation rows for A1's verbs, not a floor
+    // that would pass just as happily on a copy that dropped half of them.
+    // Not one of them is a card: units are created lazily, the first time a
+    // form is practised, which is what keeps the Инбокс a queue of decisions
+    // rather than thousands of rows of `hablo`/`hablas`/`habla`.
     final formsAfterImport = await db.select(db.conjugationForms).get();
-    expect(formsAfterImport, isNotEmpty);
+    final bundleFormsForA1 =
+        dictionary.db.select(
+              'SELECT COUNT(*) AS n FROM conjugation '
+              'WHERE lemma_id IN (SELECT id FROM lemma WHERE level = ?)',
+              ['A1'],
+            ).first['n']
+            as int;
+    expect(formsAfterImport, hasLength(bundleFormsForA1));
 
     // The onboarding screen flips this only after every picked level's import
     // has committed (`_startWithLevels`) — mirrored here directly, since this

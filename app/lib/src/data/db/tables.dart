@@ -41,7 +41,10 @@ enum ExerciseType {
 /// the level code itself travels in `Sources.note`.
 enum SourceKind {
   manual,
+
+  /// Written by no code; kept for schema stability.
   lesson,
+
   photo,
   conversation,
   chat,
@@ -109,9 +112,9 @@ class Lemmas extends Table with SyncReadyTable {
   /// Global corpus frequency, 1 = most frequent in the subtitle corpus.
   ///
   /// Lives NEXT TO [frequencyRank] rather than replacing it: the textbook
-  /// rank keeps the legacy seed top-up and its tests honest, while this is
-  /// the key the fresh tier and the introduction queue order by from v4
-  /// on. **v4.**
+  /// rank still backs the sort and rank-label copy `copy_truthfulness_test.dart`
+  /// checks, while this is the key the fresh tier and the introduction queue
+  /// order by from v4 on. **v4.**
   IntColumn get freqGlobal => integer().nullable()();
 
   TextColumn get dataSource => textEnum<DataSource>()();
@@ -364,15 +367,18 @@ class AppSettings extends Table with SyncReadyTable {
   /// Whether the first-run screen has been shown.
   ///
   /// Renamed from `seedImported` in schema v2: it never meant "the seed is
-  /// imported" — a user who picked «пока ничего» also has it set. What is
-  /// actually imported is in [seedImportedRank].
+  /// imported" — a user who picked «пока ничего» also has it set, and so does
+  /// one who enabled a level or two, the moment those levels' words land in
+  /// the Инбокс.
   BoolColumn get onboardingSeen =>
       boolean().withDefault(const Constant(false))();
 
-  /// Highest `frequency_rank` already imported from the bundle, 0 = nothing.
+  /// Dead since the textbook import was removed, kept because dropping a
+  /// column rewrites the table.
   ///
-  /// Lets a later import top up rather than duplicate: someone who took the
-  /// 500-word slice and then wants all 2920 imports ranks 501–2920.
+  /// It let a later import top up rather than duplicate — the old 500-word
+  /// slice, then the rest of the 2920-word bundle. Nothing reads or writes
+  /// this now that the level import fills a whole level in one pass.
   IntColumn get seedImportedRank => integer().withDefault(const Constant(0))();
 
   /// How many units may be *introduced* per review day.

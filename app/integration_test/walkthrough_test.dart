@@ -182,16 +182,17 @@ void main() {
   /// starting exactly the way a person would, and through the level import
   /// service directly when this file is being re-run against a device that is
   /// already past the gate.
-  Future<void> bootSeeded(WidgetTester tester, {required String at}) async {
+  Future<void> bootWithLevel(WidgetTester tester, {required String at}) async {
     await pump(tester, at: at);
 
     if (find.text(l10n.onboardingTitle).evaluate().isNotEmpty) {
-      await tester.tap(levelCheckbox('A1'), warnIfMissed: false);
+      final checkbox = levelCheckbox('A1');
+      await tester.ensureVisible(checkbox);
+      await tester.tap(checkbox, warnIfMissed: false);
       await settle(tester, frames: 4);
-      await tester.tap(
-        find.text(l10n.onboardingLevelsStart),
-        warnIfMissed: false,
-      );
+      final start = find.text(l10n.onboardingLevelsStart);
+      await tester.ensureVisible(start);
+      await tester.tap(start, warnIfMissed: false);
       // ~522 lemmas through a background isolate; give it real time.
       await settle(tester, frames: 300);
     }
@@ -333,6 +334,7 @@ void main() {
 
     final checkbox = levelCheckbox('A1');
     expect(checkbox, findsOneWidget, reason: 'A1 is not on the gate');
+    await tester.ensureVisible(checkbox);
     await tester.tap(checkbox, warnIfMissed: false);
     await settle(tester, frames: 4);
     final start = find.text(l10n.onboardingLevelsStart);
@@ -345,6 +347,7 @@ void main() {
       isNotNull,
       reason: 'checking A1 did not enable the start button',
     );
+    await tester.ensureVisible(start);
     await tester.tap(start, warnIfMissed: false);
 
     // The step that crashed a physical iPhone with «Illegal argument in isolate
@@ -384,7 +387,7 @@ void main() {
   });
 
   testWidgets('the launch screen can reach every other tab', (tester) async {
-    await bootSeeded(tester, at: 'tabs');
+    await bootWithLevel(tester, at: 'tabs');
 
     // The launch screen should need no recovery gesture at all: the capture
     // field is the destination but does not take focus, so nothing covers the
@@ -415,7 +418,7 @@ void main() {
   testWidgets('a word the bundle knows never answers in English', (
     tester,
   ) async {
-    await bootSeeded(tester, at: 'placeholder');
+    await bootWithLevel(tester, at: 'placeholder');
 
     // `galleta` is one of four bundle lemmas whose part of speech is the
     // literal placeholder «unknown» — and it is an ordinary word a learner
@@ -452,7 +455,7 @@ void main() {
   testWidgets('the Инбокс names its gestures and a swipe really promotes', (
     tester,
   ) async {
-    await bootSeeded(tester, at: 'inbox');
+    await bootWithLevel(tester, at: 'inbox');
     await dismissKeyboard(tester);
     await tapTab(tester, l10n.tabInbox);
 
@@ -495,7 +498,7 @@ void main() {
   testWidgets('promoted words turn up on «Сегодня» — _theChain', (
     tester,
   ) async {
-    await bootSeeded(tester, at: 'chain');
+    await bootWithLevel(tester, at: 'chain');
     await dismissKeyboard(tester);
     await tapTab(tester, l10n.tabInbox);
 
@@ -549,7 +552,7 @@ void main() {
   testWidgets('a session plays to its summary and «Сегодня» agrees', (
     tester,
   ) async {
-    await bootSeeded(tester, at: 'session');
+    await bootWithLevel(tester, at: 'session');
     await dismissKeyboard(tester);
     await tapTab(tester, l10n.tabInbox);
 
@@ -663,7 +666,7 @@ void main() {
   testWidgets('«Словарь» holds the promoted words and opens a card', (
     tester,
   ) async {
-    await bootSeeded(tester, at: 'dictionary');
+    await bootWithLevel(tester, at: 'dictionary');
     await dismissKeyboard(tester);
     await tapTab(tester, l10n.tabInbox);
 
@@ -733,7 +736,7 @@ void main() {
   });
 
   testWidgets('Settings and the licences open from «Словарь»', (tester) async {
-    await bootSeeded(tester, at: 'settings');
+    await bootWithLevel(tester, at: 'settings');
     await dismissKeyboard(tester);
     await tapTab(tester, l10n.tabDictionary);
 
@@ -789,7 +792,7 @@ void main() {
   testWidgets('a triaged Инбокс does not make the app claim an empty archive', (
     tester,
   ) async {
-    await bootSeeded(tester, at: 'triage all');
+    await bootWithLevel(tester, at: 'triage all');
     await dismissKeyboard(tester);
     await tapTab(tester, l10n.tabInbox);
 

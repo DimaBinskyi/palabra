@@ -263,7 +263,7 @@ void main() {
       await shutdown(tester);
     });
 
-    testWidgets('and caps a seeded one at 99+', (tester) async {
+    testWidgets('and caps an imported one at 99+', (tester) async {
       // The whole A2 level, which puts 1937 rows behind this badge on the
       // first morning — the uncapped badge then read «999+» — Material's own
       // default — forever.

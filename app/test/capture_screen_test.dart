@@ -628,6 +628,31 @@ void main() {
       );
       await shutdown(tester);
     });
+
+    testWidgets(
+      'once the queue is triaged, the action matches the Инбокс\'s own',
+      (tester) async {
+        await pump(tester);
+        await type(tester, 'casa');
+        await tester.tap(find.text('дом'));
+        await settle(tester);
+
+        final unit = (await units()).single;
+        await services.promotion.promote([unit.id]);
+        await settle(tester);
+
+        // Same state, same two sentences as the Инбокс's own empty state —
+        // borrowed precisely so the screens cannot drift apart — and now the
+        // same action too: «Открыть каталог», not a second «Каталог: N
+        // слов →» pitch for an archive that is not actually empty.
+        expect(find.text(l10n.inboxEmptyTitle), findsOneWidget);
+        expect(find.text(l10n.inboxEmptyBody), findsOneWidget);
+        expect(find.text(l10n.inboxOpenCatalog), findsOneWidget);
+        final catalogWords = int.parse(dictionary.meta['lemmas']!);
+        expect(find.text(l10n.captureCatalogLink(catalogWords)), findsNothing);
+        await shutdown(tester);
+      },
+    );
   });
 
   group('focus', () {

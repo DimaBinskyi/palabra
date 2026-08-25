@@ -44,10 +44,11 @@ class PromotionService {
 
   /// Above this many units, the work moves to a short-lived isolate.
   ///
-  /// Promoting the 496-lemma seed slice builds 1186 rows; constructing that
-  /// many companions on the UI isolate is what a swipe would actually pay for,
-  /// since drift already runs the SQL itself off-thread. Below the threshold the
-  /// isolate hop costs more than the work it moves.
+  /// Bulk-promoting a whole level's worth of inbox rows means thousands of
+  /// status and schedule updates at once; doing that many on the UI isolate is
+  /// what a bulk promotion would actually pay for, since drift already runs
+  /// the SQL itself off-thread. Below the threshold the isolate hop costs more
+  /// than the work it moves.
   static const int defaultIsolateThreshold = 200;
 
   final AppDatabase _db;
@@ -195,7 +196,7 @@ class PromotionService {
       if (rows.isEmpty) return const PromoteAction(before: []);
 
       // Back into the caller's order. The Inbox hands its ids over in display
-      // order, which after a seed import is textbook frequency — so the words
+      // order, which after a level import is textbook frequency — so the words
       // the user is most likely to meet get the earliest introduction slots
       // instead of whatever order SQLite returned rows in.
       //

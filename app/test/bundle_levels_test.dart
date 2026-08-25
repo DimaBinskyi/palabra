@@ -3,7 +3,7 @@ import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/domain/level/cefr_level.dart';
 
 /// The v3 level/topic read surface, measured against the REAL shipped
-/// bundle — same convention as `seed_importer_test.dart`: a rebuilt bundle
+/// bundle — same convention as `examples_bundle_test.dart`: a rebuilt bundle
 /// that breaks these facts is supposed to fail here.
 void main() {
   late BundledDictionary dictionary;
@@ -26,9 +26,12 @@ void main() {
     final counts = dictionary.levelCounts;
     expect(counts.keys, containsAll(cefrLevels));
     for (final level in cefrLevels) {
-      final n = dictionary.db
-          .select('SELECT COUNT(*) AS n FROM lemma WHERE level = ?', [level])
-          .first['n'] as int;
+      final n =
+          dictionary.db.select(
+                'SELECT COUNT(*) AS n FROM lemma WHERE level = ?',
+                [level],
+              ).first['n']
+              as int;
       expect(counts[level], n, reason: 'meta count for $level');
     }
   });
@@ -45,15 +48,11 @@ void main() {
       cursorByLevel: {'A1': freqs.last},
       limit: 10,
     );
-    expect(
-      [for (final row in next) row['freq_global'] as int],
-      everyElement(greaterThan(freqs.last)),
-    );
+    expect([
+      for (final row in next) row['freq_global'] as int,
+    ], everyElement(greaterThan(freqs.last)));
     final firstIds = {for (final row in first) row['id']};
-    expect(
-      firstIds.intersection({for (final row in next) row['id']}),
-      isEmpty,
-    );
+    expect(firstIds.intersection({for (final row in next) row['id']}), isEmpty);
   });
 
   test('levelLemmas interleaves enabled levels by global frequency', () {
@@ -86,10 +85,12 @@ void main() {
     }
     // Every kept lemma keeps ALL its senses, unusable ones included.
     for (final lemma in slice.lemmas) {
-      final own = dictionary.db.select(
-        'SELECT COUNT(*) AS n FROM sense WHERE lemma_id = ?',
-        [lemma['id']],
-      ).first['n'] as int;
+      final own =
+          dictionary.db.select(
+                'SELECT COUNT(*) AS n FROM sense WHERE lemma_id = ?',
+                [lemma['id']],
+              ).first['n']
+              as int;
       expect(slice.sensesByLemma[lemma['id']], hasLength(own));
     }
   });
@@ -97,12 +98,14 @@ void main() {
   test('topics exist and every tag joins a real lemma', () {
     final topics = dictionary.topics();
     expect(topics, isNotEmpty);
-    final orphans = dictionary.db
-        .select(
-          'SELECT COUNT(*) AS n FROM lemma_topic lt '
-          'LEFT JOIN lemma l ON l.id = lt.lemma_id WHERE l.id IS NULL',
-        )
-        .first['n'] as int;
+    final orphans =
+        dictionary.db
+                .select(
+                  'SELECT COUNT(*) AS n FROM lemma_topic lt '
+                  'LEFT JOIN lemma l ON l.id = lt.lemma_id WHERE l.id IS NULL',
+                )
+                .first['n']
+            as int;
     expect(orphans, 0);
   });
 

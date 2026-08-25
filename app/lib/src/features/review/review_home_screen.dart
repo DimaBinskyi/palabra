@@ -400,13 +400,16 @@ class _ReviewHomeScreenState extends State<ReviewHomeScreen> {
 
 /// Source kinds that mean the USER met the word, as «поймали» claims.
 ///
-/// A bulk import is not a memory. The seed importer stamps every row it creates
-/// `lesson` with ONE `capturedAt` — all 496 of them — so an unfiltered
-/// anniversary window says «год назад вы поймали слово» about a word the user
-/// never caught, picks it over the ones they did, and would say it about the
-/// same import for a week every year. `pdfImport` is excluded on the same
-/// ground: the feature is cut, but the enum value survives for rows an early
-/// build may already have written.
+/// A bulk import is not a memory. The level importer stamps every row it
+/// creates `catalogLevel` with ONE `capturedAt` — thousands of them for a big
+/// level — so an unfiltered anniversary window says «год назад вы поймали
+/// слово» about a word the user never caught, picks it over the ones they
+/// did, and would say it about the same import for a week every year.
+/// `catalogLevel` is excluded on that ground. `lesson` and `pdfImport` are
+/// excluded too, but for a different reason: no code writes either value any
+/// more — `lesson` was the deleted seed importer's stamp, `pdfImport` a cut
+/// feature — and both enum values survive only for rows an earlier build may
+/// already have written.
 const _caughtByHand = [
   SourceKind.manual,
   SourceKind.photo,

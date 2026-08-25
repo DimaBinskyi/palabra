@@ -46,7 +46,7 @@ class BulkPromoteSheet extends StatefulWidget {
   static const maxPerDay = 50;
 
   /// In DISPLAY order. That order becomes the order of the introduction slots,
-  /// so after a seed import the words the user is most likely to meet in a
+  /// so after a level import the words the user is most likely to meet in a
   /// textbook arrive first.
   final List<String> unitIds;
 

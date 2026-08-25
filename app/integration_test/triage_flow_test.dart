@@ -29,8 +29,8 @@ import 'package:palabra/src/l10n/generated/app_localizations.dart';
 ///
 ///     flutter test integration_test/triage_flow_test.dart -d <device-id>
 ///
-/// It creates every precondition it needs — it imports the seed if the device
-/// is on its first run, and it captures its own untranslated word — so it never
+/// It creates every precondition it needs — it imports A1 if the device is on
+/// its first run, and it captures its own untranslated word — so it never
 /// skips itself into a false pass, and it undoes everything it promotes so the
 /// tests can run in any order and twice in a row.
 void main() {
@@ -60,19 +60,14 @@ void main() {
     await tester.pumpWidget(const PalabraApp());
     await settle(tester, frames: 60);
 
-    if (find
-        .byKey(const ValueKey('onboarding-level-A1'))
-        .evaluate()
-        .isNotEmpty) {
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-level-A1')),
-        warnIfMissed: false,
-      );
+    final checkbox = find.byKey(const ValueKey('onboarding-level-A1'));
+    if (checkbox.evaluate().isNotEmpty) {
+      await tester.ensureVisible(checkbox);
+      await tester.tap(checkbox, warnIfMissed: false);
       await settle(tester, frames: 4);
-      await tester.tap(
-        find.text('Включить выбранные уровни'),
-        warnIfMissed: false,
-      );
+      final start = find.text('Включить выбранные уровни');
+      await tester.ensureVisible(start);
+      await tester.tap(start, warnIfMissed: false);
       // ~522 rows through an isolate; give it real time.
       await settle(tester, frames: 300);
     }

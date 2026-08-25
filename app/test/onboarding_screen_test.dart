@@ -49,9 +49,9 @@ void main() {
     clock = FixedClock(DateTime.utc(2026, 8, 14, 9));
     scratch = await Directory.systemTemp.createTemp('palabra-onboarding');
 
-    // No `importSeed` override: the rewritten screen never calls
-    // `services.importSeed` at all, so nothing here needs the isolate-safe
-    // stand-in `settings_test.dart` still wires for the legacy seed flow.
+    // No seed wiring anywhere in this graph — `PalabraServices.wire` has had
+    // no `importSeed` parameter since the textbook seed pipeline was removed.
+    // `importLevel` below is overridden for the reason given on it.
     services = await PalabraServices.wire(
       db: db,
       dictionary: dictionary,

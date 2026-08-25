@@ -288,7 +288,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _honesty(context, l10n, settings),
             _review(l10n, services, settings),
             _levels(context, l10n),
-            _data(context, l10n, services, settings),
+            _data(context, l10n),
             _about(context, l10n, services),
           ],
         ),
@@ -461,12 +461,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ],
   );
 
-  Widget _data(
-    BuildContext context,
-    AppLocalizations l10n,
-    PalabraServices services,
-    AppSetting settings,
-  ) {
+  Widget _data(BuildContext context, AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

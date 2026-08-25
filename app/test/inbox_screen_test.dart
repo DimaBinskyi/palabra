@@ -502,8 +502,8 @@ void main() {
       await tester.tap(find.text(l10n.inboxFilterMine));
       await pumpFrames(tester, frames: 6);
 
-      // Seeded rows carry no `lesson` source, so «Мои» keeps them and the two
-      // filters compose rather than replacing one another.
+      // These rows carry no catalog source at all, so «Мои» keeps them and
+      // the two filters compose rather than replacing one another.
       expect(find.text(l10n.inboxHeader(2)), findsOneWidget);
 
       await shutdown(tester);

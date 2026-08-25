@@ -327,17 +327,15 @@ void main() {
       // A1: ~522 lemmas, enough to cross the importer's progress tick more
       // than once, so the determinate bar this case exists to catch is
       // exercised for real rather than finishing before a frame paints.
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-level-A1')),
-        warnIfMissed: false,
-      );
+      final checkbox = find.byKey(const ValueKey('onboarding-level-A1'));
+      await tester.ensureVisible(checkbox);
+      await tester.tap(checkbox, warnIfMissed: false);
       await settle(tester, frames: 4);
 
       final started = DateTime.now();
-      await tester.tap(
-        find.text('Включить выбранные уровни').first,
-        warnIfMissed: false,
-      );
+      final start = find.text('Включить выбранные уровни').first;
+      await tester.ensureVisible(start);
+      await tester.tap(start, warnIfMissed: false);
 
       // The import runs on a background isolate — the one that used to die
       // with «object is unsendable» the moment a real UI callback was

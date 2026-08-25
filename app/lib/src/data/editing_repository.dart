@@ -103,7 +103,7 @@ class EditingRepository {
   /// Adds a meaning the dictionary does not have.
   ///
   /// Appended after every existing sense, so the bundled numbering the word
-  /// card and the seed importer both key on (`orderIndex == 0` is the sense
+  /// card and the level importer both key on (`orderIndex == 0` is the sense
   /// that becomes a unit) is never disturbed. Creating a learning unit for it
   /// is a separate, deliberate act — `CaptureRepository.ensureUnitForSense`.
   Future<String> addUserSense({

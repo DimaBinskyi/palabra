@@ -155,12 +155,11 @@ void main() {
 
     final gate = find.byKey(const ValueKey('onboarding-level-A1'));
     if (gate.evaluate().isNotEmpty) {
+      await tester.ensureVisible(gate);
       await tap(tester, gate, 'the A1 checkbox');
-      await tap(
-        tester,
-        find.text('Включить выбранные уровни'),
-        'the levels start button',
-      );
+      final start = find.text('Включить выбранные уровни');
+      await tester.ensureVisible(start);
+      await tap(tester, start, 'the levels start button');
       // The import spawns an isolate and writes several thousand rows.
       await waitFor(
         tester,

@@ -750,9 +750,11 @@ class _CaptureScreenState extends State<CaptureScreen> {
     return PalabraEmptyState(
       title: l10n.inboxEmptyTitle,
       body: l10n.inboxEmptyBody,
-      actionLabel: l10n.captureCatalogLink(
-        int.tryParse(_services?.dictionary.meta['lemmas'] ?? '') ?? 0,
-      ),
+      // The Инбокс's own action for this same state, not a second sentence:
+      // the title and body above are borrowed from it precisely so the two
+      // screens never drift apart, and a different action label here would
+      // undo that the moment someone read past the first two lines.
+      actionLabel: l10n.inboxOpenCatalog,
       onAction: () => unawaited(PalabraRoutes.bundleBrowse(context)),
     );
   }

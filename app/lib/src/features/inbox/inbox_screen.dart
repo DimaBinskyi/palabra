@@ -24,16 +24,17 @@ import 'inbox_row.dart';
 ///
 /// **Why a list and not a card deck.** The Инбокс holds two different
 /// populations. A hand-captured word is already decided and needs a confirm —
-/// one swipe, no mode switch. A seed word is an unchosen binary judgement,
-/// repeated 496 times. A list keeps everything a deck destroys: you can skim
-/// ahead, see how many remain in context, and bulk-act on a homogeneous run. A
-/// Tinder-style deck at 1.5s a card would be over an hour of forced swiping for
-/// the full seed, with no skim, no bulk action and no sense of position.
+/// one swipe, no mode switch. A catalog word is an unchosen binary judgement,
+/// repeated thousands of times after a big level import. A list keeps
+/// everything a deck destroys: you can skim ahead, see how many remain in
+/// context, and bulk-act on a homogeneous run. A Tinder-style deck at 1.5s a
+/// card would be hours of forced swiping for a level like B1 (4081 words),
+/// with no skim, no bulk action and no sense of position.
 ///
 /// **Why the id list is loaded whole and the rows are not.** [TriageRepository]
 /// splits [TriageRepository.inboxIds] from [TriageRepository.hydrate] precisely
-/// so this screen can hold 2920 ordered ids (one ~5ms query, well under a
-/// megabyte) and turn only the ~60 rows a `ListView.builder` is about to paint
+/// so this screen can hold thousands of ordered ids (one ~5ms query, well under
+/// a megabyte) and turn only the ~60 rows a `ListView.builder` is about to paint
 /// into objects. A watched three-way join would re-run and re-deserialise every
 /// row on the UI isolate after each swipe — 15–30ms, on the frame budget, to
 /// remove one row from a list the user is swiping at ~700ms a gesture.
@@ -59,10 +60,10 @@ class InboxScreen extends StatefulWidget {
 /// Public so a widget test can assert the windowing invariant.
 ///
 /// "Only the rows about to be painted are hydrated" is the load-bearing claim of
-/// this whole screen and it is invisible from the outside: with 600 rows seeded,
-/// a passing screen and a screen that deserialised all 600 look identical. The
-/// alternative — injecting a spy repository — would mean a seam in
-/// `PalabraServices` that exists for one assertion.
+/// this whole screen and it is invisible from the outside: with 600 rows
+/// imported, a passing screen and a screen that deserialised all 600 look
+/// identical. The alternative — injecting a spy repository — would mean a
+/// seam in `PalabraServices` that exists for one assertion.
 class InboxScreenState extends State<InboxScreen> {
   /// How many rows one hydration covers.
   ///
@@ -532,8 +533,8 @@ class InboxScreenState extends State<InboxScreen> {
   ///
   /// Offered as a one-item menu rather than performed silently: a long press
   /// that jumped from one selected row to forty is indistinguishable from a
-  /// misfire, and on a 496-row seed the difference is a bulk promotion nobody
-  /// asked for.
+  /// misfire, and on a thousand-row level import the difference is a bulk
+  /// promotion nobody asked for.
   Future<void> _offerRangeExtension(
     BuildContext rowContext,
     InboxEntry entry,
@@ -912,7 +913,7 @@ class InboxScreenState extends State<InboxScreen> {
               FilledButton(
                 // Display order, not selection order: the ids handed to
                 // `promote` become the order of the introduction slots, so a
-                // seed run keeps arriving in textbook frequency order.
+                // level run keeps arriving in textbook frequency order.
                 onPressed: _busy ? null : () => unawaited(_promote(ids)),
                 child: Text(l10n.inboxPromoteSelected(ids.length)),
               ),

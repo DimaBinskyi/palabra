@@ -12,10 +12,10 @@ import 'package:palabra/src/domain/time/clock.dart';
 /// The Инбокс is a queue of decisions, and its ORDER is the product.
 ///
 /// The default sort is the one thing here that carries real weight: combined
-/// with the seed importer stamping a whole batch with one identical
-/// `createdAt`, it puts hand-captured words above the seed and orders the seed
-/// by textbook frequency inside its own tie — with no extra column and no "is
-/// this mine" flag anybody has to remember to set.
+/// with the level importer stamping a whole batch with one identical
+/// `createdAt`, it puts hand-captured words above a level import and orders
+/// the import by frequency_rank inside its own tie — with no extra column
+/// and no "is this mine" flag anybody has to remember to set.
 void main() {
   late BundledDictionary dictionary;
   late LocalDictionaryProvider provider;
@@ -24,7 +24,7 @@ void main() {
   late TriageRepository triage;
   late FixedClock clock;
 
-  /// The instant a whole seed batch shares.
+  /// The instant a whole catalog batch shares.
   final importedAt = DateTime.utc(2026, 8, 10, 12);
 
   setUpAll(() {
@@ -59,15 +59,17 @@ void main() {
       await capture.addSource(
         learningUnitId: result.learningUnitId,
         kind: SourceKind.catalogLevel,
-        note: 'Nuevo español en marcha A1–A2',
+        // The documented invariant: a level import's `note` is the level
+        // code, never a citation string.
+        note: 'A1',
       );
     }
     return result.learningUnitId;
   }
 
-  /// A seed batch (ranks 1, 2, 6) stamped with one shared timestamp, then a
-  /// hand-captured word a minute later.
-  Future<void> seedFixture() async {
+  /// A catalog batch (ranks 1, 2, 6) stamped with one shared timestamp, then
+  /// a hand-captured word a minute later.
+  Future<void> catalogFixture() async {
     await captureWord('ir', fromCatalog: true);
     await captureWord('tener', fromCatalog: true);
     await captureWord('casa', fromCatalog: true);
@@ -80,25 +82,23 @@ void main() {
     return [for (final entry in entries) entry.headword];
   }
 
-  test(
-    'hand-captured words sort above a seed batch, which self-orders by rank',
-    () async {
-      await seedFixture();
+  test('hand-captured words sort above a catalog batch, which self-orders by '
+      'rank', () async {
+    await catalogFixture();
 
-      expect(await headwordsIn(const InboxFilter()), [
-        // Captured a minute later, so it wins on `createdAt`.
-        'ordenador',
-        // The batch shares one timestamp, so the frequency tie-break decides:
-        // ranks 1, 2, 6.
-        'ir',
-        'tener',
-        'casa',
-      ]);
-    },
-  );
+    expect(await headwordsIn(const InboxFilter()), [
+      // Captured a minute later, so it wins on `createdAt`.
+      'ordenador',
+      // The batch shares one timestamp, so the frequency tie-break decides:
+      // ranks 1, 2, 6.
+      'ir',
+      'tener',
+      'casa',
+    ]);
+  });
 
   test('the other two sorts', () async {
-    await seedFixture();
+    await catalogFixture();
 
     expect(await headwordsIn(const InboxFilter(sort: InboxSort.byFrequency)), [
       'ir',
@@ -115,7 +115,7 @@ void main() {
   });
 
   test('Мои and Из каталога are complements', () async {
-    await seedFixture();
+    await catalogFixture();
 
     expect(await headwordsIn(const InboxFilter(source: InboxSource.catalog)), [
       'ir',
@@ -127,8 +127,27 @@ void main() {
     ]);
   });
 
+  test(
+    'a browser add — SourceKind.manual, no catalog source — counts as Мои',
+    () async {
+      // The bundle browser's «В инбокс» stamps exactly this shape: a manual
+      // source and nothing else. It must not be mistaken for a catalog word
+      // just because it came out of a bundle-backed screen.
+      final id = await captureWord('casa');
+      await capture.addSource(learningUnitId: id, kind: SourceKind.manual);
+
+      expect(await headwordsIn(const InboxFilter(source: InboxSource.mine)), [
+        'casa',
+      ]);
+      expect(
+        await headwordsIn(const InboxFilter(source: InboxSource.catalog)),
+        isEmpty,
+      );
+    },
+  );
+
   test('Глаголы matches a pipe-delimited tag, never a substring', () async {
-    await seedFixture();
+    await catalogFixture();
     // `poder` is tagged `noun|verb` in the bundle, so a naive equality test
     // would drop it.
     await captureWord('poder');
@@ -162,7 +181,7 @@ void main() {
   });
 
   test('a filter combines source and part of speech', () async {
-    await seedFixture();
+    await catalogFixture();
 
     expect(
       await headwordsIn(
@@ -175,7 +194,7 @@ void main() {
   test(
     'hydrate returns exactly the window, in the order it was asked for',
     () async {
-      await seedFixture();
+      await catalogFixture();
       final ids = await triage.inboxIds();
       expect(ids, hasLength(4));
 
@@ -190,7 +209,7 @@ void main() {
   );
 
   test('an entry carries what the row renders', () async {
-    await seedFixture();
+    await catalogFixture();
     final entries = await triage.hydrate(await triage.inboxIds());
     final tener = entries.firstWhere((e) => e.headword == 'tener');
 
@@ -211,7 +230,7 @@ void main() {
   });
 
   test('phrase units are listed — the old kind filter hid them', () async {
-    await seedFixture();
+    await catalogFixture();
 
     final now = clock.nowMs();
     await db
@@ -248,7 +267,7 @@ void main() {
   });
 
   test('promoted and removed units leave the inbox', () async {
-    await seedFixture();
+    await catalogFixture();
     final ids = await triage.inboxIds();
 
     await db
@@ -279,7 +298,7 @@ void main() {
     final counts = <InboxCounts>[];
     final subscription = triage.watchCounts().listen(counts.add);
 
-    await seedFixture();
+    await catalogFixture();
     await pumpEventQueue();
 
     expect(counts.last, const InboxCounts(total: 4, fromCatalog: 3));

@@ -389,19 +389,32 @@ void main() {
 
     // A2 on top of A1, so the archive is the biggest one this run has made.
     await tap(tester, find.text('Уровни словаря (A1–C2)'), 'the Levels row');
+    final services = AppScope.of(tester.element(find.byType(Navigator).first));
     await tap(
       tester,
       find.byKey(const ValueKey('level-A2')),
       'the A2 checkbox',
     );
+
+    // The subtitle already says «в инбоксе 0» on the frame the checkbox is
+    // drawn, before any import has run — waiting for that TEXT to exist
+    // proves nothing about whether the import finished. Poll the Инбокс
+    // itself instead.
+    final a1 = services.dictionary.levelCounts['A1'] ?? 0;
+    final a2 = services.dictionary.levelCounts['A2'] ?? 0;
+    final expected = ((a1 + a2) * 0.9).floor();
+    var total = 0;
     for (var i = 0; i < 900; i++) {
       await tester.pump(const Duration(milliseconds: 100));
-      if (find.textContaining('в инбоксе').evaluate().isNotEmpty) break;
+      total = (await services.triage.inboxIds()).length;
+      if (total >= expected) break;
     }
     expect(
-      find.textContaining('в инбоксе'),
-      findsWidgets,
-      reason: 'enabling A2 never finished',
+      total,
+      greaterThanOrEqualTo(expected),
+      reason:
+          'enabling A2 never finished — the Инбокс holds $total of A1 '
+          '($a1) + A2 ($a2)',
     );
     await tap(tester, find.byType(BackButton), 'back out of «Уровни»');
 

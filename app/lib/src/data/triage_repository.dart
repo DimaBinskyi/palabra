@@ -7,8 +7,9 @@ import 'queries.dart';
 /// Reads for the Инбокс — the queue of decisions.
 ///
 /// Split into [inboxIds] and [hydrate] rather than one watched query, and that
-/// split is the whole design. The Inbox can hold 2920 rows after a full seed
-/// import, and the user's gesture rate there is a swipe every ~700ms. A drift
+/// split is the whole design. The Inbox can hold thousands of rows after a
+/// level import — B1 alone is over 4000 — and the user's gesture rate there
+/// is a swipe every ~700ms. A drift
 /// `.watch()` over the three-way join would re-run and re-deserialise every one
 /// of those rows on the UI isolate after each swipe: 15–30ms of work, on the
 /// frame budget, to change one row. So the ordered id list is loaded ONCE
@@ -54,11 +55,12 @@ class TriageRepository {
             _posPredicate(filter),
       )
       ..orderBy(switch (filter.sort) {
-        // The default, and load-bearing in combination with the seed importer
-        // stamping every imported row with ONE identical `createdAt`:
-        // hand-captured words sort above the seed automatically, and the seed
-        // orders itself by textbook frequency inside its own tie — with no
-        // extra column and no "is this mine" flag to keep in step.
+        // The default, and load-bearing in combination with the level
+        // importer stamping every imported row with ONE identical
+        // `createdAt`: hand-captured words sort above a level import
+        // automatically, and the import orders itself by frequency_rank
+        // inside its own tie — with no extra column and no "is this mine"
+        // flag to keep in step.
         InboxSort.newestFirst => [
           OrderingTerm.desc(u.createdAt),
           OrderingTerm.asc(rank),
@@ -95,7 +97,7 @@ class TriageRepository {
     final rows = await query.get();
 
     // A conjugation unit cannot reach the Inbox in schema v2 — capture does not
-    // create one, the seed importer does not create one, promotion creates them
+    // create one, the level importer does not create one, promotion creates them
     // `active`, and the migration deleted the ones the old capture path left
     // behind. It is read here anyway so that if one ever does appear it renders
     // as itself instead of as «?». Its lemma needs a second lookup because the
@@ -142,11 +144,11 @@ class TriageRepository {
     return [for (final id in ids) ?byId[id]];
   }
 
-  /// The live counts behind the nav badge and the filter chips.
+  /// The live counts behind the nav badge.
   ///
-  /// One watched query with three conditional aggregates rather than three
-  /// watched queries: they change together, always, and three subscriptions
-  /// would repaint the chip row three times per swipe.
+  /// One watched query with one conditional aggregate rather than two: the
+  /// badge is [InboxCounts.total]'s only consumer in `lib/`, and `fromCatalog`
+  /// exists for tests to hold the complement invariant against.
   Stream<InboxCounts> watchCounts() {
     final u = _db.learningUnits;
     final total = u.id.count();
@@ -331,7 +333,12 @@ class InboxFilter {
   int get hashCode => Object.hash(source, sort, verbsOnly);
 }
 
-/// Where the words came from. «Мои» and «Из каталога» are complements.
+/// Where the words came from.
+///
+/// «Мои» is every word the user picked one at a time — captured or added
+/// from the catalog browser — and «Из каталога» is what a level toggle
+/// brought in bulk. A unit with both a catalog and a manual source counts as
+/// catalog: the toggle put it there first.
 enum InboxSource { all, mine, catalog }
 
 /// «новые» / «по частоте» / «старые».
@@ -395,7 +402,7 @@ class InboxCounts {
 
   final int fromCatalog;
 
-  /// Hand-captured words: the complement of [fromCatalog].
+  /// Words picked one at a time: the complement of [fromCatalog].
   int get mine => total - fromCatalog;
 
   @override

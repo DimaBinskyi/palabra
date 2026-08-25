@@ -2194,7 +2194,7 @@ abstract class AppLocalizations {
   /// **'С чего начать'**
   String get onboardingTitle;
 
-  /// Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the two seed options — same button, same width, first in the column.
+  /// Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the levels path below it — same button, same width, first in the column.
   ///
   /// In ru, this message translates to:
   /// **'Начну со своих слов'**
