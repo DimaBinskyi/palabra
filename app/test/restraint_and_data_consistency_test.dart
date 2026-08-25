@@ -23,7 +23,7 @@ import 'package:path/path.dart' as p;
 /// the product saying something it promised never to say.
 ///
 /// They have nothing in common technically — a word card, a nav badge and the
-/// seed importer — and everything in common as copy: each one volunteers a
+/// level importer — and everything in common as copy: each one volunteers a
 /// number, or a word, that the user did not ask for and cannot act on. The brief
 /// forbids exactly that, so they are tested together, next to the reasoning.
 ///
@@ -264,16 +264,12 @@ void main() {
     });
 
     testWidgets('and caps a seeded one at 99+', (tester) async {
-      // Ranks 1–150 of the shipped bundle, which is the smallest slice that
-      // proves the point and a fraction of what «Все 2920» really imports: that
-      // choice puts 2799 rows behind this badge on the first morning, and the
-      // uncapped badge then read «999+» — Material's own default — forever.
-      final imported = await services.importSeed(
-        fromRankExclusive: 0,
-        toRankInclusive: 150,
-      );
+      // The whole A2 level, which puts 1937 rows behind this badge on the
+      // first morning — the uncapped badge then read «999+» — Material's own
+      // default — forever.
+      final imported = await services.levelImport.importLevel('A2');
       expect(
-        imported.lemmasImported,
+        imported.unitsCreated,
         greaterThan(_NavBadgeCap.value),
         reason: 'the fixture has to overflow the cap or it proves nothing',
       );
@@ -283,7 +279,7 @@ void main() {
 
       expect(navBadge('${_NavBadgeCap.value}+'), findsOneWidget);
       expect(
-        navBadge('${imported.lemmasImported}'),
+        navBadge('${imported.unitsCreated}'),
         findsNothing,
         reason:
             'the raw total is a backlog counter — the same guilt mechanic as '
@@ -302,9 +298,14 @@ void main() {
   // «Я это уже знаю» survives a later import
   // -------------------------------------------------------------------------
 
-  group('the seed import', () {
-    /// A word inside ranks 1–50, so a small slice is enough to reach it.
-    const known = 'casa';
+  group('the level import', () {
+    /// The most frequent A1 word — the same row `levelLemmas` hands the
+    /// import first, so a whole-level import is guaranteed to reach it.
+    String known() =>
+        dictionary
+                .levelLemmas(cursorByLevel: const {'A1': 0}, limit: 1)
+                .first['text']
+            as String;
 
     Future<void> dismiss(String word) async {
       final enrichment = await services.enrichment.lookup(
@@ -322,20 +323,18 @@ void main() {
 
     test('never re-adds a word put away with «я это уже знаю»', () async {
       // The defect: the bundle browser hides dismissed words through
-      // `excludedLemmaKeys()`, but the importer only looked at `lemmas` — so
-      // «добавить ещё 500» from Settings handed every dismissed word straight
-      // back, as a decision the user had already taken and taken against.
-      await dismiss(known);
-      final result = await services.importSeed(
-        fromRankExclusive: 0,
-        toRankInclusive: 50,
-      );
+      // `excludedLemmaKeys()`, but a level import that only looked at
+      // `lemmas` would hand every dismissed word straight back, as a decision
+      // the user had already taken and taken against.
+      final word = known();
+      await dismiss(word);
+      final result = await services.levelImport.importLevel('A1');
 
       expect(result.dismissed, 1);
       expect(
-        await (db.select(db.lemmas)..where((l) => l.word.equals(known))).get(),
+        await (db.select(db.lemmas)..where((l) => l.word.equals(word))).get(),
         isEmpty,
-        reason: '«$known» was put away and must not come back on an import',
+        reason: '«$word» was put away and must not come back on an import',
       );
       // Counted apart from `alreadyPresent`, which means "you have this
       // already" — a dismissed word is precisely the one the user does NOT
@@ -347,9 +346,10 @@ void main() {
       // Settings can put a dismissed word back, and that has to be enough: an
       // exclusion that outlives the row backing it is a word the user can never
       // recover through the UI.
-      await dismiss(known);
+      final word = known();
+      await dismiss(word);
       final enrichment = await services.enrichment.lookup(
-        known,
+        word,
         lang: dictionary.lang,
         glossLang: dictionary.glossLang,
       );
@@ -359,14 +359,11 @@ void main() {
         partOfSpeech: enrichment.partOfSpeech,
       );
 
-      final result = await services.importSeed(
-        fromRankExclusive: 0,
-        toRankInclusive: 50,
-      );
+      final result = await services.levelImport.importLevel('A1');
 
       expect(result.dismissed, 0);
       expect(
-        await (db.select(db.lemmas)..where((l) => l.word.equals(known))).get(),
+        await (db.select(db.lemmas)..where((l) => l.word.equals(word))).get(),
         hasLength(1),
       );
     });
@@ -379,9 +376,11 @@ void main() {
       // nothing but an `AppDatabase`. This is the assertion that keeps them one
       // rule: dismiss one word, capture another, and the import must skip both
       // — for its two different reasons.
-      await dismiss(known);
-      // `día` is rank 11, so it really is inside the slice imported below —
-      // capturing a word the import never reaches would assert nothing.
+      final word = known();
+      await dismiss(word);
+      // `día` is rank 11 and level A1, so it really is inside the level
+      // imported below — capturing a word the import never reaches would
+      // assert nothing.
       final caught = await capture('día');
 
       final excluded = await services.vocabulary.excludedLemmaKeys();
@@ -397,14 +396,11 @@ void main() {
       expect(excluded, contains(caughtKey));
       expect(excluded, hasLength(2));
 
-      final result = await services.importSeed(
-        fromRankExclusive: 0,
-        toRankInclusive: 50,
-      );
+      final result = await services.levelImport.importLevel('A1');
       expect(result.dismissed, 1);
       expect(result.alreadyPresent, 1);
       expect(
-        await (db.select(db.lemmas)..where((l) => l.word.equals(known))).get(),
+        await (db.select(db.lemmas)..where((l) => l.word.equals(word))).get(),
         isEmpty,
       );
     });
