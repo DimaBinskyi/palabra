@@ -403,7 +403,7 @@ void main() {
     });
   });
 
-  group('словарь учебника', () {
+  group('каталог', () {
     testWidgets('hides captured and dismissed lemmas, and «знаю» is permanent', (
       tester,
     ) async {

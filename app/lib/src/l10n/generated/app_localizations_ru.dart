@@ -490,7 +490,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get bundleBrowseTitle => 'Словарь учебника';
+  String get bundleBrowseTitle => 'Каталог';
 
   @override
   String bundleBrowseSubtitle(int count) {
@@ -721,7 +721,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get dictionaryEmptyBody =>
-      'Слова попадают сюда из инбокса — или из словаря учебника.';
+      'Слова попадают сюда из инбокса — или из каталога.';
 
   @override
   String get dictionarySortTooltip => 'Сортировка';
@@ -731,7 +731,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get bundleBrowseAllSeen =>
-      'Все слова из учебника уже у вас или отмечены как известные.';
+      'Все слова каталога уже у вас или отмечены как знакомые.';
 
   @override
   String bundleDismissed(String word) {
@@ -820,7 +820,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String wordCardSourceKind(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'manual': 'записано вручную',
-      'lesson': 'учебник',
+      'lesson': 'импорт',
       'photo': 'фото',
       'conversation': 'разговор',
       'chat': 'переписка',

@@ -373,10 +373,10 @@
     }
   },
 
-  "bundleBrowseTitle": "Словарь учебника",
+  "bundleBrowseTitle": "Каталог",
   "bundleBrowseSubtitle": "{count} слов каталога, уровни A1–C2 оценены ИИ по частоте в субтитрах",
   "@bundleBrowseSubtitle": {
-    "description": "Bundle v3: this browser lists the whole CEFR catalog (9000), not the frozen 2920-word textbook prefix the old «частых в учебниках A1–A2» line described — that claim is false for most of these rows now that level/topic chips filter the full catalog. MUST say «уровни … оценены ИИ» (the level claim) and, since it also claims a frequency, MUST name its source with «в субтитрах» (freq_global, the honest one for catalog rows) rather than «в учебниках» (frequency_rank, true only of the frozen prefix).",
+    "description": "Bundle v3: this browser lists the whole CEFR catalog (9000 words), filterable by level and topic chips. MUST say «уровни … оценены ИИ» (the level claim) and, since it also claims a frequency, MUST name its source with «в субтитрах» (freq_global, the honest one for catalog rows) rather than «в учебниках» (frequency_rank, which this browser no longer sorts by).",
     "placeholders": {
       "count": {"type": "int"}
     }
@@ -500,14 +500,14 @@
   },
 
   "dictionaryEmptyTitle": "В словаре пока пусто.",
-  "dictionaryEmptyBody": "Слова попадают сюда из инбокса — или из словаря учебника.",
+  "dictionaryEmptyBody": "Слова попадают сюда из инбокса — или из каталога.",
   "dictionarySortTooltip": "Сортировка",
 
   "bundleSearchHint": "поиск по словам и переводам",
   "@bundleSearchHint": {
     "description": "The bundle browser matches Spanish headwords by prefix and falls back to the Russian gloss when nothing starts with what was typed, so the hint must not promise Spanish only — «Словарь» has ONE field across both segments, and the old wording described a dead end that no longer exists."
   },
-  "bundleBrowseAllSeen": "Все слова из учебника уже у вас или отмечены как известные.",
+  "bundleBrowseAllSeen": "Все слова каталога уже у вас или отмечены как знакомые.",
   "bundleDismissed": "«{word}» — вы это уже знаете",
   "@bundleDismissed": {
     "placeholders": {
@@ -584,7 +584,7 @@
   "wordCardNoSources": "Пока ни одной записанной встречи.",
   "wordCardAddEncounter": "+ ещё одна встреча",
   "wordCardEncounterAdded": "Встреча записана",
-  "wordCardSourceKind": "{kind, select, manual{записано вручную} lesson{учебник} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}",
+  "wordCardSourceKind": "{kind, select, manual{записано вручную} lesson{импорт} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}",
   "@wordCardSourceKind": {
     "description": "Screen-reader label behind the SourceKind icon on the timeline.",
     "placeholders": {

@@ -25,7 +25,7 @@ import '../../ui/spanish_text.dart';
 import 'widgets/keyboard_dismiss.dart';
 import 'word_card_screen.dart' show partOfSpeechLabel, showGlossPrompt;
 
-/// «Словарь учебника» as a pushed route.
+/// «Каталог» as a pushed route.
 ///
 /// The same list also lives behind the «Все слова» segment of «Словарь»; this
 /// wrapper exists because the Инбокс and the capture empty state link straight
@@ -47,11 +47,11 @@ class BundleBrowseScreen extends StatelessWidget {
 
 /// The read-only bundle, minus everything the user already has or has put away.
 ///
-/// **This is what replaces a bulk seed import for everything past the imported
-/// slice.** Without «знаю» it would be useless by week two: a B1 learner already
-/// knows most of 2920 A1–A2 words, and a list that keeps offering them is a wall
-/// of vocabulary they have to scroll past forever to reach the twenty words they
-/// actually want.
+/// **This is the whole catalog, browsable rather than imported.** Without
+/// «знаю» it would be useless by week two: a B1 learner already knows most of
+/// its A1–A2 words, and a list that keeps offering them is a wall of vocabulary
+/// they have to scroll past forever to reach the twenty words they actually
+/// want.
 ///
 /// **Exclusion happens in memory, and it has to.** The bundle and the user
 /// database are two separate SQLite handles with no `ATTACH` between them, so no
@@ -64,8 +64,8 @@ class BundleBrowseScreen extends StatelessWidget {
 /// Russian gloss. Not a nicety: a Russian speaker's phone sits in the Cyrillic
 /// layout, «Словарь» has one search field across both of its segments, and the
 /// Spanish-only version answered «Ничего не нашлось» for words that are in the
-/// file — which made this list, the permanent path to everything the seed
-/// import did not take, reachable only by someone who could already spell it.
+/// file — which made this list, the permanent path into the whole catalog,
+/// reachable only by someone who could already spell it.
 class BundleBrowseBody extends StatefulWidget {
   const BundleBrowseBody({this.query = '', this.showSearch = false, super.key});
 
@@ -221,8 +221,8 @@ class _BundleBrowseBodyState extends State<BundleBrowseBody> {
       _rows = rows;
     });
 
-    // A page that just lost every row must not settle on «Все слова из учебника
-    // уже у вас» while 2400 unread words sit behind it.
+    // A page that just lost every row must not settle on «Все слова каталога
+    // уже у вас» while thousands of unread words sit behind it.
     if (rows.length < _pageSize && !_exhausted) unawaited(_loadMore());
   }
 

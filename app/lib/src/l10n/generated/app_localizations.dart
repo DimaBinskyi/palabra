@@ -727,10 +727,10 @@ abstract class AppLocalizations {
   /// No description provided for @bundleBrowseTitle.
   ///
   /// In ru, this message translates to:
-  /// **'Словарь учебника'**
+  /// **'Каталог'**
   String get bundleBrowseTitle;
 
-  /// Bundle v3: this browser lists the whole CEFR catalog (9000), not the frozen 2920-word textbook prefix the old «частых в учебниках A1–A2» line described — that claim is false for most of these rows now that level/topic chips filter the full catalog. MUST say «уровни … оценены ИИ» (the level claim) and, since it also claims a frequency, MUST name its source with «в субтитрах» (freq_global, the honest one for catalog rows) rather than «в учебниках» (frequency_rank, true only of the frozen prefix).
+  /// Bundle v3: this browser lists the whole CEFR catalog (9000 words), filterable by level and topic chips. MUST say «уровни … оценены ИИ» (the level claim) and, since it also claims a frequency, MUST name its source with «в субтитрах» (freq_global, the honest one for catalog rows) rather than «в учебниках» (frequency_rank, which this browser no longer sorts by).
   ///
   /// In ru, this message translates to:
   /// **'{count} слов каталога, уровни A1–C2 оценены ИИ по частоте в субтитрах'**
@@ -1129,7 +1129,7 @@ abstract class AppLocalizations {
   /// No description provided for @dictionaryEmptyBody.
   ///
   /// In ru, this message translates to:
-  /// **'Слова попадают сюда из инбокса — или из словаря учебника.'**
+  /// **'Слова попадают сюда из инбокса — или из каталога.'**
   String get dictionaryEmptyBody;
 
   /// No description provided for @dictionarySortTooltip.
@@ -1147,7 +1147,7 @@ abstract class AppLocalizations {
   /// No description provided for @bundleBrowseAllSeen.
   ///
   /// In ru, this message translates to:
-  /// **'Все слова из учебника уже у вас или отмечены как известные.'**
+  /// **'Все слова каталога уже у вас или отмечены как знакомые.'**
   String get bundleBrowseAllSeen;
 
   /// No description provided for @bundleDismissed.
@@ -1279,7 +1279,7 @@ abstract class AppLocalizations {
   /// Screen-reader label behind the SourceKind icon on the timeline.
   ///
   /// In ru, this message translates to:
-  /// **'{kind, select, manual{записано вручную} lesson{учебник} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}'**
+  /// **'{kind, select, manual{записано вручную} lesson{импорт} photo{фото} conversation{разговор} chat{переписка} topic{тема} pdfImport{импорт} catalogLevel{из каталога уровней} other{встреча}}'**
   String wordCardSourceKind(String kind);
 
   /// No description provided for @reviewTitle.
