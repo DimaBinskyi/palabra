@@ -2,32 +2,32 @@ import 'package:drift/drift.dart';
 import 'package:sqlite3/sqlite3.dart' show Row;
 import 'package:uuid/uuid.dart';
 
-import '../../domain/promotion/introduction_scheduler.dart';
+import '../../domain/text/gloss_text.dart';
 import '../../domain/time/clock.dart';
 import '../db/app_database.dart';
 import '../db/tables.dart';
 import '../dictionary/bundled_dictionary.dart';
 import '../queries.dart';
-import '../settings_repository.dart';
 import 'bundle_lemma_copier.dart';
 
-/// Feeds the introduction queue from the CEFR level catalog.
+/// Reports import progress: [done] of [total] level words considered.
+typedef LevelImportProgress = void Function(int done, int total);
+
+/// Fills the Инбокс from the CEFR level catalog — and empties it back.
 ///
-/// This is the deliberate exception to «nothing enters SRS without a
-/// decision»: the decision is enabling the level, so units are created
-/// `active` with a reserved queue position and the Inbox is never
-/// involved. Captured words keep the Inbox flow untouched.
+/// Enabling a level imports the WHOLE level as untriaged Инбокс rows: status
+/// `inbox`, `dueAt` null, nothing scheduled. «Nothing enters SRS without a
+/// decision» has no exceptions left — the decision happens in the Инбокс,
+/// with the same swipes, bulk promote and pace slider every other word gets.
 ///
-/// Pacing is not re-implemented: positions come from the existing
-/// [IntroductionScheduler.reserve], so `dailyNewUnitLimit`, rebalancing
-/// and the lazy conjugation path all keep working unchanged. Pulling one
-/// batch inside one transaction makes the import idempotent for free —
-/// a crash leaves nothing, exactly like `SeedImporter`.
+/// [importLevel] is the testable core; `LevelImportRunner` is the isolate
+/// plumbing the UI calls, because a whole level builds tens of thousands of
+/// companions and the calling isolate owes the user a frame.
 ///
-/// Two entry points. [topUpIfNeeded] is the trigger both the Settings
-/// toggle and app boot call: it does nothing while the queue still holds
-/// [lowWaterDays] of introductions, so calling it often is safe and cheap.
-/// [importBatch] is the testable core.
+/// `level_import_cursors` is deliberately no longer read or written: a
+/// whole-level import has no position to remember, and the dedupe below
+/// answers every question the cursor used to. The table stays in the schema
+/// because dropping a table is a migration this change does not need.
 class LevelImportService {
   LevelImportService(
     this._db,
@@ -45,72 +45,59 @@ class LevelImportService {
 
   static const _uuid = Uuid();
 
-  /// The queue counts as dry below this many review days of fresh units.
-  static const lowWaterDays = 2;
+  /// Bundle rows fetched per round while walking the level.
+  static const _fetchChunk = 256;
 
-  /// A top-up refills the queue to this many review days of fresh units.
+  /// Progress is reported roughly this many times, plus the closing tick.
+  static const _progressEvery = 64;
+
+  /// Imports every usable word of [level] into the Инбокс, one transaction.
   ///
-  /// Small on purpose: ~3 × 10 lemmas builds around a thousand companions,
-  /// which the calling isolate absorbs without the jank that forced the
-  /// seed import onto `SeedImportRunner`'s isolate at 16,000.
-  static const refillDays = 3;
-
-  /// Bundle rows fetched per round while looking for importable lemmas.
-  static const _fetchChunk = 64;
-
-  /// Refills the queue if levels are enabled and it has run dry.
-  Future<LevelImportResult> topUpIfNeeded({DateTime? now}) async {
-    final settings = await SettingsRepository(_db, clock: clock).read();
-    if (SettingsRepository.enabledLevelsOf(settings).isEmpty) {
-      return LevelImportResult.none;
-    }
-
-    final limit =
-        settings.dailyNewUnitLimit < 1 ? 1 : settings.dailyNewUnitLimit;
-    final queued =
-        await IntroductionScheduler(_db, clock: clock).queuedCount();
-    if (queued >= limit * lowWaterDays) return LevelImportResult.none;
-
-    return importBatch(limit * refillDays - queued, now: now);
-  }
-
-  /// Imports up to [count] catalog words in one transaction.
+  /// Per candidate, in global-frequency order:
+  /// - dismissed with «я это уже знаю» → skipped, counted apart;
+  /// - lemma already local WITH any unit row, alive or dead → skipped as
+  ///   [LevelImportResult.alreadyPresent]. Dead units count on purpose:
+  ///   «Убрать» was a decision, and re-enabling a level must not overturn it;
+  /// - lemma already local with NO unit rows (what [removeLevel] leaves
+  ///   behind) → a fresh inbox unit on its first usable sense, no re-copy;
+  /// - unknown → copied via [copyBundleLemma] plus an inbox unit.
   ///
-  /// «Up to»: lemmas already present, dismissed, or without a usable gloss
-  /// are skipped — and still advance the per-level cursor, which is a
-  /// high-water mark over CONSIDERED rows exactly as `seedImportedRank`
-  /// records "asked for", never "counted". Rows beyond the batch are not
-  /// considered and do not move it.
-  Future<LevelImportResult> importBatch(int count, {DateTime? now}) async {
-    if (count <= 0) return LevelImportResult.none;
+  /// Gloss-less words are dropped by `sliceForLemmas` (fresh copies) and by
+  /// the same [GlossText.isEmpty] rule (revives): a card no exercise can ask
+  /// about must not sit in a queue of decisions.
+  Future<LevelImportResult> importLevel(
+    String level, {
+    LevelImportProgress? onProgress,
+    DateTime? now,
+  }) async {
     final at = now ?? clock.nowLocal();
     final importedAt = at.millisecondsSinceEpoch;
+    final total = dictionary.levelCounts[level] ?? 0;
 
     return _db.transaction(() async {
-      final settings = await SettingsRepository(_db, clock: clock).read();
-      final levels = SettingsRepository.enabledLevelsOf(settings);
-      if (levels.isEmpty) return LevelImportResult.none;
-
-      final before = await _cursors(levels);
-      final working = Map<String, int>.of(before);
       final knownKeys = await existingLemmaKeys(_db);
       final dismissedKeys = await dismissedLemmaKeys(_db);
+      final localIdByKey = await _localLemmaIdsByKey();
 
-      final picked = <Row>[];
-      var alreadyPresent = 0;
+      final fresh = <Row>[];
+      final knownLemmaIds = <String>{};
       var dismissed = 0;
+      var considered = 0;
 
-      collect:
+      // The cursor map is in-memory paging state, nothing more: it starts at
+      // zero and walks the whole level.
+      final working = <String, int>{level: 0};
       while (true) {
         final page = dictionary
             .levelLemmas(cursorByLevel: working, limit: _fetchChunk)
             .toList();
         if (page.isEmpty) break;
-
         for (final lemma in page) {
-          if (picked.length >= count) break collect;
-          // Considered: the cursor moves whether or not the word lands.
-          working[lemma['level'] as String] = lemma['freq_global'] as int;
+          working[level] = lemma['freq_global'] as int;
+          considered++;
+          if (considered % _progressEvery == 0) {
+            onProgress?.call(considered, total);
+          }
 
           final key = lemmaKeyOf(
             language: lemma['language'] as String,
@@ -121,69 +108,46 @@ class LevelImportService {
             dismissed++;
             continue;
           }
-          if (!knownKeys.add(key)) {
-            alreadyPresent++;
+          if (knownKeys.contains(key)) {
+            final localId = localIdByKey[key];
+            if (localId != null) knownLemmaIds.add(localId);
             continue;
           }
-          picked.add(lemma);
+          knownKeys.add(key);
+          fresh.add(lemma);
         }
       }
 
-      // Gloss-less lemmas fall out here and stay behind the cursor —
-      // unimportable forever, not postponed. Same rule as `seedSlice`.
-      final slice = dictionary.sliceForLemmas(picked);
+      // Which known lemmas actually need a unit: none of their senses has any
+      // unit row, alive or dead. A dead unit is a triage decision.
+      final withUnits = await _lemmaIdsWithAnyUnit(knownLemmaIds);
+      final reviveIds = knownLemmaIds.difference(withUnits);
+      final reviveSense = await _firstUsableSenseFor(reviveIds);
+      final alreadyPresent = knownLemmaIds.length - reviveSense.length;
 
+      // Fresh copies, gloss-less dropped exactly as the bundle drops them.
+      final slice = dictionary.sliceForLemmas(fresh);
       final examplesBySense = <String, List<Row>>{};
       for (final lemma in slice.lemmas) {
-        for (final row in dictionary.examplesForLemma(
-          lemma['id'] as String,
-        )) {
+        for (final row in dictionary.examplesForLemma(lemma['id'] as String)) {
           (examplesBySense[row['sense_id'] as String] ??= <Row>[]).add(row);
         }
       }
-
-      // Reserved INSIDE the transaction, before any unit lands — the same
-      // order `PromotionService.promoteIn` uses, and for the same reason:
-      // the reservation is derived from a live COUNT of waiting units.
-      final slots = await IntroductionScheduler(_db, clock: clock).reserve(
-        slice.lemmas.length,
-        dailyLimit: settings.dailyNewUnitLimit,
-        now: at,
-        cutoffHour: settings.dayCutoffHour,
-      );
 
       final copies = BundleCopyBatch();
       final units = <LearningUnitsCompanion>[];
       final sources = <SourcesCompanion>[];
 
-      for (var i = 0; i < slice.lemmas.length; i++) {
-        final lemma = slice.lemmas[i];
-        final bundleLemmaId = lemma['id'] as String;
-        final unitSense = slice.firstUsableSense(bundleLemmaId);
-        if (unitSense == null) continue; // belt and braces, as SeedImporter
-
-        final copied = copyBundleLemma(
-          batch: copies,
-          lemma: lemma,
-          senses: slice.sensesByLemma[bundleLemmaId] ?? const <Row>[],
-          conjugations:
-              slice.conjugationsByLemma[bundleLemmaId] ?? const <Row>[],
-          examplesBySense: examplesBySense,
-          unitSense: unitSense,
-          nowMs: importedAt,
-        );
-
+      void addUnit(String senseId) {
         final unitId = _uuid.v4();
         units.add(
           LearningUnitsCompanion.insert(
             id: unitId,
             kind: UnitKind.sense,
-            senseId: Value(copied.unitSenseId),
-            // Straight into the introduction queue: `active` and `fresh`
-            // with a reserved position. FSRS memory stays untouched until
-            // the first real grade, exactly as promotion leaves it.
-            status: UnitStatus.active,
-            dueAt: Value(slots[i]),
+            senseId: Value(senseId),
+            // Инбокс, and `dueAt` stays null: that is what keeps untriaged
+            // words out of every queue. Promotion is the user's move.
+            status: UnitStatus.inbox,
             createdAt: importedAt,
             updatedAt: importedAt,
           ),
@@ -194,15 +158,36 @@ class LevelImportService {
             learningUnitId: unitId,
             kind: SourceKind.catalogLevel,
             capturedAt: importedAt,
-            // The level code, verbatim: the UI formats, data states.
-            note: Value(lemma['level'] as String),
+            // The level code, verbatim: the UI formats, data states — and
+            // [removeLevel] selects on exactly this note.
+            note: Value(level),
             createdAt: importedAt,
             updatedAt: importedAt,
           ),
         );
       }
 
-      if (copies.lemmas.isNotEmpty) {
+      for (final lemma in slice.lemmas) {
+        final bundleLemmaId = lemma['id'] as String;
+        final unitSense = slice.firstUsableSense(bundleLemmaId);
+        if (unitSense == null) continue;
+        final copied = copyBundleLemma(
+          batch: copies,
+          lemma: lemma,
+          senses: slice.sensesByLemma[bundleLemmaId] ?? const <Row>[],
+          conjugations:
+              slice.conjugationsByLemma[bundleLemmaId] ?? const <Row>[],
+          examplesBySense: examplesBySense,
+          unitSense: unitSense,
+          nowMs: importedAt,
+        );
+        addUnit(copied.unitSenseId);
+      }
+      for (final senseId in reviveSense.values) {
+        addUnit(senseId);
+      }
+
+      if (units.isNotEmpty || copies.lemmas.isNotEmpty) {
         await _db.batch((batch) {
           batch
             ..insertAll(_db.lemmas, copies.lemmas)
@@ -214,10 +199,10 @@ class LevelImportService {
         });
       }
 
-      await _writeCursors(working, before);
+      onProgress?.call(total, total);
 
       return LevelImportResult(
-        lemmasImported: copies.lemmas.length,
+        lemmasCopied: copies.lemmas.length,
         unitsCreated: units.length,
         alreadyPresent: alreadyPresent,
         dismissed: dismissed,
@@ -226,70 +211,121 @@ class LevelImportService {
     });
   }
 
-  /// The stored cursor per enabled level, 0 where none exists yet.
-  Future<Map<String, int>> _cursors(Set<String> levels) async {
-    final rows = await _db.select(_db.levelImportCursors).get();
-    final stored = {
-      for (final row in rows) row.level: row.importedFreqGlobal,
-    };
-    return {for (final level in levels) level: stored[level] ?? 0};
+  /// Takes back [level]'s untriaged words: alive Инбокс units carrying this
+  /// level's `catalogLevel` source, hard-deleted with their sources.
+  ///
+  /// Hard, not soft: these rows were never reviewed and never chosen, and a
+  /// tombstone for a row the user never saw is noise every query steps over
+  /// forever — the same rule undo applies to units it created. Everything
+  /// the user DID decide — promoted, suspended, dismissed, hand-captured —
+  /// is out of reach by the `inInbox` + provenance guard. Reference rows
+  /// (lemma, senses, examples, forms) stay; [importLevel]'s revive path is
+  /// what makes re-enabling cheap.
+  ///
+  /// Returns how many units were removed.
+  Future<int> removeLevel(String level) {
+    return _db.transaction(() async {
+      final u = _db.learningUnits;
+      final src = _db.sources;
+      final query = _db.selectOnly(u, distinct: true)
+        ..join([innerJoin(src, src.learningUnitId.equalsExp(u.id))])
+        ..addColumns([u.id])
+        ..where(
+          inInbox(u) &
+              src.kind.equalsValue(SourceKind.catalogLevel) &
+              src.note.equals(level),
+        );
+      final ids = [for (final row in await query.get()) row.read(u.id)!];
+      if (ids.isEmpty) return 0;
+
+      await (_db.delete(src)..where((s) => s.learningUnitId.isIn(ids))).go();
+      await (_db.delete(u)..where((unit) => unit.id.isIn(ids))).go();
+      return ids.length;
+    });
   }
 
-  Future<void> _writeCursors(
-    Map<String, int> working,
-    Map<String, int> before,
-  ) async {
-    for (final entry in working.entries) {
-      if (entry.value == before[entry.key]) continue;
-      await _db.into(_db.levelImportCursors).insertOnConflictUpdate(
-        LevelImportCursorsCompanion.insert(
-          level: entry.key,
-          importedFreqGlobal: Value(entry.value),
-        ),
-      );
+  /// `language|text|part_of_speech` → local lemma id, for the revive path.
+  Future<Map<String, String>> _localLemmaIdsByKey() async {
+    final l = _db.lemmas;
+    final query = _db.selectOnly(l)
+      ..addColumns([l.id, l.language, l.word, l.partOfSpeech]);
+    return {
+      for (final row in await query.get())
+        lemmaKeyOf(
+          language: row.read(l.language)!,
+          text: row.read(l.word)!,
+          partOfSpeech: row.read(l.partOfSpeech)!,
+        ): row.read(
+          l.id,
+        )!,
+    };
+  }
+
+  /// Local lemmas that have ANY unit row on any of their senses.
+  ///
+  /// The join is deliberately not filtered through `alive()`: a soft-deleted
+  /// unit is a triage decision («Убрать»), and reviving it here would
+  /// overturn the user — see [importLevel].
+  Future<Set<String>> _lemmaIdsWithAnyUnit(Set<String> lemmaIds) async {
+    if (lemmaIds.isEmpty) return const {};
+    final s = _db.senses;
+    final u = _db.learningUnits;
+    final query = _db.selectOnly(s, distinct: true)
+      ..join([innerJoin(u, u.senseId.equalsExp(s.id))])
+      ..addColumns([s.lemmaId])
+      ..where(s.lemmaId.isIn(lemmaIds));
+    return {for (final row in await query.get()) row.read(s.lemmaId)!};
+  }
+
+  /// Lemma id → the sense its revived unit should point at: the first live
+  /// sense, in `orderIndex` order, whose gloss something can be asked about.
+  Future<Map<String, String>> _firstUsableSenseFor(Set<String> lemmaIds) async {
+    if (lemmaIds.isEmpty) return const {};
+    final s = _db.senses;
+    final rows =
+        await (_db.select(s)
+              ..where((row) => alive(row) & row.lemmaId.isIn(lemmaIds))
+              ..orderBy([(row) => OrderingTerm.asc(row.orderIndex)]))
+            .get();
+    final out = <String, String>{};
+    for (final row in rows) {
+      if (out.containsKey(row.lemmaId)) continue;
+      if (GlossText.isEmpty(row.gloss)) continue;
+      out[row.lemmaId] = row.id;
     }
+    return out;
   }
 }
 
-/// What one [LevelImportService.importBatch] actually wrote.
+/// What one [LevelImportService.importLevel] actually wrote.
 class LevelImportResult {
   const LevelImportResult({
-    required this.lemmasImported,
+    required this.lemmasCopied,
     required this.unitsCreated,
     required this.alreadyPresent,
     required this.dismissed,
     required this.importedAtMs,
   });
 
-  static const none = LevelImportResult(
-    lemmasImported: 0,
-    unitsCreated: 0,
-    alreadyPresent: 0,
-    dismissed: 0,
-    importedAtMs: 0,
-  );
+  /// Lemmas copied out of the bundle this run. Smaller than [unitsCreated]
+  /// when the revive path recreated units on lemmas already local.
+  final int lemmasCopied;
 
-  /// Lemmas copied into the user database this batch — equal to
-  /// [unitsCreated] by construction, one unit per lemma.
-  final int lemmasImported;
-
-  /// Active units created: exactly one per imported lemma.
+  /// Инбокс units created — fresh copies plus revives.
   final int unitsCreated;
 
-  /// Considered words the user already had. Left untouched.
+  /// Considered words the user already owns a decision on. Left untouched.
   final int alreadyPresent;
 
-  /// Considered words the user had put away with «я это уже знаю».
-  /// Skipped for a different reason than [alreadyPresent] — they are not
-  /// in the database at all — and counted apart so the number can never be
-  /// read as "you already had these".
+  /// Considered words put away with «я это уже знаю». Counted apart so the
+  /// number can never be read as "you already had these".
   final int dismissed;
 
-  /// The transaction timestamp all rows in this batch were stamped with.
+  /// The transaction timestamp all rows in this run were stamped with.
   final int importedAtMs;
 
   @override
   String toString() =>
-      'LevelImportResult(lemmas: $lemmasImported, units: $unitsCreated, '
+      'LevelImportResult(copied: $lemmasCopied, units: $unitsCreated, '
       'alreadyPresent: $alreadyPresent, dismissed: $dismissed)';
 }

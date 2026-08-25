@@ -1,255 +1,291 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:palabra/src/data/capture_repository.dart';
 import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
-import 'package:palabra/src/data/queries.dart';
 import 'package:palabra/src/data/seed/level_import_service.dart';
 import 'package:palabra/src/data/settings_repository.dart';
+import 'package:palabra/src/data/vocabulary_repository.dart';
+import 'package:palabra/src/domain/enrichment/local_dictionary_provider.dart';
+import 'package:palabra/src/domain/promotion/introduction_scheduler.dart';
+import 'package:palabra/src/domain/promotion/promotion_service.dart';
 import 'package:palabra/src/domain/text/gloss_text.dart';
 import 'package:palabra/src/domain/time/clock.dart';
-import 'package:sqlite3/sqlite3.dart' as sql;
 
-/// The catalog channel: words from enabled CEFR levels flow straight into
-/// the FSRS introduction queue — no Inbox — paced by dailyNewUnitLimit and
-/// ordered by freq_global across every enabled level.
+/// Enabling a level fills the Инбокс — the WHOLE level, nothing scheduled.
 ///
-/// Driven against the REAL shipped bundle, per project convention.
-/// Expectations about WHICH words arrive are read from the bundle itself
-/// rather than pasted in, like `migration_test._bundleExamplesForCasa`.
+/// Driven against the real bundle: the level counts, the gloss-less rows and
+/// the dedupe keys are facts about the shipped artifact.
 void main() {
   late BundledDictionary dictionary;
   late AppDatabase db;
   late FixedClock clock;
-  late LevelImportService service;
   late SettingsRepository settings;
-
-  /// Local start of the review day the fixed clock sits in.
-  final dayStart = DateTime(2026, 8, 14, 4).millisecondsSinceEpoch;
+  late LevelImportService import;
+  late LocalDictionaryProvider provider;
+  late CaptureRepository capture;
+  late PromotionService promotion;
 
   setUpAll(() {
     dictionary = BundledDictionary.fromFile(
       'assets/dictionary/dictionary.sqlite',
     );
+    provider = LocalDictionaryProvider(dictionary);
   });
+
   tearDownAll(() => dictionary.dispose());
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase.memory();
-    clock = FixedClock(DateTime(2026, 8, 14, 9));
-    service = LevelImportService(db, dictionary, clock: clock);
+    clock = FixedClock(DateTime(2026, 8, 25, 9));
     settings = SettingsRepository(db, clock: clock);
+    await settings.ensureRow();
+    import = LevelImportService(db, dictionary, clock: clock);
+    capture = CaptureRepository(db, clock: clock);
+    promotion = PromotionService(db, clock: clock, settings: settings);
   });
+
   tearDown(() => db.close());
 
-  /// The next [n] importable lemmas the feed should hand out, read from
-  /// the bundle: level ∈ [levels], freq_global past each level's cursor,
-  /// ascending, minus the gloss-less.
-  List<sql.Row> nextImportable(
-    Map<String, int> cursors,
-    int n,
-  ) {
-    final out = <sql.Row>[];
-    var working = Map<String, int>.of(cursors);
-    while (out.length < n) {
-      final page = dictionary
-          .levelLemmas(cursorByLevel: working, limit: 64)
-          .toList();
-      if (page.isEmpty) break;
-      for (final lemma in page) {
-        if (out.length >= n) break;
-        working = {...working, lemma['level'] as String: lemma['freq_global'] as int};
-        final usable = dictionary
-            .sensesFor(lemma['id'] as String)
-            .any((s) => !GlossText.isEmpty(s['gloss'] as String));
-        if (usable) out.add(lemma);
-      }
-    }
-    return out;
+  Future<List<LearningUnit>> allUnits() => db.select(db.learningUnits).get();
+
+  Future<List<LearningUnit>> catalogInboxUnits(String level) async {
+    final u = db.learningUnits;
+    final src = db.sources;
+    final rows =
+        await (db.select(u).join([
+              innerJoin(src, src.learningUnitId.equalsExp(u.id)),
+            ])..where(
+              src.kind.equalsValue(SourceKind.catalogLevel) &
+                  src.note.equals(level),
+            ))
+            .get();
+    return [for (final row in rows) row.readTable(u)];
   }
 
-  Future<List<LearningUnit>> units() =>
-      db.select(db.learningUnits).get();
+  group('importLevel', () {
+    test('puts the whole level in the Инбокс and schedules nothing', () async {
+      final result = await import.importLevel('A1');
 
-  test('imports nothing while no level is enabled', () async {
-    final result = await service.topUpIfNeeded();
-    expect(result.unitsCreated, 0);
-    expect(await units(), isEmpty);
-    expect(await db.select(db.lemmas).get(), isEmpty);
-  });
+      expect(
+        result.unitsCreated,
+        greaterThan(400),
+        reason: 'A1 carries ~522 lemmas, minus gloss-less and unusable',
+      );
+      final units = await allUnits();
+      expect(units, hasLength(result.unitsCreated));
+      for (final unit in units) {
+        expect(unit.status, UnitStatus.inbox);
+        expect(
+          unit.dueAt,
+          isNull,
+          reason: 'null dueAt is what keeps the Инбокс out of every queue',
+        );
+        expect(unit.fsrsState, FsrsState.fresh);
+        expect(unit.reps, 0);
+      }
+      // The one claim this whole plan exists for.
+      expect(
+        await IntroductionScheduler(db, clock: clock).queuedCount(),
+        0,
+        reason: 'nothing enters SRS without a decision — no exceptions left',
+      );
+      // Provenance: one catalogLevel source per unit, note = the level code.
+      expect(await catalogInboxUnits('A1'), hasLength(result.unitsCreated));
+    });
 
-  test('pulls the most frequent enabled-level words straight into the '
-      'introduction queue', () async {
-    await settings.setEnabledLevels({'A1'});
-    final expected = nextImportable({'A1': 0}, 10);
+    test('never creates a unit on a gloss-less sense', () async {
+      await import.importLevel('A1');
+      final rows = await (db.select(db.learningUnits).join([
+        innerJoin(db.senses, db.senses.id.equalsExp(db.learningUnits.senseId)),
+      ])).get();
+      for (final row in rows) {
+        expect(GlossText.isEmpty(row.readTable(db.senses).gloss), isFalse);
+      }
+    });
 
-    final result = await service.importBatch(10);
+    test('is idempotent: a second import adds nothing', () async {
+      final first = await import.importLevel('A1');
+      final second = await import.importLevel('A1');
 
-    expect(result.unitsCreated, 10);
-    final created = await units();
-    expect(created, hasLength(10));
-    for (final unit in created) {
-      // Active and fresh with a queue position: no Inbox stop. Enabling
-      // the level IS the decision.
-      expect(unit.status, UnitStatus.active);
-      expect(unit.fsrsState, FsrsState.fresh);
-      expect(unit.reps, 0);
-      expect(unit.dueAt, isNotNull);
-    }
+      expect(second.unitsCreated, 0);
+      expect(second.lemmasCopied, 0);
+      expect(
+        second.alreadyPresent,
+        first.unitsCreated,
+        reason: 'every usable word is now local and owned',
+      );
+      expect(await allUnits(), hasLength(first.unitsCreated));
+    });
 
-    final words = {
-      for (final lemma in await db.select(db.lemmas).get()) lemma.word,
-    };
-    expect(words, {for (final row in expected) row['text'] as String});
+    test('skips words dismissed with «я это уже знаю»', () async {
+      final vocabulary = VocabularyRepository(db, clock: clock);
+      // Dismiss the most frequent A1 word before importing.
+      final top = dictionary
+          .levelLemmas(cursorByLevel: const {'A1': 0}, limit: 1)
+          .first;
+      await vocabulary.dismiss(
+        language: top['language'] as String,
+        text: top['text'] as String,
+        partOfSpeech: top['part_of_speech'] as String? ?? 'unknown',
+      );
 
-    // Provenance: the catalog kind, the level code as the note.
-    final sources = await db.select(db.sources).get();
-    expect(sources, hasLength(10));
-    expect(
-      {for (final s in sources) s.kind},
-      {SourceKind.catalogLevel},
-    );
-    expect({for (final s in sources) s.note}, {'A1'});
+      final result = await import.importLevel('A1');
 
-    // Reference rows came along: every lemma has its senses.
-    for (final lemma in await db.select(db.lemmas).get()) {
-      expect(lemma.level, 'A1');
-      expect(lemma.freqGlobal, isNotNull);
-      final senses = await (db.select(
-        db.senses,
-      )..where((s) => s.lemmaId.equals(lemma.id))).get();
-      expect(senses, isNotEmpty, reason: '${lemma.word} lost its senses');
-    }
-  });
-
-  test('paces introductions through the daily-new-unit limit', () async {
-    await settings.setEnabledLevels({'A1'});
-    await settings.setDailyNewUnitLimit(5);
-
-    await service.importBatch(12);
-
-    final dueAts = [for (final unit in await units()) unit.dueAt!]..sort();
-    expect(dueAts.sublist(0, 5), everyElement(dayStart));
-    expect(dueAts.sublist(5, 10), everyElement(dayStart + kMsPerDay));
-    expect(dueAts.sublist(10, 12), everyElement(dayStart + 2 * kMsPerDay));
-  });
-
-  test('interleaves enabled levels by global frequency', () async {
-    await settings.setEnabledLevels({'A1', 'B1'});
-    final expected = nextImportable({'A1': 0, 'B1': 0}, 15);
-
-    await service.importBatch(15);
-
-    final words = {
-      for (final lemma in await db.select(db.lemmas).get()) lemma.word,
-    };
-    expect(words, {for (final row in expected) row['text'] as String});
-  });
-
-  test('skips words the user already has, without duplicating and without '
-      're-offering them later', () async {
-    await settings.setEnabledLevels({'A1'});
-    final head = nextImportable({'A1': 0}, 1).single;
-
-    // The user captured the feed's very first word yesterday.
-    await db.into(db.lemmas).insert(
-      LemmasCompanion.insert(
-        id: 'mine',
-        word: head['text'] as String,
-        language: head['language'] as String,
-        partOfSpeech: head['part_of_speech'] as String? ?? 'unknown',
-        dataSource: DataSource.openData,
-        createdAt: 1,
-        updatedAt: 1,
-      ),
-    );
-
-    final result = await service.importBatch(5);
-
-    expect(result.alreadyPresent, 1);
-    expect(result.unitsCreated, 5);
-    final copies = await (db.select(
-      db.lemmas,
-    )..where((l) => l.word.equals(head['text'] as String))).get();
-    expect(copies, hasLength(1), reason: 'the user’s row was not forked');
-
-    // The cursor advanced PAST the skipped word: a second batch may not
-    // offer it again.
-    final again = await service.importBatch(5);
-    expect(again.alreadyPresent, 0);
-  });
-
-  test('skips dismissed words and counts them apart', () async {
-    await settings.setEnabledLevels({'A1'});
-    final head = nextImportable({'A1': 0}, 1).single;
-    await db.into(db.dismissedLemmas).insert(
-      DismissedLemmasCompanion.insert(
-        lemmaKey: lemmaKeyOf(
-          language: head['language'] as String,
-          text: head['text'] as String,
-          partOfSpeech: head['part_of_speech'] as String? ?? 'unknown',
-        ),
-        dismissedAt: 1,
-      ),
-    );
-
-    final result = await service.importBatch(5);
-
-    expect(result.dismissed, 1);
-    expect(result.unitsCreated, 5);
-    expect(
-      await (db.select(
+      expect(result.dismissed, 1);
+      final words = await (db.select(
         db.lemmas,
-      )..where((l) => l.word.equals(head['text'] as String))).get(),
-      isEmpty,
-    );
+      )..where((l) => l.word.equals(top['text'] as String))).get();
+      expect(words, isEmpty, reason: 'a dismissed word is not even copied');
+    });
+
+    test('a word the user already has counts as present, once', () async {
+      final enrichment = (await provider.lookup(
+        'casa',
+        lang: 'es',
+        glossLang: 'ru',
+      ))!;
+      await capture.captureSense(
+        enrichment: enrichment,
+        sense: enrichment.senses.first,
+      );
+
+      final result = await import.importLevel('A1');
+
+      expect(result.alreadyPresent, greaterThanOrEqualTo(1));
+      final casa = await (db.select(
+        db.lemmas,
+      )..where((l) => l.word.equals('casa'))).get();
+      expect(casa, hasLength(1), reason: 'no duplicate lemma row');
+    });
+
+    test('reports determinate progress ending at the level total', () async {
+      final ticks = <(int, int)>[];
+      await import.importLevel(
+        'A1',
+        onProgress: (done, total) => ticks.add((done, total)),
+      );
+      expect(ticks, isNotEmpty);
+      expect(
+        ticks.last.$1,
+        ticks.last.$2,
+        reason: 'the last tick closes the bar',
+      );
+      expect(ticks.last.$2, dictionary.levelCounts['A1']);
+    });
   });
 
-  test('consecutive batches continue where the last one stopped', () async {
-    await settings.setEnabledLevels({'A1'});
-    final expected = nextImportable({'A1': 0}, 10);
+  group('removeLevel', () {
+    test('takes back exactly the untriaged catalog words', () async {
+      final imported = await import.importLevel('A1');
 
-    await service.importBatch(5);
-    await service.importBatch(5);
+      final removed = await import.removeLevel('A1');
 
-    final words = {
-      for (final lemma in await db.select(db.lemmas).get()) lemma.word,
-    };
-    expect(words, hasLength(10));
-    expect(words, {for (final row in expected) row['text'] as String});
+      expect(removed, imported.unitsCreated);
+      expect(
+        await allUnits(),
+        isEmpty,
+        reason: 'never-seen inbox rows are hard-deleted, not tombstoned',
+      );
+      final lemmas = await db.select(db.lemmas).get();
+      expect(
+        lemmas,
+        isNotEmpty,
+        reason:
+            'reference rows stay — removal is about the decision, '
+            'not the dictionary',
+      );
+    });
 
-    final cursor = await (db.select(
-      db.levelImportCursors,
-    )..where((c) => c.level.equals('A1'))).getSingle();
-    expect(
-      cursor.importedFreqGlobal,
-      expected.last['freq_global'] as int,
-      reason: 'the cursor is the high-water mark over considered rows',
-    );
-  });
+    test('never touches promoted, dismissed or hand-captured words', () async {
+      final imported = await import.importLevel('A1');
+      final units = await allUnits();
+      // One promoted (a commitment), one dismissed (a refusal) — both are
+      // triage decisions removeLevel must respect.
+      await promotion.promote([units[0].id]);
+      await promotion.dismiss([units[1].id]);
+      // And one word of the user's own, sitting in the same Инбокс.
+      final enrichment = (await provider.lookup(
+        'llama',
+        lang: 'es',
+        glossLang: 'ru',
+      ))!;
+      final own = await capture.captureSense(
+        enrichment: enrichment,
+        sense: enrichment.senses.first,
+      );
 
-  test('disabling a level stops future imports and touches nothing',
+      final removed = await import.removeLevel('A1');
+
+      expect(removed, imported.unitsCreated - 2);
+      final promoted = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.id.equals(units[0].id))).getSingle();
+      expect(promoted.status, UnitStatus.active);
+      final dismissed = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.id.equals(units[1].id))).getSingle();
+      expect(
+        dismissed.deletedAt,
+        isNotNull,
+        reason: '«Убрано» is a decision; it survives the toggle',
+      );
+      final captured = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.id.equals(own.learningUnitId))).getSingle();
+      expect(
+        captured.status,
+        UnitStatus.inbox,
+        reason: 'no catalogLevel source — not this toggle\'s to remove',
+      );
+    });
+
+    test(
+      're-enabling brings the removed words back, without re-copying',
       () async {
-    await settings.setEnabledLevels({'A1'});
-    await service.importBatch(5);
+        final first = await import.importLevel('A1');
+        await import.removeLevel('A1');
+        final lemmasBefore = (await db.select(db.lemmas).get()).length;
 
-    await settings.setEnabledLevels({});
-    final result = await service.topUpIfNeeded();
+        final second = await import.importLevel('A1');
 
-    expect(result.unitsCreated, 0);
-    final kept = await units();
-    expect(kept, hasLength(5));
-    expect({for (final unit in kept) unit.status}, {UnitStatus.active});
-  });
+        expect(
+          second.unitsCreated,
+          first.unitsCreated,
+          reason: 'the revive path recreates the unit, not the lemma',
+        );
+        expect(second.lemmasCopied, 0);
+        expect((await db.select(db.lemmas).get()).length, lemmasBefore);
+        for (final unit in await allUnits()) {
+          expect(unit.status, UnitStatus.inbox);
+          expect(unit.dueAt, isNull);
+        }
+      },
+    );
 
-  test('topUpIfNeeded refills a dry queue and leaves a fed one alone',
-      () async {
-    await settings.setEnabledLevels({'A1'});
-    // Default dailyNewUnitLimit is 10: low water 20, refill target 30.
-    final first = await service.topUpIfNeeded();
-    expect(first.unitsCreated, 30);
+    test('a dismissed unit stays убрано across remove and re-import', () async {
+      await import.importLevel('A1');
+      final units = await allUnits();
+      await promotion.dismiss([units.first.id]);
+      await import.removeLevel('A1');
 
-    final second = await service.topUpIfNeeded();
-    expect(second.unitsCreated, 0,
-        reason: '30 queued ≥ the 20-unit low-water mark');
+      await import.importLevel('A1');
+
+      final still = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.id.equals(units.first.id))).getSingle();
+      expect(still.deletedAt, isNotNull);
+      // And no SECOND unit appeared on that word's senses.
+      final s = db.senses;
+      final u = db.learningUnits;
+      final sense = await (db.select(
+        s,
+      )..where((row) => row.id.equals(still.senseId!))).getSingle();
+      final siblings = await (db.select(u).join([
+        innerJoin(s, s.id.equalsExp(u.senseId)),
+      ])..where(s.lemmaId.equals(sense.lemmaId))).get();
+      expect(siblings, hasLength(1));
+    });
   });
 }
