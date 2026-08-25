@@ -486,7 +486,7 @@ class ReviewQueue {
         retrievability: unit == null
             ? 0
             : scheduler.retrievability(FsrsMemory.fromRow(unit), at: now),
-        frequencyRank: row.readTableOrNull(l)?.frequencyRank,
+        rank: row.readTableOrNull(l)?.freqGlobal,
         tenseRank: tense?.index ?? ConjugationTense.values.length,
         personRank: (form.number == 'sg' ? 0 : 3) + form.person,
       );
@@ -515,13 +515,12 @@ class ReviewQueue {
       return byRisk != 0 ? byRisk : a.formId.compareTo(b.formId);
     });
 
-    // Never-drilled forms in TEACHING order: the most frequent verbs first, then
-    // the paradigm's own order, then pronoun order. So a learner meets
-    // `hablar` in the present before `abandonar` in the conditional.
+    // Never-drilled forms in TEACHING order: the most frequent verbs in the
+    // subtitle corpus first, then the paradigm's own order, then pronoun
+    // order. So a learner meets `hablar` in the present before `abandonar`
+    // in the conditional.
     fresh.sort((a, b) {
-      final byRank = (a.frequencyRank ?? 1 << 30).compareTo(
-        b.frequencyRank ?? 1 << 30,
-      );
+      final byRank = (a.rank ?? 1 << 30).compareTo(b.rank ?? 1 << 30);
       if (byRank != 0) return byRank;
       final byTense = a.tenseRank.compareTo(b.tenseRank);
       if (byTense != 0) return byTense;
@@ -712,7 +711,7 @@ class ConjugationSlot {
     required this.unitId,
     required this.state,
     required this.retrievability,
-    required this.frequencyRank,
+    required this.rank,
     required this.tenseRank,
     required this.personRank,
   });
@@ -732,7 +731,9 @@ class ConjugationSlot {
   /// rather than a sentinel: nothing has been learned, so nothing has decayed.
   final double retrievability;
 
-  final int? frequencyRank;
+  /// Subtitle-corpus rank of the verb's lemma (`freq_global`); null sorts
+  /// last.
+  final int? rank;
 
   /// Position of this form's tense in `ConjugationTense`'s display order.
   final int tenseRank;

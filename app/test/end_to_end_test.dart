@@ -148,11 +148,14 @@ void main() {
     // per-row `DateTime.now()` would have scrambled the words into insertion
     // order, which is nobody's order. The expected order is read straight off
     // the same table the import just wrote, not a word list hand-copied out
-    // of one run of the bundle.
+    // of one run of the bundle, and derived by an INDEPENDENT sort over
+    // `freq_global` — the subtitle-corpus rank the repository's own query
+    // now orders by — so this still cross-checks a second mechanism rather
+    // than restating the repository's answer.
     final rankedLemmas = (await db.select(db.lemmas).get())
       ..sort(
-        (a, b) => (a.frequencyRank ?? _unranked).compareTo(
-          b.frequencyRank ?? _unranked,
+        (a, b) => (a.freqGlobal ?? _unranked).compareTo(
+          b.freqGlobal ?? _unranked,
         ),
       );
     final head = await services.triage.hydrate(inboxIds.take(5).toList());

@@ -451,7 +451,7 @@ abstract class AppLocalizations {
   /// No description provided for @inboxSortFrequency.
   ///
   /// In ru, this message translates to:
-  /// **'по частоте в учебнике'**
+  /// **'по частоте в субтитрах'**
   String get inboxSortFrequency;
 
   /// No description provided for @inboxSortOldest.
@@ -709,7 +709,7 @@ abstract class AppLocalizations {
   /// No description provided for @dictionarySortFrequency.
   ///
   /// In ru, this message translates to:
-  /// **'по частоте в учебнике'**
+  /// **'по частоте в субтитрах'**
   String get dictionarySortFrequency;
 
   /// No description provided for @dictionarySortDifficulty.

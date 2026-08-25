@@ -61,7 +61,7 @@ void main() {
         wordFolded: Value(infinitive),
         language: 'es',
         partOfSpeech: 'verb',
-        frequencyRank: Value(rank),
+        freqGlobal: Value(rank),
         dataSource: DataSource.openData,
         createdAt: 0,
         updatedAt: 0,

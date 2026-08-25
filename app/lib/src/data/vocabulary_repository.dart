@@ -43,7 +43,7 @@ class VocabularyRepository {
   /// afford to be more inclusive than the thing that interrupts them.
   static const hardLapseThreshold = 4;
 
-  /// Sorts after every real rank. See `TriageRepository`.
+  /// Sorts after every real subtitle-corpus rank. See `TriageRepository`.
   static const _unranked = 1000000;
 
   /// One page of the collection, ONE ROW PER LEMMA.
@@ -464,7 +464,7 @@ class VocabularyRepository {
   List<OrderingTerm> _sortTerms(VocabularySort sort) {
     final u = _db.learningUnits;
     final l = _db.lemmas;
-    final rank = coalesce([l.frequencyRank, const Constant(_unranked)]);
+    final rank = coalesce([l.freqGlobal, const Constant(_unranked)]);
     final lastTouchedAt = u.createdAt.max();
     final maxLapses = u.lapses.max();
     // Ties are the norm, not the exception — a bulk import stamps one

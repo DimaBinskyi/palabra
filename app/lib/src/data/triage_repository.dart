@@ -23,8 +23,9 @@ class TriageRepository {
 
   final AppDatabase _db;
 
-  /// Sorts after every real rank, so unranked words fall to the bottom of a
-  /// frequency tie instead of to the top, which is what a raw NULL would do.
+  /// Sorts after every real subtitle-corpus rank (`freq_global`), so an
+  /// unranked word falls to the bottom of a frequency tie instead of to the
+  /// top, which is what a raw NULL would do.
   static const _unranked = 1000000;
 
   /// Every unit awaiting triage, in display order, as ids only.
@@ -37,7 +38,7 @@ class TriageRepository {
   ]) async {
     final u = _db.learningUnits;
     final rank = coalesce([
-      _db.lemmas.frequencyRank,
+      _db.lemmas.freqGlobal,
       const Constant(_unranked),
     ]);
 
@@ -58,9 +59,10 @@ class TriageRepository {
         // The default, and load-bearing in combination with the level
         // importer stamping every imported row with ONE identical
         // `createdAt`: hand-captured words sort above a level import
-        // automatically, and the import orders itself by frequency_rank
-        // inside its own tie — with no extra column and no "is this mine"
-        // flag to keep in step.
+        // automatically, and the import orders itself by freq_global —
+        // the subtitle-corpus rank every catalog lemma carries — inside
+        // its own tie, with no extra column and no "is this mine" flag to
+        // keep in step.
         InboxSort.newestFirst => [
           OrderingTerm.desc(u.createdAt),
           OrderingTerm.asc(rank),

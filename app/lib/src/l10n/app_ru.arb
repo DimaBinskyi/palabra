@@ -200,7 +200,7 @@
   "inboxOpenCatalog": "Открыть каталог",
   "inboxFilterVerbs": "Глаголы",
   "inboxSortNewest": "новые",
-  "inboxSortFrequency": "по частоте в учебнике",
+  "inboxSortFrequency": "по частоте в субтитрах",
   "inboxSortOldest": "старые",
   "inboxSelectToHere": "выбрать до сюда",
   "inboxTriageAll": "Разобрать всё",
@@ -363,7 +363,7 @@
   "dictionaryFilterHard": "Трудные",
   "dictionarySortAlphabetical": "по алфавиту",
   "dictionarySortRecent": "недавние",
-  "dictionarySortFrequency": "по частоте в учебнике",
+  "dictionarySortFrequency": "по частоте в субтитрах",
   "dictionarySortDifficulty": "по трудности",
   "dictionaryUnitsMeta": "{units} · {due} к повторению",
   "@dictionaryUnitsMeta": {

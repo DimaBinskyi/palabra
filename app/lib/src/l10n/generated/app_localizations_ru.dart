@@ -289,7 +289,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get inboxSortNewest => 'новые';
 
   @override
-  String get inboxSortFrequency => 'по частоте в учебнике';
+  String get inboxSortFrequency => 'по частоте в субтитрах';
 
   @override
   String get inboxSortOldest => 'старые';
@@ -479,7 +479,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get dictionarySortRecent => 'недавние';
 
   @override
-  String get dictionarySortFrequency => 'по частоте в учебнике';
+  String get dictionarySortFrequency => 'по частоте в субтитрах';
 
   @override
   String get dictionarySortDifficulty => 'по трудности';

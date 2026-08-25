@@ -14,8 +14,9 @@ import 'package:palabra/src/domain/time/clock.dart';
 /// The default sort is the one thing here that carries real weight: combined
 /// with the level importer stamping a whole batch with one identical
 /// `createdAt`, it puts hand-captured words above a level import and orders
-/// the import by frequency_rank inside its own tie — with no extra column
-/// and no "is this mine" flag anybody has to remember to set.
+/// the import by `freq_global` — the subtitle-corpus rank — inside its own
+/// tie, with no extra column and no "is this mine" flag anybody has to
+/// remember to set.
 void main() {
   late BundledDictionary dictionary;
   late LocalDictionaryProvider provider;
@@ -67,8 +68,8 @@ void main() {
     return result.learningUnitId;
   }
 
-  /// A catalog batch (ranks 1, 2, 6) stamped with one shared timestamp, then
-  /// a hand-captured word a minute later.
+  /// A catalog batch (subtitle-corpus ranks 12, 15, 86) stamped with one
+  /// shared timestamp, then a hand-captured word a minute later.
   Future<void> catalogFixture() async {
     await captureWord('ir', fromCatalog: true);
     await captureWord('tener', fromCatalog: true);
@@ -89,10 +90,10 @@ void main() {
     expect(await headwordsIn(const InboxFilter()), [
       // Captured a minute later, so it wins on `createdAt`.
       'ordenador',
-      // The batch shares one timestamp, so the frequency tie-break decides:
-      // ranks 1, 2, 6.
-      'ir',
+      // The batch shares one timestamp, so the frequency tie-break decides,
+      // on `freq_global`: ranks 12, 15, 86.
       'tener',
+      'ir',
       'casa',
     ]);
   });
@@ -101,14 +102,14 @@ void main() {
     await catalogFixture();
 
     expect(await headwordsIn(const InboxFilter(sort: InboxSort.byFrequency)), [
-      'ir',
       'tener',
+      'ir',
       'casa',
       'ordenador',
     ]);
     expect(await headwordsIn(const InboxFilter(sort: InboxSort.oldestFirst)), [
-      'ir',
       'tener',
+      'ir',
       'casa',
       'ordenador',
     ]);
@@ -118,8 +119,8 @@ void main() {
     await catalogFixture();
 
     expect(await headwordsIn(const InboxFilter(source: InboxSource.catalog)), [
-      'ir',
       'tener',
+      'ir',
       'casa',
     ]);
     expect(await headwordsIn(const InboxFilter(source: InboxSource.mine)), [
@@ -204,7 +205,7 @@ void main() {
       await headwordsIn(
         const InboxFilter(source: InboxSource.catalog, verbsOnly: true),
       ),
-      ['ir', 'tener'],
+      ['tener', 'ir'],
     );
   });
 
