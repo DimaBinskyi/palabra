@@ -307,8 +307,8 @@ void main() {
   group('sliceForLemmas', () {
     // `seedSlice` is gone — the level import is the only caller left, and it
     // feeds `sliceForLemmas` whatever `levelLemmas` hands back. These tests
-    // exercise that real pipeline against A1, rather than a rank range
-    // nothing calls with any more.
+    // exercise that real pipeline, rather than a rank range nothing calls
+    // with any more.
     test('A1 comes back importable and grouped', () {
       final level = dictionary
           .levelLemmas(cursorByLevel: {'A1': 0}, limit: 10000)
@@ -347,15 +347,39 @@ void main() {
     });
 
     test('the filter drops exactly the lemmas nothing can ask about', () {
+      // NOT A1: every A1 lemma has a usable sense, so a slice over it would
+      // drop nothing and this test would pass without its loop body ever
+      // running. B1 carries the bundle's only lemma with no usable sense at
+      // all (`drama` — see the matching pin in
+      // `level_import_service_test.dart`'s "the largest level imports whole,
+      // minus its one unusable lemma"), so this is the level that can
+      // actually exercise the drop path.
       final level = dictionary
-          .levelLemmas(cursorByLevel: {'A1': 0}, limit: 10000)
+          .levelLemmas(cursorByLevel: {'B1': 0}, limit: 10000)
           .toList();
+      expect(level, hasLength(dictionary.levelCounts['B1']!));
+
       final slice = dictionary.sliceForLemmas(level);
       final kept = {for (final l in slice.lemmas) l['id'] as String};
       final dropped = level
           .map((l) => l['id'] as String)
-          .where((id) => !kept.contains(id));
+          .where((id) => !kept.contains(id))
+          .toList();
 
+      expect(
+        dropped,
+        isNotEmpty,
+        reason:
+            'B1 should have dropped its one unusable lemma; if this is '
+            'empty the loop below never ran and proved nothing',
+      );
+      expect(
+        [for (final id in dropped) dictionary.lemmaById(id)!['text']],
+        contains('drama'),
+        reason:
+            'the day this fails, either the bundle grew a second '
+            'unusable lemma or the import started dropping the wrong rows',
+      );
       for (final id in dropped) {
         expect(
           slice.sensesByLemma[id]!.every(

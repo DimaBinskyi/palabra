@@ -24,7 +24,7 @@ import 'queries.dart';
 /// learning unit only when it is first practised — see [ensureUnitForForm].
 ///
 /// The arithmetic is what settled it. A verb carries 123 forms across 25 tenses,
-/// so copying reference rows for the bundle's 1487 verbs is the whole
+/// so copying reference rows for the bundle's 1479 verbs is the whole
 /// 181617-row conjugation table, while creating units for all of them would be
 /// as many cards nobody asked for. Reference data is cheap; a decision is not.
 class CaptureRepository {

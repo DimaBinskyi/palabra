@@ -146,6 +146,23 @@ void main() {
     },
   );
 
+  test('a unit with both a catalog and a manual source still counts as '
+      'catalog', () async {
+    // The documented tie-break: the toggle put it there first, so a manual
+    // source added later — meeting the word again, say — must not flip
+    // its bucket over to «Мои».
+    final id = await captureWord('casa', fromCatalog: true);
+    await capture.addSource(learningUnitId: id, kind: SourceKind.manual);
+
+    expect(await headwordsIn(const InboxFilter(source: InboxSource.catalog)), [
+      'casa',
+    ]);
+    expect(
+      await headwordsIn(const InboxFilter(source: InboxSource.mine)),
+      isEmpty,
+    );
+  });
+
   test('Глаголы matches a pipe-delimited tag, never a substring', () async {
     await catalogFixture();
     // `poder` is tagged `noun|verb` in the bundle, so a naive equality test

@@ -70,7 +70,12 @@ void main() {
     );
   });
 
-  test('sliceForLemmas drops only the lemmas nothing can ask about', () {
+  // Every A1 lemma in this page has a usable sense, so this only exercises the
+  // KEPT side. The drop side — a lemma every one of whose senses is
+  // unusable — has exactly one bundle-wide example, in B1, and is pinned in
+  // `examples_bundle_test.dart` instead of being duplicated here.
+  test('sliceForLemmas keeps a lemma with a usable sense, unusable senses '
+      'included', () {
     final lemmas = dictionary
         .levelLemmas(cursorByLevel: {'A1': 0}, limit: 20)
         .toList();

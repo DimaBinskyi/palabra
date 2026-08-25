@@ -223,7 +223,7 @@ class BundledDictionary {
     // Fallback for input typed without accents ("esta" -> "está"). Only reached
     // after the exact forms miss, so it can never shadow a real headword.
     //
-    // This is a 2920-row scan through `fold_es`, which is why it is last. It
+    // This is a 9000-row scan through `fold_es`, which is why it is last. It
     // replaces a lazily-built Dart index of every headword: that map was built
     // on the FIRST accent-miss, i.e. a visible hitch at the exact moment the
     // user is waiting to find out whether their word exists.
@@ -441,7 +441,7 @@ class BundledDictionary {
   /// An indexed range scan, never `LIKE 'q%'`: SQLite will not use
   /// `idx_lemma_text` for LIKE unless the column is `COLLATE NOCASE` and
   /// `case_sensitive_like` is off, so a per-keystroke LIKE is a full scan of
-  /// 2920 rows on the UI thread.
+  /// 9000 rows on the UI thread.
   ///
   /// The accent-folded pass only runs when the indexed one came up short, for
   /// the same reason [findLemma] orders its attempts that way — "cafe" must find
