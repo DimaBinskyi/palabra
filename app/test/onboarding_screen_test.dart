@@ -255,7 +255,6 @@ void main() {
         greaterThan(400),
         reason: 'A1 carries ~522 lemmas, minus gloss-less and unusable',
       );
-      // The one claim this whole plan exists for.
       expect(
         await IntroductionScheduler(db, clock: clock).queuedCount(),
         0,

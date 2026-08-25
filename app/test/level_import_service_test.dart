@@ -86,7 +86,6 @@ void main() {
         expect(unit.fsrsState, FsrsState.fresh);
         expect(unit.reps, 0);
       }
-      // The one claim this whole plan exists for.
       expect(
         await IntroductionScheduler(db, clock: clock).queuedCount(),
         0,
