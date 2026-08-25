@@ -1404,6 +1404,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String levelsAlreadyThere(String level) {
+    return '$level: все слова уже у вас';
+  }
+
+  @override
   String levelsRemoved(String level, String words) {
     return '$level: $words убрано из инбокса';
   }

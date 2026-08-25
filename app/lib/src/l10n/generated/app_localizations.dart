@@ -2164,6 +2164,12 @@ abstract class AppLocalizations {
   /// **'{level}: {words} в инбоксе'**
   String levelsImported(String level, String words);
 
+  /// Snackbar for a re-enable that created nothing — every word of the level was already owned. «0 слов в инбоксе» would read as a broken import.
+  ///
+  /// In ru, this message translates to:
+  /// **'{level}: все слова уже у вас'**
+  String levelsAlreadyThere(String level);
+
   /// Snackbar after disabling a level: only untriaged words left; everything decided stays.
   ///
   /// In ru, this message translates to:

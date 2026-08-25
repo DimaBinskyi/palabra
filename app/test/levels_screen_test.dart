@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -68,17 +69,60 @@ void main() {
     scratch.deleteSync(recursive: true);
   });
 
-  Future<void> pumpLevels(WidgetTester tester) async {
+  Future<void> pumpLevels(WidgetTester tester, {PalabraServices? scope}) async {
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('ru'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: PalabraTheme.light,
-        home: AppScope(services: services, child: const LevelsScreen()),
+        home: AppScope(
+          services: scope ?? services,
+          child: const LevelsScreen(),
+        ),
       ),
     );
     // One frame to mount, one for the first stream/future events.
+    await tester.pump();
+    await tester.pump();
+  }
+
+  /// Pushes [LevelsScreen] onto a real route, for the two tests that pop it
+  /// mid-import: `home:` alone gives them nothing to pop.
+  ///
+  /// `AppScope` sits ABOVE `MaterialApp`, exactly as production's boot gate
+  /// does — see `app.dart`'s `AppScope must sit ABOVE MaterialApp` note. A
+  /// pushed route is a SIBLING of `home`, not a descendant of it, so an
+  /// `AppScope` inside `home` would be invisible to the pushed screen.
+  Future<void> pumpPushedLevels(
+    WidgetTester tester, {
+    required PalabraServices scope,
+  }) async {
+    await tester.pumpWidget(
+      AppScope(
+        services: scope,
+        child: MaterialApp(
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: PalabraTheme.light,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const LevelsScreen()),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('open'));
     await tester.pump();
     await tester.pump();
   }
@@ -161,6 +205,109 @@ void main() {
     expect(
       find.text(l10n.levelsRemoved('A1', l10n.wordsCount(imported))),
       findsOneWidget,
+    );
+    await shutdown(tester);
+  });
+
+  testWidgets(
+    'popping the route mid-import does not throw, and the import finishes',
+    (tester) async {
+      // Parked on `gate`: the import is still in flight when the route
+      // holding this screen is popped underneath it.
+      final gate = Completer<void>();
+      final gated = await PalabraServices.wire(
+        db: db,
+        dictionary: dictionary,
+        databasePath: p.join(scratch.path, 'palabra-gated.sqlite'),
+        clock: FixedClock(DateTime.utc(2026, 8, 14, 9)),
+        importLevel: (level, {onProgress}) async {
+          await gate.future;
+          return LevelImportService(
+            db,
+            dictionary,
+          ).importLevel(level, onProgress: onProgress);
+        },
+      );
+      await pumpPushedLevels(tester, scope: gated);
+      final levelsElement = tester.element(find.byType(LevelsScreen));
+
+      await tester.tap(find.byKey(const ValueKey('level-A1')));
+      await tester.pump();
+      Navigator.of(levelsElement).pop();
+      // Let the pop's route transition finish disposing the popped screen —
+      // `mounted` must already be false before the import resumes.
+      await frames(tester, count: 5);
+      gate.complete();
+      await frames(tester);
+
+      expect(tester.takeException(), isNull);
+      final settings = await gated.settings.read();
+      expect(SettingsRepository.enabledLevelsOf(settings), contains('A1'));
+      expect(await unitCountWithStatus(UnitStatus.inbox), greaterThan(0));
+      await shutdown(tester);
+    },
+  );
+
+  testWidgets(
+    'a failing import rolls back the checkbox and settings, mounted',
+    (tester) async {
+      final failing = await PalabraServices.wire(
+        db: db,
+        dictionary: dictionary,
+        databasePath: p.join(scratch.path, 'palabra-failing.sqlite'),
+        clock: FixedClock(DateTime.utc(2026, 8, 14, 9)),
+        importLevel: (level, {onProgress}) async =>
+            throw Exception('import failed'),
+      );
+      await pumpLevels(tester, scope: failing);
+
+      await tester.tap(find.byKey(const ValueKey('level-A1')));
+      await frames(tester);
+
+      final checkbox = tester.widget<CheckboxListTile>(
+        find.byKey(const ValueKey('level-A1')),
+      );
+      expect(checkbox.value, isFalse);
+      final settings = await failing.settings.read();
+      expect(SettingsRepository.enabledLevelsOf(settings), isEmpty);
+      expect(find.text(l10n.errorTitle), findsOneWidget);
+      await shutdown(tester);
+    },
+  );
+
+  testWidgets('a failing import rolls back settings when the screen is gone', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final failingLate = await PalabraServices.wire(
+      db: db,
+      dictionary: dictionary,
+      databasePath: p.join(scratch.path, 'palabra-failing-late.sqlite'),
+      clock: FixedClock(DateTime.utc(2026, 8, 14, 9)),
+      importLevel: (level, {onProgress}) async {
+        await gate.future;
+        return LevelImportService(
+          db,
+          dictionary,
+        ).importLevel(level, onProgress: onProgress);
+      },
+    );
+    await pumpPushedLevels(tester, scope: failingLate);
+    final levelsElement = tester.element(find.byType(LevelsScreen));
+
+    await tester.tap(find.byKey(const ValueKey('level-A1')));
+    await tester.pump();
+    Navigator.of(levelsElement).pop();
+    await frames(tester, count: 5);
+    gate.completeError(Exception('import failed'));
+    await frames(tester);
+
+    expect(tester.takeException(), isNull);
+    final settings = await failingLate.settings.read();
+    expect(
+      SettingsRepository.enabledLevelsOf(settings),
+      isEmpty,
+      reason: 'the rollback ran without a mounted widget to guard it',
     );
     await shutdown(tester);
   });

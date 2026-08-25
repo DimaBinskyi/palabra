@@ -232,6 +232,7 @@ void main() {
           );
       final glosslessId = uuid.v4();
       final usableId = uuid.v4();
+      final laterUsableId = uuid.v4();
       await db
           .into(db.senses)
           .insert(
@@ -258,6 +259,23 @@ void main() {
               updatedAt: now,
             ),
           );
+      // A SECOND usable sense, later in order. With only one usable sense
+      // (above) "usable" and "lowest orderIndex" cannot be told apart; this
+      // one pins that the revive path takes the LOWEST usable orderIndex,
+      // not merely the first usable one it happens to see.
+      await db
+          .into(db.senses)
+          .insert(
+            SensesCompanion.insert(
+              id: laterUsableId,
+              lemmaId: lemmaId,
+              gloss: 'жилище',
+              orderIndex: const Value(2),
+              dataSource: DataSource.user,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
 
       await import.importLevel('A1');
 
@@ -269,6 +287,16 @@ void main() {
         db.learningUnits,
       )..where((u) => u.senseId.equals(glosslessId))).get();
       expect(onGlossless, isEmpty);
+      final onLaterUsable = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.senseId.equals(laterUsableId))).get();
+      expect(
+        onLaterUsable,
+        isEmpty,
+        reason:
+            'orderIndex 1 is usable and lower than orderIndex 2 — it '
+            'wins even though both are usable',
+      );
     });
   });
 

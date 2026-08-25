@@ -66,7 +66,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _startWithOwnWords() async {
     if (_busy) return;
     setState(() => _busy = true);
-    await AppScope.of(context).settings.setOnboardingSeen(value: true);
+    try {
+      await AppScope.of(context).settings.setOnboardingSeen(value: true);
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'onboarding own words');
+      if (!mounted) return;
+      PalabraMessenger.show(context, AppLocalizations.of(context).errorTitle);
+      setState(() => _busy = false);
+    }
   }
 
   /// Enables the picked levels and fills the Инбокс with their words.
@@ -80,6 +87,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_busy) return;
     setState(() => _busy = true);
     final services = AppScope.of(context);
+    final succeeded = <String>{};
     try {
       await services.settings.setEnabledLevels(_picked);
       for (final level in cefrLevels) {
@@ -99,10 +107,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             });
           },
         );
+        succeeded.add(level);
       }
       await services.settings.setOnboardingSeen(value: true);
     } catch (error, stack) {
       ErrorLog.installed?.record(error, stack, context: 'onboarding levels');
+      // Enabled must mean imported: a level the sequence never delivered
+      // would stay empty forever, so the setting rolls back to what
+      // actually landed — regardless of whether the screen is still up.
+      try {
+        await services.settings.setEnabledLevels(succeeded);
+      } catch (error, stack) {
+        ErrorLog.installed?.record(error, stack, context: 'onboarding revert');
+      }
       if (!mounted) return;
       PalabraMessenger.show(context, AppLocalizations.of(context).errorTitle);
       setState(() {
@@ -112,15 +129,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  /// Lemma counts per level, read from the bundle's own manifest — never typed
-  /// into copy, so a rebuilt bundle changes the number without anybody
-  /// remembering to edit a constant. Same rule `LevelsScreen` follows.
-  Map<String, int> _levelCounts(BuildContext context) =>
-      AppScope.of(context).dictionary.levelCounts;
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final services = AppScope.of(context);
 
     return PalabraScreen(
       child: ListView(
@@ -155,7 +167,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           checked! ? _picked.add(level) : _picked.remove(level),
                     ),
               title: Text(
-                l10n.levelsCard(level, _levelCounts(context)[level] ?? 0),
+                l10n.levelsCard(
+                  level,
+                  services.dictionary.levelCounts[level] ?? 0,
+                ),
               ),
             ),
           const SizedBox(height: PalabraSpacing.sm),

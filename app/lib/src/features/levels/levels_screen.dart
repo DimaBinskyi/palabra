@@ -88,9 +88,16 @@ class _LevelsScreenState extends State<LevelsScreen> {
           },
         );
         if (mounted) {
+          // The count is what is NEW: a re-enable where every word was
+          // already owned must not read as an import of zero.
           PalabraMessenger.show(
             context,
-            l10n.levelsImported(level, l10n.wordsCount(result.unitsCreated)),
+            result.unitsCreated == 0
+                ? l10n.levelsAlreadyThere(level)
+                : l10n.levelsImported(
+                    level,
+                    l10n.wordsCount(result.unitsCreated),
+                  ),
           );
         }
       } else {
@@ -104,17 +111,25 @@ class _LevelsScreenState extends State<LevelsScreen> {
       }
     } catch (error, stack) {
       ErrorLog.installed?.record(error, stack, context: 'level toggle');
-      if (mounted) {
-        // The checkbox must not claim a state the database refused.
-        setState(() => _enabled = previous);
-        try {
-          await services.settings.setEnabledLevels(previous);
-        } catch (_) {}
-        if (mounted) PalabraMessenger.show(context, l10n.errorTitle);
+      // The settings row must not keep claiming a level the import never
+      // delivered: nothing refills a level after the fact, so enabled-but-
+      // empty would be permanent. This write cannot depend on the widget
+      // still being on screen.
+      try {
+        await services.settings.setEnabledLevels(previous);
+      } catch (error, stack) {
+        // Nothing actionable is left — the reload below re-reads the truth
+        // for whoever is still looking — but the failure is worth a line.
+        ErrorLog.installed?.record(error, stack, context: 'level revert');
       }
+      if (!mounted) return;
+      setState(() => _enabled = previous);
+      PalabraMessenger.show(context, l10n.errorTitle);
     } finally {
-      if (mounted) setState(() => _busyLevel = null);
-      await _load();
+      if (mounted) {
+        setState(() => _busyLevel = null);
+        await _load();
+      }
     }
   }
 

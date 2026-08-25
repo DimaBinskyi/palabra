@@ -455,14 +455,9 @@ class DismissedLemmas extends Table {
   Set<Column> get primaryKey => {lemmaKey};
 }
 
-/// Per-level import high-water mark: the highest `freq_global` already
-/// CONSIDERED from that level — the level-scoped analogue of
-/// `AppSettings.seedImportedRank`, and like it a mark of "asked for",
-/// not "imported": words skipped as duplicates, dismissed or gloss-less
-/// advance it too, so they are never re-offered.
-///
-/// Keyed by the level code, not a UUID, for the same reason
-/// [DismissedLemmas] is keyed by the lemma key: the row IS the fact.
+/// Retired. Nothing reads or writes this table since level imports began
+/// filling the Инбокс whole; it stays because dropping a table is a
+/// migration this schema does not otherwise need.
 class LevelImportCursors extends Table {
   TextColumn get level => text()();
   IntColumn get importedFreqGlobal =>
