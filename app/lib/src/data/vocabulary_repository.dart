@@ -178,6 +178,32 @@ class VocabularyRepository {
     };
   }
 
+  /// Level code -> how many of its lemmas sit untriaged in the Инбокс.
+  ///
+  /// The levels screen's receipt: right after enabling a level this number
+  /// is what proves the toggle did something, because «изучаются» honestly
+  /// stays 0 until a word has actually been asked.
+  Future<Map<String, int>> inboxPerLevel() async {
+    final u = _db.learningUnits;
+    final s = _db.senses;
+    final l = _db.lemmas;
+    final distinct = l.id.count(distinct: true);
+
+    final query = _db.selectOnly(u)
+      ..join([
+        innerJoin(s, s.id.equalsExp(u.senseId) & alive(s)),
+        innerJoin(l, l.id.equalsExp(s.lemmaId) & alive(l)),
+      ])
+      ..addColumns([l.level, distinct])
+      ..where(inInbox(u) & l.level.isNotNull())
+      ..groupBy([l.level]);
+
+    return {
+      for (final row in await query.get())
+        row.read(l.level)!: row.read(distinct) ?? 0,
+    };
+  }
+
   /// The full record of one lemma, live.
   ///
   /// Six queries, re-run on any write that could touch them. The trigger is a

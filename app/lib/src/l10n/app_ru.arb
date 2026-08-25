@@ -952,7 +952,7 @@
   "@levelsProvenance": {
     "description": "The Levels screen's honesty line. CEFR levels here are our own AI estimate calibrated by freq_global (the v3 subtitle-corpus frequency), never an Instituto Cervantes product or a certificate — a user who fails a real A2 exam after «finishing A2» here must not have been promised otherwise."
   },
-  "levelsEnableHint": "Включите уровень — его слова начнут появляться в повторении порциями.",
+  "levelsEnableHint": "Включите уровень — его слова попадут в инбокс. Что учить, решаете вы; выключение убирает неразобранные обратно.",
   "@levelsEnableHint": {
     "description": "Sits above the level checkboxes. Enabling a level is the decision that lets catalog words bypass the Инбокс straight into the introduction queue, so the hint says what happens, not just what the switch is called."
   },
@@ -972,11 +972,36 @@
       "total": {"type": "int"}
     }
   },
-  "levelsPacing": "Не больше {limit} новых слов в день — лимит можно изменить ниже.",
-  "@levelsPacing": {
-    "description": "States the real pacing arithmetic so the introduction queue is never a trap the user cannot see. `limit` is AppSettings.dailyNewUnitLimit.",
+  "levelsInbox": "в инбоксе {count}",
+  "@levelsInbox": {
+    "description": "Second half of a level row's subtitle: words of this level sitting untriaged in the Инбокс. Zero is rendered — right after enabling, this number is the receipt.",
     "placeholders": {
-      "limit": {"type": "int"}
+      "count": {"type": "int"}
+    }
+  },
+  "levelsImported": "{level}: {words} в инбоксе",
+  "@levelsImported": {
+    "description": "Snackbar after enabling a level. `words` arrives pre-pluralised from wordsCount.",
+    "placeholders": {
+      "level": {"type": "String"},
+      "words": {"type": "String"}
+    }
+  },
+  "levelsRemoved": "{level}: {words} убрано из инбокса",
+  "@levelsRemoved": {
+    "description": "Snackbar after disabling a level: only untriaged words left; everything decided stays.",
+    "placeholders": {
+      "level": {"type": "String"},
+      "words": {"type": "String"}
+    }
+  },
+  "levelsImporting": "{level}: {done} из {total}",
+  "@levelsImporting": {
+    "description": "Determinate progress under the busy level row and on onboarding — a whole level is seconds, not a flash.",
+    "placeholders": {
+      "level": {"type": "String"},
+      "done": {"type": "int"},
+      "total": {"type": "int"}
     }
   },
   "settingsLevelsRow": "Уровни словаря (A1–C2)",

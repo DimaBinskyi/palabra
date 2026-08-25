@@ -1381,7 +1381,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get levelsEnableHint =>
-      'Включите уровень — его слова начнут появляться в повторении порциями.';
+      'Включите уровень — его слова попадут в инбокс. Что учить, решаете вы; выключение убирает неразобранные обратно.';
 
   @override
   String levelsCard(String level, int total) {
@@ -1394,8 +1394,23 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String levelsPacing(int limit) {
-    return 'Не больше $limit новых слов в день — лимит можно изменить ниже.';
+  String levelsInbox(int count) {
+    return 'в инбоксе $count';
+  }
+
+  @override
+  String levelsImported(String level, String words) {
+    return '$level: $words в инбоксе';
+  }
+
+  @override
+  String levelsRemoved(String level, String words) {
+    return '$level: $words убрано из инбокса';
+  }
+
+  @override
+  String levelsImporting(String level, int done, int total) {
+    return '$level: $done из $total';
   }
 
   @override

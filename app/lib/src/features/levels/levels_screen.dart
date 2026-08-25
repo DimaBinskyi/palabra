@@ -7,16 +7,18 @@ import '../../domain/level/cefr_level.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../theme/palabra_spacing.dart';
 import '../../theme/palabra_typography.dart';
+import '../../ui/palabra_messenger.dart';
 import '../../ui/palabra_scaffold.dart';
 
 /// «Уровни» — the catalog channel's control panel.
 ///
-/// Six checkboxes and two honest sentences. Enabling a level is THE decision
-/// that lets catalog words into the introduction queue (the spec's deliberate
-/// Inbox bypass), so the hint says what will happen and the provenance line
-/// says what a level is — an AI estimate, not a certificate. Progress here is
-/// «изучаются X из Y»; the dictionary screen keeps its documented
-/// no-mastery-bars rule, so these numbers live on THIS screen only.
+/// Six checkboxes and two honest sentences. Enabling a level fills the
+/// Инбокс with its words — nothing is scheduled, the user decides there —
+/// and disabling takes the untriaged ones back. Progress here is two
+/// numbers per level: «изучаются X из Y» (asked at least once) and
+/// «в инбоксе N» (waiting for the decision); the dictionary screen keeps
+/// its documented no-mastery-bars rule, so these numbers live on THIS
+/// screen only.
 class LevelsScreen extends StatefulWidget {
   const LevelsScreen({super.key});
 
@@ -27,7 +29,15 @@ class LevelsScreen extends StatefulWidget {
 class _LevelsScreenState extends State<LevelsScreen> {
   Set<String> _enabled = const {};
   Map<String, int> _learned = const {};
+  Map<String, int> _inbox = const {};
   bool _loaded = false;
+
+  /// The level a toggle is currently importing or removing. One at a time:
+  /// two whole-level imports racing each other would interleave their
+  /// dedupe reads.
+  String? _busyLevel;
+  int _done = 0;
+  int _total = 0;
 
   @override
   void didChangeDependencies() {
@@ -41,27 +51,69 @@ class _LevelsScreenState extends State<LevelsScreen> {
     final services = AppScope.of(context);
     final settings = await services.settings.read();
     final learned = await services.vocabulary.learnedPerLevel();
+    final inbox = await services.vocabulary.inboxPerLevel();
     if (!mounted) return;
     setState(() {
       _enabled = SettingsRepository.enabledLevelsOf(settings);
       _learned = learned;
+      _inbox = inbox;
     });
   }
 
   Future<void> _toggle(String level, bool enable) async {
+    if (_busyLevel != null) return;
     final services = AppScope.of(context);
+    final l10n = AppLocalizations.of(context);
+    final previous = _enabled;
     final next = {..._enabled};
     enable ? next.add(level) : next.remove(level);
-    setState(() => _enabled = next);
-    await services.settings.setEnabledLevels(next);
-    if (enable) {
-      // Words start flowing now, not on the next launch. Fire-and-forget for
-      // the same reason boot's call is: the screen must not block on it.
-      try {
-        await services.levelImport.topUpIfNeeded();
-      } catch (error, stack) {
-        ErrorLog.installed?.record(error, stack, context: 'level toggle');
+    setState(() {
+      _enabled = next;
+      _busyLevel = level;
+      _done = 0;
+      _total = 0;
+    });
+
+    try {
+      await services.settings.setEnabledLevels(next);
+      if (enable) {
+        final result = await services.importLevel(
+          level,
+          onProgress: (done, total) {
+            if (!mounted) return;
+            setState(() {
+              _done = done;
+              _total = total;
+            });
+          },
+        );
+        if (mounted) {
+          PalabraMessenger.show(
+            context,
+            l10n.levelsImported(level, l10n.wordsCount(result.unitsCreated)),
+          );
+        }
+      } else {
+        final removed = await services.levelImport.removeLevel(level);
+        if (mounted) {
+          PalabraMessenger.show(
+            context,
+            l10n.levelsRemoved(level, l10n.wordsCount(removed)),
+          );
+        }
       }
+    } catch (error, stack) {
+      ErrorLog.installed?.record(error, stack, context: 'level toggle');
+      if (mounted) {
+        // The checkbox must not claim a state the database refused.
+        setState(() => _enabled = previous);
+        try {
+          await services.settings.setEnabledLevels(previous);
+        } catch (_) {}
+        if (mounted) PalabraMessenger.show(context, l10n.errorTitle);
+      }
+    } finally {
+      if (mounted) setState(() => _busyLevel = null);
       await _load();
     }
   }
@@ -71,7 +123,6 @@ class _LevelsScreenState extends State<LevelsScreen> {
     final l10n = AppLocalizations.of(context);
     final services = AppScope.of(context);
     final totals = services.dictionary.levelCounts;
-    final limit = services.initialSettings.dailyNewUnitLimit;
 
     return PalabraScreen(
       title: l10n.levelsTitle,
@@ -79,20 +130,45 @@ class _LevelsScreenState extends State<LevelsScreen> {
         padding: const EdgeInsets.symmetric(vertical: PalabraSpacing.lg),
         children: [
           Text(l10n.levelsEnableHint, style: PalabraTypography.gloss),
-          const SizedBox(height: PalabraSpacing.sm),
-          Text(l10n.levelsPacing(limit), style: PalabraTypography.label),
           const SizedBox(height: PalabraSpacing.lg),
-          for (final level in cefrLevels)
+          for (final level in cefrLevels) ...[
             CheckboxListTile(
               key: ValueKey('level-$level'),
               value: _enabled.contains(level),
-              onChanged: (v) => _toggle(level, v ?? false),
+              onChanged: _busyLevel != null
+                  ? null
+                  : (v) => _toggle(level, v ?? false),
               title: Text(l10n.levelsCard(level, totals[level] ?? 0)),
               subtitle: Text(
-                l10n.levelsLearned(_learned[level] ?? 0, totals[level] ?? 0),
+                '${l10n.levelsLearned(_learned[level] ?? 0, totals[level] ?? 0)}'
+                ' · ${l10n.levelsInbox(_inbox[level] ?? 0)}',
                 style: PalabraTypography.label,
               ),
             ),
+            if (_busyLevel == level) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PalabraSpacing.gutter,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.levelsImporting(level, _done, _total),
+                      style: PalabraTypography.label,
+                    ),
+                    const SizedBox(height: PalabraSpacing.xs),
+                    // Determinate, always: a whole level is seconds, and a
+                    // spinner is the same screen for two of them and twenty.
+                    LinearProgressIndicator(
+                      value: _total > 0 ? _done / _total : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: PalabraSpacing.sm),
+            ],
+          ],
           const SizedBox(height: PalabraSpacing.xl),
           Text(l10n.levelsProvenance, style: PalabraTypography.gloss),
         ],

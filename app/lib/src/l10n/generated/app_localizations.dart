@@ -2137,7 +2137,7 @@ abstract class AppLocalizations {
   /// Sits above the level checkboxes. Enabling a level is the decision that lets catalog words bypass the Инбокс straight into the introduction queue, so the hint says what happens, not just what the switch is called.
   ///
   /// In ru, this message translates to:
-  /// **'Включите уровень — его слова начнут появляться в повторении порциями.'**
+  /// **'Включите уровень — его слова попадут в инбокс. Что учить, решаете вы; выключение убирает неразобранные обратно.'**
   String get levelsEnableHint;
 
   /// One checkbox row's title. `total` comes from meta (`levelCounts`), never typed into copy — same rule as the bundle word count.
@@ -2152,11 +2152,29 @@ abstract class AppLocalizations {
   /// **'изучаются {learned} из {total}'**
   String levelsLearned(int learned, int total);
 
-  /// States the real pacing arithmetic so the introduction queue is never a trap the user cannot see. `limit` is AppSettings.dailyNewUnitLimit.
+  /// Second half of a level row's subtitle: words of this level sitting untriaged in the Инбокс. Zero is rendered — right after enabling, this number is the receipt.
   ///
   /// In ru, this message translates to:
-  /// **'Не больше {limit} новых слов в день — лимит можно изменить ниже.'**
-  String levelsPacing(int limit);
+  /// **'в инбоксе {count}'**
+  String levelsInbox(int count);
+
+  /// Snackbar after enabling a level. `words` arrives pre-pluralised from wordsCount.
+  ///
+  /// In ru, this message translates to:
+  /// **'{level}: {words} в инбоксе'**
+  String levelsImported(String level, String words);
+
+  /// Snackbar after disabling a level: only untriaged words left; everything decided stays.
+  ///
+  /// In ru, this message translates to:
+  /// **'{level}: {words} убрано из инбокса'**
+  String levelsRemoved(String level, String words);
+
+  /// Determinate progress under the busy level row and on onboarding — a whole level is seconds, not a flash.
+  ///
+  /// In ru, this message translates to:
+  /// **'{level}: {done} из {total}'**
+  String levelsImporting(String level, int done, int total);
 
   /// No description provided for @settingsLevelsRow.
   ///

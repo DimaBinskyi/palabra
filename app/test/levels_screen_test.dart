@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:palabra/src/app.dart';
 import 'package:palabra/src/data/db/app_database.dart';
+import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
+import 'package:palabra/src/data/seed/level_import_service.dart';
 import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/domain/level/cefr_level.dart';
 import 'package:palabra/src/domain/time/clock.dart';
@@ -50,6 +52,13 @@ void main() {
       dictionary: dictionary,
       databasePath: p.join(scratch.path, 'palabra.sqlite'),
       clock: clock,
+      // Off the isolate: `computeWithDatabase` cannot serialise
+      // `AppDatabase.memory()`, so the screen's import has to run directly
+      // against THIS database for the test to see what it wrote.
+      importLevel: (level, {onProgress}) => LevelImportService(
+        db,
+        dictionary,
+      ).importLevel(level, onProgress: onProgress),
     );
   });
 
@@ -74,11 +83,29 @@ void main() {
     await tester.pump();
   }
 
+  /// Pumps a bounded number of frames instead of settling. The import runs
+  /// on this isolate against an in-memory database, and `pumpAndSettle`
+  /// never converges while the busy row's `LinearProgressIndicator` is still
+  /// animating — same reason `onboarding_screen_test.dart` pumps bounded
+  /// frames for its own level import.
+  Future<void> frames(WidgetTester tester, {int count = 20}) async {
+    for (var i = 0; i < count; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
   /// Tears the tree down. See `onboarding_screen_test.dart`'s copy for why
   /// the one-millisecond pump is not decoration.
   Future<void> shutdown(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
+  }
+
+  Future<int> unitCountWithStatus(UnitStatus status) async {
+    final rows = await (db.select(
+      db.learningUnits,
+    )..where((u) => u.status.equalsValue(status))).get();
+    return rows.length;
   }
 
   testWidgets('shows six level cards with bundle totals', (tester) async {
@@ -89,30 +116,62 @@ void main() {
     // Totals come from meta, not from copy.
     final a1 = services.dictionary.levelCounts['A1']!;
     expect(find.textContaining('A1: $a1'), findsOneWidget);
+    // Before any toggle, every level's Инбокс receipt reads zero.
+    expect(
+      find.textContaining(l10n.levelsInbox(0)),
+      findsNWidgets(cefrLevels.length),
+    );
     await shutdown(tester);
   });
 
-  testWidgets('toggling a level persists it and starts the feed', (
+  testWidgets('toggling a level fills the Инбокс and reports it', (
     tester,
   ) async {
     await pumpLevels(tester);
     await tester.tap(find.byKey(const ValueKey('level-A1')));
-    await tester.pumpAndSettle();
+    await frames(tester);
 
     final settings = await services.settings.read();
     expect(SettingsRepository.enabledLevelsOf(settings), {'A1'});
-    // The toggle triggered a top-up: fresh units now exist.
-    final units = await db.select(db.learningUnits).get();
-    expect(units, isNotEmpty);
+    final inboxCount = await unitCountWithStatus(UnitStatus.inbox);
+    expect(inboxCount, greaterThan(0));
+    expect(
+      await unitCountWithStatus(UnitStatus.active),
+      0,
+      reason: 'nothing enters SRS without a decision — no exceptions left',
+    );
+    expect(
+      find.text(l10n.levelsImported('A1', l10n.wordsCount(inboxCount))),
+      findsOneWidget,
+    );
+    await shutdown(tester);
+  });
+
+  testWidgets('disabling a level empties its untriaged words', (tester) async {
+    await pumpLevels(tester);
+    await tester.tap(find.byKey(const ValueKey('level-A1')));
+    await frames(tester);
+    final imported = await unitCountWithStatus(UnitStatus.inbox);
+    expect(imported, greaterThan(0));
+
+    await tester.tap(find.byKey(const ValueKey('level-A1')));
+    await frames(tester);
+
+    expect(await unitCountWithStatus(UnitStatus.inbox), 0);
+    expect(
+      find.text(l10n.levelsRemoved('A1', l10n.wordsCount(imported))),
+      findsOneWidget,
+    );
     await shutdown(tester);
   });
 
   testWidgets('the provenance line is on screen', (tester) async {
     await pumpLevels(tester);
-    // Six checkboxes plus the hint and pacing lines overflow the default test
-    // viewport, so the ListView never builds the final line until scrolled —
-    // it is a real `ListView`, not a fixed-height list, and this is exactly
-    // the lazy-build behaviour production users see if they scroll for it.
+    // Six checkboxes plus the hint and progress lines overflow the default
+    // test viewport, so the ListView never builds the final line until
+    // scrolled — it is a real `ListView`, not a fixed-height list, and this
+    // is exactly the lazy-build behaviour production users see if they
+    // scroll for it.
     await tester.scrollUntilVisible(find.text(l10n.levelsProvenance), 300);
     expect(find.text(l10n.levelsProvenance), findsOneWidget);
     await shutdown(tester);
