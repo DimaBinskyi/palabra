@@ -2191,7 +2191,7 @@ abstract class AppLocalizations {
   /// Introduces the level checkboxes on first run. MUST credit the AI assignment («оценены ИИ») and name the subtitle corpus («частоте в субтитрах») — same two honesty rules as levelsProvenance, restated because labels and body text travel separately.
   ///
   /// In ru, this message translates to:
-  /// **'Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько.'**
+  /// **'Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько — их слова попадут в инбокс.'**
   String get onboardingLevelsBody;
 
   /// No description provided for @onboardingLevelsStart.
@@ -2254,10 +2254,10 @@ abstract class AppLocalizations {
   /// **'Начну со своих слов'**
   String get onboardingSeedNone;
 
-  /// Was «Ничего не начнёт спрашивать вас, пока вы не решите» — true only for the Инбокс seed. Level words are DIFFERENT: enabling a level schedules its words into the introduction queue immediately, paced by dailyNewUnitLimit. The line now states that pacing instead of a blanket promise, and still tells the truth about captured words, which really do wait in the Инбокс.
+  /// Was «Слова из уровней приходят порциями…», true only for the retired paced queue-feed. Enabling a level now fills the Инбокс — nothing scheduled — so the line states that instead, and still tells the truth about captured words.
   ///
   /// In ru, this message translates to:
-  /// **'Слова из уровней приходят порциями — не больше 10 новых в день (лимит меняется в настройках). Слова, пойманные из жизни, по-прежнему ждут вашего решения в инбоксе.'**
+  /// **'Ничего не расписано заранее: слова уровней ждут в инбоксе, пока вы не решите их учить. Слова, пойманные из жизни, — тоже.'**
   String get onboardingReassurance;
 
   /// No description provided for @onboardingLoopCatch.

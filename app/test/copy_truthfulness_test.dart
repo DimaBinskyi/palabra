@@ -177,22 +177,28 @@ void main() {
       }
     });
 
-    test('the reassurance no longer promises that nothing gets scheduled', () {
-      // Level words DO get scheduled (paced introductions). The old sentence
-      // was true for the Inbox seed and is false for the level feed.
-      expect(arb['onboardingReassurance'], contains('в день'));
-      expect(arb['onboardingReassurance'], isNot(contains('Ничего не начнёт')));
+    test('the reassurance promises the Инбокс, not a paced schedule', () {
+      // Level words land untriaged in the Инбокс — nothing is scheduled
+      // until the user promotes. The old sentence promised a daily drip,
+      // which was true for the retired direct-to-queue feed and is false
+      // now; a promise of pacing where there is no pacing is the same class
+      // of lie in the other direction.
+      expect(arb['onboardingReassurance'], contains('инбокс'));
+      expect(arb['onboardingReassurance'], isNot(contains('в день')));
     });
   });
 
   group('the first-run choice', () {
-    test('the empty start is named for what it is, not for what it declines', () {
-      // «Пока ничего» framed the product's own premise — you learn the words
-      // you catch — as a refusal of the real offer.
-      final value = arb['onboardingSeedNone']!;
-      expect(value, contains('свои'));
-      expect(value, isNot(contains('Пока ничего')));
-    });
+    test(
+      'the empty start is named for what it is, not for what it declines',
+      () {
+        // «Пока ничего» framed the product's own premise — you learn the words
+        // you catch — as a refusal of the real offer.
+        final value = arb['onboardingSeedNone']!;
+        expect(value, contains('свои'));
+        expect(value, isNot(contains('Пока ничего')));
+      },
+    );
   });
 }
 
@@ -203,9 +209,9 @@ void main() {
 /// test that could not tell a rule from a violation would push those
 /// explanations out of the file.
 Map<String, String> _userFacingStrings() {
-  final decoded =
-      jsonDecode(File('lib/src/l10n/app_ru.arb').readAsStringSync())
-          as Map<String, Object?>;
+  final decoded = jsonDecode(
+    File('lib/src/l10n/app_ru.arb').readAsStringSync(),
+  ) as Map<String, Object?>;
   return {
     for (final entry in decoded.entries)
       if (!entry.key.startsWith('@') && entry.value is String)

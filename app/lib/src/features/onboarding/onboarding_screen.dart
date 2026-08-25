@@ -33,11 +33,10 @@ import '../../ui/palabra_scaffold.dart';
 /// are the second path, at the same width and the same weight as the first —
 /// never a second wordlist smuggled in as the "real" default underneath it.
 ///
-/// The reassurance line is not decoration either: it answers what happens right
-/// after either button is tapped. Enabling a level schedules its words into the
-/// introduction queue immediately, paced by `dailyNewUnitLimit` — never a wall
-/// of new cards on the first morning — while words caught from life still wait,
-/// unscheduled, in the Инбокс until promoted by hand.
+/// The reassurance line is not decoration either: it answers what happens
+/// right after either button is tapped. Nothing gets scheduled — a picked
+/// level's words land in the Инбокс, where promotion stays the user's own
+/// deliberate act, exactly as it is for words caught from life.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -53,6 +52,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// words already covers "nothing from the catalog".
   final _picked = <String>{};
 
+  /// The level currently importing, for the determinate progress line. The
+  /// levels are imported one at a time, in CEFR order.
+  String? _importing;
+  int _done = 0;
+  int _total = 0;
+
   /// «Начну со своих слов» — the empty start, and the product's normal case.
   ///
   /// It costs nothing and closes nothing: the whole catalog stays reachable
@@ -64,25 +69,46 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     await AppScope.of(context).settings.setOnboardingSeen(value: true);
   }
 
-  /// Enables the picked levels and lets the paced feed take over.
+  /// Enables the picked levels and fills the Инбокс with their words.
   ///
-  /// No progress bar: the top-up creates roughly a month of introductions
-  /// (tens of units), not the old 500-lemma copy. `onboardingSeen` flips
-  /// after the settings write, so a crash mid-top-up costs words, never the
-  /// gate — the same ordering the old seed import used.
+  /// Sequential, with determinate progress: two whole-level imports racing
+  /// each other would interleave their dedupe reads, and «A2: 640 из 1937»
+  /// is the difference between a working screen and a frozen one.
+  /// `onboardingSeen` flips only after every import committed, so a crash
+  /// mid-way re-offers the gate rather than half a choice.
   Future<void> _startWithLevels() async {
     if (_busy) return;
     setState(() => _busy = true);
     final services = AppScope.of(context);
     try {
       await services.settings.setEnabledLevels(_picked);
-      await services.levelImport.topUpIfNeeded();
+      for (final level in cefrLevels) {
+        if (!_picked.contains(level)) continue;
+        setState(() {
+          _importing = level;
+          _done = 0;
+          _total = 0;
+        });
+        await services.importLevel(
+          level,
+          onProgress: (done, total) {
+            if (!mounted) return;
+            setState(() {
+              _done = done;
+              _total = total;
+            });
+          },
+        );
+      }
       await services.settings.setOnboardingSeen(value: true);
     } catch (error, stack) {
       ErrorLog.installed?.record(error, stack, context: 'onboarding levels');
       if (!mounted) return;
       PalabraMessenger.show(context, AppLocalizations.of(context).errorTitle);
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _importing = null;
+      });
     }
   }
 
@@ -125,9 +151,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onChanged: _busy
                   ? null
                   : (checked) => setState(
-                      () => checked!
-                          ? _picked.add(level)
-                          : _picked.remove(level),
+                      () =>
+                          checked! ? _picked.add(level) : _picked.remove(level),
                     ),
               title: Text(
                 l10n.levelsCard(level, _levelCounts(context)[level] ?? 0),
@@ -138,6 +163,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             onPressed: _busy || _picked.isEmpty ? null : _startWithLevels,
             child: Text(l10n.onboardingLevelsStart),
           ),
+          if (_importing case final level?) ...[
+            const SizedBox(height: PalabraSpacing.sm),
+            Text(
+              l10n.levelsImporting(level, _done, _total),
+              style: PalabraTypography.label,
+            ),
+            const SizedBox(height: PalabraSpacing.xs),
+            LinearProgressIndicator(value: _total > 0 ? _done / _total : null),
+          ],
 
           const SizedBox(height: PalabraSpacing.xl),
           Text(l10n.onboardingReassurance, style: PalabraTypography.gloss),

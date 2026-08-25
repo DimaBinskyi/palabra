@@ -1009,7 +1009,7 @@
   "@settingsSeedLegacy": {
     "description": "Retitles the pre-v3 textbook-seed group. The seed import still works and is not being removed, but the Levels screen is now the primary way in, so this label says «старый», not «legacy» dressed up as current."
   },
-  "onboardingLevelsBody": "Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько.",
+  "onboardingLevelsBody": "Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько — их слова попадут в инбокс.",
   "@onboardingLevelsBody": {
     "description": "Introduces the level checkboxes on first run. MUST credit the AI assignment («оценены ИИ») and name the subtitle corpus («частоте в субтитрах») — same two honesty rules as levelsProvenance, restated because labels and body text travel separately."
   },
@@ -1047,9 +1047,9 @@
   "@onboardingSeedNone": {
     "description": "Names what the choice IS, not what it declines. «Пока ничего» framed an empty start as a dismissal of the real offer; starting with your own words is the product's premise, so it is a peer of the two seed options — same button, same width, first in the column."
   },
-  "onboardingReassurance": "Слова из уровней приходят порциями — не больше 10 новых в день (лимит меняется в настройках). Слова, пойманные из жизни, по-прежнему ждут вашего решения в инбоксе.",
+  "onboardingReassurance": "Ничего не расписано заранее: слова уровней ждут в инбоксе, пока вы не решите их учить. Слова, пойманные из жизни, — тоже.",
   "@onboardingReassurance": {
-    "description": "Was «Ничего не начнёт спрашивать вас, пока вы не решите» — true only for the Инбокс seed. Level words are DIFFERENT: enabling a level schedules its words into the introduction queue immediately, paced by dailyNewUnitLimit. The line now states that pacing instead of a blanket promise, and still tells the truth about captured words, which really do wait in the Инбокс."
+    "description": "Was «Слова из уровней приходят порциями…», true only for the retired paced queue-feed. Enabling a level now fills the Инбокс — nothing scheduled — so the line states that instead, and still tells the truth about captured words."
   },
   "onboardingLoopCatch": "Поймать — слово из разговора, вывески, книги.",
   "onboardingLoopTriage": "Разобрать — одним движением, когда удобно.",

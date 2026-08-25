@@ -5,8 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:palabra/src/app.dart';
 import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
+import 'package:palabra/src/data/seed/level_import_service.dart';
 import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/domain/level/cefr_level.dart';
+import 'package:palabra/src/domain/promotion/introduction_scheduler.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 import 'package:palabra/src/features/onboarding/onboarding_screen.dart';
 import 'package:palabra/src/l10n/generated/app_localizations.dart';
@@ -30,6 +32,7 @@ void main() {
 
   late BundledDictionary dictionary;
   late AppDatabase db;
+  late FixedClock clock;
   late Directory scratch;
   late PalabraServices services;
 
@@ -43,7 +46,7 @@ void main() {
 
   setUp(() async {
     db = AppDatabase.memory();
-    final clock = FixedClock(DateTime.utc(2026, 8, 14, 9));
+    clock = FixedClock(DateTime.utc(2026, 8, 14, 9));
     scratch = await Directory.systemTemp.createTemp('palabra-onboarding');
 
     // No `importSeed` override: the rewritten screen never calls
@@ -54,6 +57,13 @@ void main() {
       dictionary: dictionary,
       databasePath: p.join(scratch.path, 'palabra.sqlite'),
       clock: clock,
+      // Off the isolate: `computeWithDatabase` cannot serialise
+      // `AppDatabase.memory()`, so the screen's import has to run directly
+      // against THIS database for the test to see what it wrote.
+      importLevel: (level, {onProgress}) => LevelImportService(
+        db,
+        dictionary,
+      ).importLevel(level, onProgress: onProgress),
     );
   });
 
@@ -229,7 +239,7 @@ void main() {
     });
 
     testWidgets('checking A1 and starting enables exactly A1 and fills the '
-        'queue', (tester) async {
+        'Инбокс', (tester) async {
       await pump(tester);
       await tester.tap(checkbox('A1'));
       await tester.pump();
@@ -239,9 +249,18 @@ void main() {
       final settings = await services.settings.read();
       expect(SettingsRepository.enabledLevelsOf(settings), {'A1'});
       expect(settings.onboardingSeen, isTrue);
-      // The top-up creates fresh units directly — no Инбокс detour, unlike a
-      // captured word.
-      expect(await db.select(db.learningUnits).get(), isNotEmpty);
+      final units = await db.select(db.learningUnits).get();
+      expect(
+        units.length,
+        greaterThan(400),
+        reason: 'A1 carries ~522 lemmas, minus gloss-less and unusable',
+      );
+      // The one claim this whole plan exists for.
+      expect(
+        await IntroductionScheduler(db, clock: clock).queuedCount(),
+        0,
+        reason: 'nothing enters SRS without a decision — no exceptions left',
+      );
       await shutdown(tester);
     });
   });

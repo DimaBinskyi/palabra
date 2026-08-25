@@ -8,6 +8,7 @@ import 'package:palabra/src/data/capture_repository.dart';
 import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/db/tables.dart' show FsrsState;
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
+import 'package:palabra/src/data/seed/level_import_service.dart';
 import 'package:palabra/src/data/seed/seed_importer.dart';
 import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/features/capture/capture_screen.dart';
@@ -72,6 +73,13 @@ void main() {
             toRankInclusive: toRankInclusive,
             onProgress: onProgress,
           ),
+      // Same reason as `importSeed` above: `computeWithDatabase` cannot
+      // serialise `AppDatabase.memory()`, so the level import has to run
+      // directly against THIS database for the test to see what it wrote.
+      importLevel: (level, {onProgress}) => LevelImportService(
+        db,
+        dictionary,
+      ).importLevel(level, onProgress: onProgress),
     );
   });
 
@@ -328,10 +336,9 @@ void main() {
       await pumpFrames(tester);
 
       expect(find.byType(NavigationBar), findsOneWidget);
-      // Level units land `active` with a reserved queue position straight
-      // away — the Инбокс is never involved, which is the deliberate bypass
-      // `LevelImportService` documents.
-      expect(await services.triage.inboxIds(), isEmpty);
+      // Enabling a level fills the Инбокс — nothing is scheduled, and
+      // promotion stays the user's own decision, same as for a captured word.
+      expect(await services.triage.inboxIds(), isNotEmpty);
       expect(await db.select(db.learningUnits).get(), isNotEmpty);
 
       final settings = await services.settings.read();

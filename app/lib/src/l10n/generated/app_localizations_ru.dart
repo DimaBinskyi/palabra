@@ -1421,7 +1421,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboardingLevelsBody =>
-      'Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько.';
+      'Можно начать с уровней: слова A1–C2, уровни оценены ИИ по частоте в субтитрах. Отметьте один или несколько — их слова попадут в инбокс.';
 
   @override
   String get onboardingLevelsStart => 'Включить выбранные уровни';
@@ -1461,7 +1461,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboardingReassurance =>
-      'Слова из уровней приходят порциями — не больше 10 новых в день (лимит меняется в настройках). Слова, пойманные из жизни, по-прежнему ждут вашего решения в инбоксе.';
+      'Ничего не расписано заранее: слова уровней ждут в инбоксе, пока вы не решите их учить. Слова, пойманные из жизни, — тоже.';
 
   @override
   String get onboardingLoopCatch =>
