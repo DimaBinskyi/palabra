@@ -33,11 +33,12 @@ import 'package:path/path.dart' as p;
 /// Two walks, because they answer different questions.
 ///
 /// **The narrative** (`test`) drives the service graph directly and follows one
-/// import of the first 500 textbook ranks all the way to a restored backup. It
+/// import of the whole A1 catalog level all the way to a restored backup. It
 /// is the only place the pacing arithmetic is checked against the numbers the
 /// SHIPPED bundle really produces rather than against the numbers a plan
-/// document quoted — see [_seedSliceLemmas] and [_seedSliceForms], both
-/// re-derived here.
+/// document quoted — the import's own result and a live query of
+/// `conjugation_forms` are read at runtime rather than pinned as constants,
+/// so the catalog can grow without this file lying about it.
 ///
 /// **The screens** (`testWidgets`) drive the real widgets: type a word, tap a
 /// meaning, swipe it into the Словарь, start a session, answer the card, and
@@ -94,53 +95,64 @@ void main() {
   // The narrative
   // -------------------------------------------------------------------------
 
-  test('import 500 → promote → review → back up → restore', () async {
-    // --- 1. Onboarding imports the first 500 textbook ranks. ----------------
+  test('import A1 → promote → review → back up → restore', () async {
+    // --- 1. Onboarding imports the whole A1 catalog level. ------------------
 
-    final imported = await services.importSeed(
-      fromRankExclusive: 0,
-      toRankInclusive: 500,
+    final imported = await services.levelImport.importLevel('A1');
+    final unitsCreated = imported.unitsCreated;
+
+    // A fresh install has nothing local yet, so nothing this run touches can
+    // be a revive: every unit created copies a lemma, one for one.
+    expect(
+      imported.lemmasCopied,
+      unitsCreated,
+      reason: 'a fresh install has nothing to revive',
     );
+    expect(await units(), hasLength(unitsCreated));
 
-    // The full 500: `ai_fill_v3.tsv` filled the four lemmas (`pareja`,
-    // `estilo`, `tenis`, `soltero`) that bundle v2 shipped with no usable
-    // gloss and would have skipped rather than imported as words the app can
-    // never ask a question about.
-    expect(imported.lemmasImported, _seedSliceLemmas);
-    expect(imported.unitsCreated, _seedSliceLemmas);
-    expect(imported.highWaterRank, 500);
-    // Reference forms only, and now the WHOLE paradigm of each verb — 25 tenses.
-    // Not one of them is a card: units are created lazily, the first time a form
-    // is practised, which is what keeps the Инбокс a queue of decisions rather
-    // than 14168 rows of `hablo`/`hablas`/`habla`.
-    expect(imported.conjugationFormsCopied, _seedSliceForms);
-    expect(await units(), hasLength(_seedSliceLemmas));
+    // Reference forms only, whole paradigms — read off the live database
+    // rather than pinned, since the count is a fact about the shipped bundle,
+    // not about this test. Not one of them is a card: units are created
+    // lazily, the first time a form is practised, which is what keeps the
+    // Инбокс a queue of decisions rather than thousands of rows of
+    // `hablo`/`hablas`/`habla`.
+    final formsAfterImport = await db.select(db.conjugationForms).get();
+    expect(formsAfterImport, isNotEmpty);
 
-    // The import sets this inside its own transaction, which is what turns a
-    // finished import into the shell with nothing in between knowing about
-    // navigation.
+    // The onboarding screen flips this only after every picked level's import
+    // has committed (`_startWithLevels`) — mirrored here directly, since this
+    // test drives the service graph rather than the screen.
+    await services.settings.setOnboardingSeen(value: true);
     expect((await services.settings.read()).onboardingSeen, isTrue);
 
-    // --- 2. The Инбокс holds all of them, in textbook-frequency order. ------
+    // --- 2. The Инбокс holds all of them, in catalog-frequency order. -------
 
     final inboxIds = await services.triage.inboxIds();
-    expect(inboxIds, hasLength(_seedSliceLemmas));
+    expect(inboxIds, hasLength(unitsCreated));
 
     // Every imported row carries ONE identical `createdAt`, so the default sort
     // (newest first, frequency as tie-break) degenerates to pure frequency
-    // inside the seed — with no extra column and no "is this mine" flag. A
-    // per-row `DateTime.now()` would have scrambled 500 words into insertion
-    // order, which is nobody's order.
+    // inside the level — with no extra column and no "is this mine" flag. A
+    // per-row `DateTime.now()` would have scrambled the words into insertion
+    // order, which is nobody's order. The expected order is read straight off
+    // the same table the import just wrote, not a word list hand-copied out
+    // of one run of the bundle.
+    final rankedLemmas = (await db.select(db.lemmas).get())
+      ..sort(
+        (a, b) => (a.frequencyRank ?? _unranked).compareTo(
+          b.frequencyRank ?? _unranked,
+        ),
+      );
     final head = await services.triage.hydrate(inboxIds.take(5).toList());
-    expect(
-      [for (final entry in head) entry.headword],
-      ['ir', 'tener', 'hacer', 'gustar', 'mucho'],
-    );
+    expect([
+      for (final entry in head) entry.headword,
+    ], rankedLemmas.take(5).map((l) => l.word).toList());
     expect(
       <int>{for (final entry in head) entry.createdAt},
       hasLength(1),
       reason:
-          'the seed shares one timestamp, and the Инбокс order depends on it',
+          'the level shares one timestamp, and the Инбокс order depends '
+          'on it',
     );
 
     // --- 3. Bulk promotion, at ten new units a day. -------------------------
@@ -148,12 +160,12 @@ void main() {
     final promotion = await services.promotion.promote(inboxIds);
 
     // Promotion creates NOTHING beyond the units it promotes. This used to be
-    // the opposite assertion — correction A8 had the cascade turning 500 lemmas
-    // into 1186 units, and the pacing arithmetic had to be quoted from that
-    // larger number. The cascade is gone, so «500 words spread over 50 days» is
-    // finally what actually happens.
+    // the opposite assertion — correction A8 had the cascade turning the
+    // lemmas into more units than they started as, and the pacing arithmetic
+    // had to be quoted from that larger number. The cascade is gone, so
+    // «N words spread over N/10 days» is finally what actually happens.
     expect(promotion.createdUnitIds, isEmpty);
-    expect(await units(), hasLength(_seedSliceLemmas));
+    expect(await units(), hasLength(unitsCreated));
 
     const perDay = ReviewQueue.defaultDailyNewUnitLimit;
     expect(perDay, 10);
@@ -162,7 +174,7 @@ void main() {
     expect(firstDay, 0, reason: 'the first ten are due today');
     expect(
       lastDay,
-      (_seedSliceLemmas / perDay).ceil() - 1,
+      (unitsCreated / perDay).ceil() - 1,
       reason:
           'one day per ten units — this is the number the confirm sheet quotes, '
           'and it has to be the true one',
@@ -422,7 +434,7 @@ void main() {
 
     final export = await archive.export();
     expect(export.file.existsSync(), isTrue);
-    expect(export.manifest.unitCount, _seedSliceLemmas);
+    expect(export.manifest.unitCount, unitsCreated);
     expect(export.manifest.schemaVersion, db.schemaVersion);
 
     // Import CLOSES the live database and replaces the file behind it, so
@@ -440,13 +452,14 @@ void main() {
     // backup that loses it silently loses the thing that cannot be rebuilt.
     expect(
       await restored.select(restored.learningUnits).get(),
-      hasLength(_seedSliceLemmas),
+      hasLength(unitsCreated),
     );
-    // The reference paradigms travel too, and they are the bulk of the archive:
-    // 14168 rows nothing schedules.
+    // The reference paradigms travel too, and they are the bulk of the
+    // archive — the same count read off the live database right after import,
+    // since nothing schedules against them.
     expect(
       await restored.select(restored.conjugationForms).get(),
-      hasLength(_seedSliceForms),
+      hasLength(formsAfterImport.length),
     );
     expect(
       await restored.select(restored.reviewLogs).get(),
@@ -631,25 +644,10 @@ void main() {
   });
 }
 
-/// Lemmas the `(0, 500]` seed slice really imports, from the shipped bundle.
-///
-/// The full 500, in bundle v3: `pareja`, `estilo`, `tenis` and `soltero` used
-/// to be four fewer, among the 121 senses that shipped with a literally empty
-/// gloss in bundle v2 (each is its lemma's only sense) — `ai_fill_v3.tsv`
-/// filled all four, so nothing in this range is skipped as unaskable anymore.
-const _seedSliceLemmas = 500;
-
-/// Reference conjugation rows those lemmas carry: 116 verbs, whole paradigms.
-///
-/// Read off the shipped bundle rather than multiplied out — the paradigm is
-/// complete per verb but its SIZE is per verb, since a weather verb has 8 slots
-/// where a regular verb has 123.
-///
-/// **None of these becomes a unit.** They are reference data for the word card;
-/// a form gets a learning unit only when it is first practised in the
-/// conjugation mode, which is why the introduction budget below pays for the
-/// 500 meanings and nothing else.
-const _seedSliceForms = 14168;
+/// Sorts after every real rank, so an unranked lemma falls to the bottom of a
+/// frequency tie instead of to the top, which is what a raw NULL would do.
+/// Mirrors `TriageRepository._unranked`.
+const _unranked = 1000000;
 
 /// Units one verb's cascade may push past its reserved day.
 ///
