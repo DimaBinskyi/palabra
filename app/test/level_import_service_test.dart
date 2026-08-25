@@ -12,6 +12,7 @@ import 'package:palabra/src/domain/promotion/introduction_scheduler.dart';
 import 'package:palabra/src/domain/promotion/promotion_service.dart';
 import 'package:palabra/src/domain/text/gloss_text.dart';
 import 'package:palabra/src/domain/time/clock.dart';
+import 'package:uuid/uuid.dart';
 
 /// Enabling a level fills the Инбокс — the WHOLE level, nothing scheduled.
 ///
@@ -173,6 +174,102 @@ void main() {
         reason: 'the last tick closes the bar',
       );
       expect(ticks.last.$2, dictionary.levelCounts['A1']);
+      // The bar the screens draw must never stall or jump backwards.
+      var previousDone = -1;
+      for (final tick in ticks) {
+        expect(
+          tick.$1,
+          greaterThanOrEqualTo(previousDone),
+          reason: 'done must never decrease between ticks',
+        );
+        expect(
+          tick.$1,
+          lessThanOrEqualTo(tick.$2),
+          reason: 'done must never exceed total on the same tick',
+        );
+        previousDone = tick.$1;
+      }
+    });
+
+    test(
+      'the largest level imports whole, minus its one unusable lemma',
+      () async {
+        final result = await import.importLevel('B1');
+        expect(
+          result.unitsCreated,
+          dictionary.levelCounts['B1']! - 1,
+          reason:
+              'B1 carries the bundle\'s only lemma with no usable sense; '
+              'the day this fails, either the bundle grew a second one or '
+              'the import started dropping rows',
+        );
+        expect(await IntroductionScheduler(db, clock: clock).queuedCount(), 0);
+      },
+    );
+
+    test('revives onto the first USABLE sense, not the first sense', () async {
+      // The gloss-check in the revive path is dead code against every real
+      // bundle lemma today — no lemma's first sense is gloss-less — so this
+      // pins the rule with a lemma the revive path finds already local but
+      // owning no unit row at all: the shape `removeLevel` leaves behind.
+      final top = dictionary
+          .levelLemmas(cursorByLevel: const {'A1': 0}, limit: 1)
+          .first;
+      const uuid = Uuid();
+      final lemmaId = uuid.v4();
+      final now = clock.nowMs();
+      await db
+          .into(db.lemmas)
+          .insert(
+            LemmasCompanion.insert(
+              id: lemmaId,
+              word: top['text'] as String,
+              language: top['language'] as String,
+              partOfSpeech: top['part_of_speech'] as String? ?? 'unknown',
+              dataSource: DataSource.user,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      final glosslessId = uuid.v4();
+      final usableId = uuid.v4();
+      await db
+          .into(db.senses)
+          .insert(
+            SensesCompanion.insert(
+              id: glosslessId,
+              lemmaId: lemmaId,
+              gloss: '[[]]',
+              orderIndex: const Value(0),
+              dataSource: DataSource.user,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+      await db
+          .into(db.senses)
+          .insert(
+            SensesCompanion.insert(
+              id: usableId,
+              lemmaId: lemmaId,
+              gloss: 'дом',
+              orderIndex: const Value(1),
+              dataSource: DataSource.user,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
+
+      await import.importLevel('A1');
+
+      final onUsable = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.senseId.equals(usableId))).get();
+      expect(onUsable, hasLength(1));
+      final onGlossless = await (db.select(
+        db.learningUnits,
+      )..where((u) => u.senseId.equals(glosslessId))).get();
+      expect(onGlossless, isEmpty);
     });
   });
 

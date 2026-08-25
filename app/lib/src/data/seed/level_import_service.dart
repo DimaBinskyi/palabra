@@ -22,7 +22,8 @@ typedef LevelImportProgress = void Function(int done, int total);
 ///
 /// [importLevel] is the testable core; `LevelImportRunner` is the isolate
 /// plumbing the UI calls, because a whole level builds tens of thousands of
-/// companions and the calling isolate owes the user a frame.
+/// companions — over a hundred thousand rows for B1 — and the calling
+/// isolate owes the user a frame.
 ///
 /// `level_import_cursors` is deliberately no longer read or written: a
 /// whole-level import has no position to remember, and the dedupe below
@@ -74,15 +75,21 @@ class LevelImportService {
     final importedAt = at.millisecondsSinceEpoch;
     final total = dictionary.levelCounts[level] ?? 0;
 
-    return _db.transaction(() async {
-      final knownKeys = await existingLemmaKeys(_db);
-      final dismissedKeys = await dismissedLemmaKeys(_db);
+    // Assigned inside the transaction, read after it commits: the closing
+    // tick below must not fire while the write can still roll back.
+    var considered = 0;
+
+    final result = await _db.transaction(() async {
       final localIdByKey = await _localLemmaIdsByKey();
+      // Same table, same answer as a separate `existingLemmaKeys` scan would
+      // give — the id this map already carries makes that second scan
+      // pointless.
+      final knownKeys = Set<String>.of(localIdByKey.keys);
+      final dismissedKeys = await dismissedLemmaKeys(_db);
 
       final fresh = <Row>[];
       final knownLemmaIds = <String>{};
       var dismissed = 0;
-      var considered = 0;
 
       // The cursor map is in-memory paging state, nothing more: it starts at
       // zero and walks the whole level.
@@ -96,7 +103,12 @@ class LevelImportService {
           working[level] = lemma['freq_global'] as int;
           considered++;
           if (considered % _progressEvery == 0) {
-            onProgress?.call(considered, total);
+            // The manifest and the walk agree today; when they stop
+            // agreeing the bar must stretch, never regress.
+            onProgress?.call(
+              considered,
+              considered > total ? considered : total,
+            );
           }
 
           final key = lemmaKeyOf(
@@ -123,16 +135,15 @@ class LevelImportService {
       final withUnits = await _lemmaIdsWithAnyUnit(knownLemmaIds);
       final reviveIds = knownLemmaIds.difference(withUnits);
       final reviveSense = await _firstUsableSenseFor(reviveIds);
-      final alreadyPresent = knownLemmaIds.length - reviveSense.length;
+      // A known lemma with no unit and no usable gloss is neither present
+      // nor revivable — dropped exactly as a gloss-less fresh word is.
+      final alreadyPresent = knownLemmaIds.length - reviveIds.length;
 
       // Fresh copies, gloss-less dropped exactly as the bundle drops them.
       final slice = dictionary.sliceForLemmas(fresh);
-      final examplesBySense = <String, List<Row>>{};
-      for (final lemma in slice.lemmas) {
-        for (final row in dictionary.examplesForLemma(lemma['id'] as String)) {
-          (examplesBySense[row['sense_id'] as String] ??= <Row>[]).add(row);
-        }
-      }
+      final examplesBySense = _examplesForLemmas([
+        for (final lemma in slice.lemmas) lemma['id'] as String,
+      ]);
 
       final copies = BundleCopyBatch();
       final units = <LearningUnitsCompanion>[];
@@ -199,8 +210,6 @@ class LevelImportService {
         });
       }
 
-      onProgress?.call(total, total);
-
       return LevelImportResult(
         lemmasCopied: copies.lemmas.length,
         unitsCreated: units.length,
@@ -209,6 +218,11 @@ class LevelImportService {
         importedAtMs: importedAt,
       );
     });
+
+    // After the commit, never inside it: a bar at 100% is a promise the
+    // transaction has actually been kept.
+    onProgress?.call(considered, considered);
+    return result;
   }
 
   /// Takes back [level]'s untriaged words: alive Инбокс units carrying this
@@ -221,6 +235,10 @@ class LevelImportService {
   /// is out of reach by the `inInbox` + provenance guard. Reference rows
   /// (lemma, senses, examples, forms) stay; [importLevel]'s revive path is
   /// what makes re-enabling cheap.
+  ///
+  /// Every source on those units goes with them, including a hand-added
+  /// «встреча» (`SourceKind.manual`) logged on an untriaged row from the
+  /// word card — that loss is accepted, not an oversight.
   ///
   /// Returns how many units were removed.
   Future<int> removeLevel(String level) {
@@ -242,6 +260,27 @@ class LevelImportService {
       await (_db.delete(u)..where((unit) => unit.id.isIn(ids))).go();
       return ids.length;
     });
+  }
+
+  /// Examples for exactly [lemmaIds], grouped by sense.
+  ///
+  /// One query with an IN clause rather than one round trip per lemma: a
+  /// level's fresh slice runs to hundreds or thousands of lemmas, and
+  /// `examplesForLemma` in a loop over it is that many extra statements
+  /// against the read-only bundle handle for no reason the single scan
+  /// doesn't already answer.
+  Map<String, List<Row>> _examplesForLemmas(List<String> lemmaIds) {
+    final grouped = <String, List<Row>>{};
+    if (lemmaIds.isEmpty) return grouped;
+    final marks = List.filled(lemmaIds.length, '?').join(', ');
+    for (final row in dictionary.db.select(
+      'SELECT * FROM example WHERE lemma_id IN ($marks) '
+      'ORDER BY sense_id, order_index',
+      lemmaIds,
+    )) {
+      (grouped[row['sense_id'] as String] ??= <Row>[]).add(row);
+    }
+    return grouped;
   }
 
   /// `language|text|part_of_speech` → local lemma id, for the revive path.
@@ -315,6 +354,9 @@ class LevelImportResult {
   final int unitsCreated;
 
   /// Considered words the user already owns a decision on. Left untouched.
+  /// A known lemma with no unit and no usable gloss is neither present nor
+  /// revivable — it is dropped exactly as a gloss-less fresh word is, and
+  /// counted nowhere.
   final int alreadyPresent;
 
   /// Considered words put away with «я это уже знаю». Counted apart so the
