@@ -84,9 +84,6 @@ class SettingsScreen extends StatefulWidget {
     ExerciseType.listening,
   ];
 
-  /// How many words a top-up adds. Matches the first-run slice.
-  static const seedStep = 500;
-
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -107,8 +104,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _ttsAvailable = false;
 
   bool _busy = false;
-  int _seedDone = 0;
-  int _seedTotal = 0;
 
   @override
   void didChangeDependencies() {
@@ -221,51 +216,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _loadQueue();
     if (!mounted) return;
     PalabraMessenger.show(context, l10n.settingsRebalanceDone);
-  }
-
-  // --- the textbook seed ----------------------------------------------------
-
-  /// Imports `(alreadyImported, toRank]` — a top-up, never a re-import.
-  ///
-  /// `seedImportedRank` is a RANK high-water mark rather than a count, which is
-  /// what makes this exact: the empty-gloss lemmas the importer skips leave gaps
-  /// in the rank space, and counting words instead would re-offer them forever.
-  /// The importer moves the mark itself, inside the same transaction as the
-  /// rows, so an import that half-committed cannot exist.
-  Future<void> _importSeed(int fromRank, int toRank) async {
-    final services = _services;
-    if (services == null || _busy) return;
-    setState(() {
-      _busy = true;
-      _seedDone = 0;
-      _seedTotal = 0;
-    });
-
-    try {
-      await services.importSeed(
-        fromRankExclusive: fromRank,
-        toRankInclusive: toRank,
-        onProgress: (done, total) {
-          if (!mounted) return;
-          setState(() {
-            _seedDone = done;
-            _seedTotal = total;
-          });
-        },
-      );
-      await _loadQueue();
-    } catch (error, stack) {
-      ErrorLog.installed?.record(error, stack, context: 'seed top-up');
-      if (!mounted) return;
-      PalabraMessenger.show(context, AppLocalizations.of(context).errorTitle);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _seedTotal = 0;
-        });
-      }
-    }
   }
 
   // --- diagnostics ----------------------------------------------------------
@@ -433,7 +383,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         // to be about. The `auto_conjugation_on_promote` column stays in the
         // schema, unread — dropping a column is a table rewrite, and this one
         // costs a byte.
-
         _Choices<ExerciseType?>(
           label: l10n.settingsDefaultMode,
           // Listening is the one type that can reach the network — through the
@@ -497,9 +446,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// The catalog channel's entry point, ABOVE the legacy textbook seed: this
-  /// is where the app now sends someone who wants more words, and it has to
-  /// outrank the demoted flow rather than sit below it.
+  /// The catalog channel's entry point: this is where the app now sends
+  /// someone who wants more words.
   Widget _levels(BuildContext context, AppLocalizations l10n) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -519,85 +467,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     PalabraServices services,
     AppSetting settings,
   ) {
-    // From the bundle's own manifest, never a constant: a rebuilt bundle must
-    // change every number this screen states without anybody remembering to.
-    // `seed_lemmas`, NOT `lemmas`: since bundle v3, `lemmas` counts the whole
-    // CEFR catalog, while this progress bar is over the frozen textbook seed
-    // `seedImportedRank` actually walks.
-    final total =
-        int.tryParse(services.dictionary.meta['seed_lemmas'] ?? '') ?? 0;
-    final imported = settings.seedImportedRank;
-    final remaining = total - imported;
-    final step = remaining < SettingsScreen.seedStep
-        ? remaining
-        : SettingsScreen.seedStep;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Demoted to legacy, not removed: `_levels` above is where new words
-        // come from now, and this heading says so rather than pretending the
-        // seed is still the answer to "Данные".
-        _group(l10n.settingsSeedLegacy),
-
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: PalabraSpacing.gutter,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                // A rank, read as a count. They agree except for the handful of
-                // lemmas with no usable gloss that the importer skips, and the
-                // rank is what «добавить ещё 500» actually operates on — so this
-                // line describes the button under it rather than a second
-                // number that would drift away from it.
-                l10n.settingsSeedProgress(imported, total),
-                style: PalabraTypography.gloss,
-              ),
-              const SizedBox(height: PalabraSpacing.sm),
-              if (remaining <= 0)
-                Text(
-                  l10n.settingsSeedAllImported,
-                  style: PalabraTypography.label,
-                )
-              else
-                Wrap(
-                  spacing: PalabraSpacing.sm,
-                  children: [
-                    OutlinedButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _importSeed(imported, imported + step),
-                      child: Text(l10n.settingsSeedAddMore(step)),
-                    ),
-                    OutlinedButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _importSeed(imported, total),
-                      child: Text(l10n.settingsSeedAddAll),
-                    ),
-                  ],
-                ),
-              if (_busy && _seedTotal > 0) ...[
-                const SizedBox(height: PalabraSpacing.sm),
-                // Determinate, always: «импортируем…» over a spinner is the same
-                // screen for two seconds and for twenty, and «добавить все» from
-                // a standing start really is an order of magnitude longer.
-                Text(
-                  l10n.onboardingImporting(_seedDone, _seedTotal),
-                  style: PalabraTypography.label,
-                ),
-                const SizedBox(height: PalabraSpacing.xs),
-                LinearProgressIndicator(value: _seedDone / _seedTotal),
-              ],
-            ],
-          ),
-        ),
-
-        // The rows below are general data management, not about the seed:
-        // "Данные" is their own heading now that the seed has its own above.
         _group(l10n.settingsGroupData),
         ListTile(
           title: Text(l10n.settingsRemovedWords),

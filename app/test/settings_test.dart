@@ -12,7 +12,6 @@ import 'package:palabra/src/data/backup/archive_service.dart';
 import 'package:palabra/src/data/capture_repository.dart';
 import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
-import 'package:palabra/src/data/seed/seed_importer.dart';
 import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/domain/speech/tts_service.dart';
 import 'package:palabra/src/domain/time/clock.dart';
@@ -67,19 +66,6 @@ void main() {
     databasePath: p.join(scratch.path, 'palabra.sqlite'),
     clock: clock,
     tts: tts,
-    // `computeWithDatabase` cannot serialise an in-memory database, which is
-    // exactly why `SeedImporter.import` is a separate, pure half.
-    importSeed:
-        ({
-          required int fromRankExclusive,
-          required int toRankInclusive,
-          SeedImportProgress? onProgress,
-        }) => SeedImporter(dictionary, clock: clock).import(
-          db,
-          fromRankExclusive: fromRankExclusive,
-          toRankInclusive: toRankInclusive,
-          onProgress: onProgress,
-        ),
   );
 
   setUp(() async {
@@ -491,9 +477,7 @@ void main() {
       expect(find.text(l10n.settingsSeedLegacy), findsOneWidget);
       expect(find.text(l10n.settingsGroupData), findsOneWidget);
 
-      final levelsRow = tester.getTopLeft(
-        find.text(l10n.settingsLevelsRow),
-      );
+      final levelsRow = tester.getTopLeft(find.text(l10n.settingsLevelsRow));
       final legacySeed = tester.getTopLeft(find.text(l10n.settingsSeedLegacy));
       expect(levelsRow.dy, lessThan(legacySeed.dy));
 
@@ -540,12 +524,15 @@ void main() {
       expect(SettingsRepository.enabledLevelsOf(row), {'A1', 'B1'});
     });
 
-    test('no levels enabled is the default and reads as an empty set', () async {
-      final settings = SettingsRepository(db, clock: clock);
-      final row = await settings.read();
-      expect(row.enabledLevels, '');
-      expect(SettingsRepository.enabledLevelsOf(row), isEmpty);
-    });
+    test(
+      'no levels enabled is the default and reads as an empty set',
+      () async {
+        final settings = SettingsRepository(db, clock: clock);
+        final row = await settings.read();
+        expect(row.enabledLevels, '');
+        expect(SettingsRepository.enabledLevelsOf(row), isEmpty);
+      },
+    );
 
     test('unknown level codes are dropped, not thrown on', () async {
       final settings = SettingsRepository(db, clock: clock);

@@ -10,7 +10,6 @@ import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/queries.dart'
     show lemmaKeyOf, startOfReviewDayMs;
-import 'package:palabra/src/data/seed/seed_importer.dart';
 import 'package:palabra/src/data/vocabulary_repository.dart';
 import 'package:palabra/src/domain/time/clock.dart';
 import 'package:palabra/src/features/shell/home_shell.dart';
@@ -59,19 +58,6 @@ void main() {
       dictionary: dictionary,
       databasePath: p.join(scratch.path, 'palabra.sqlite'),
       clock: clock,
-      // The isolate wrapper cannot serialise an in-memory database, which is
-      // the whole reason `SeedImporter.import` is a separate, pure half.
-      importSeed:
-          ({
-            required int fromRankExclusive,
-            required int toRankInclusive,
-            SeedImportProgress? onProgress,
-          }) => SeedImporter(dictionary, clock: clock).import(
-            db,
-            fromRankExclusive: fromRankExclusive,
-            toRankInclusive: toRankInclusive,
-            onProgress: onProgress,
-          ),
     );
   });
 
@@ -89,7 +75,11 @@ void main() {
       lang: dictionary.lang,
       glossLang: dictionary.glossLang,
     );
-    expect(enrichment, isNotNull, reason: '$word must be in the shipped bundle');
+    expect(
+      enrichment,
+      isNotNull,
+      reason: '$word must be in the shipped bundle',
+    );
     return services.capture.captureSense(
       enrichment: enrichment!,
       sense: enrichment.senses.first,
@@ -140,27 +130,27 @@ void main() {
     Future<SenseCard> reviewed({required int lapses, int? dueInDays}) async {
       final captured = await capture('casa');
       await services.promotion.promote([captured.learningUnitId]);
-      await (db.update(db.learningUnits)
-            ..where((u) => u.id.equals(captured.learningUnitId)))
-          .write(
-            LearningUnitsCompanion(
-              fsrsState: const Value(FsrsState.review),
-              fsrsStability: const Value(6),
-              fsrsDifficulty: const Value(5),
-              reps: const Value(3),
-              lapses: Value(lapses),
-              // Measured from the START of the review day, which is what the
-              // row measures against — a due date pinned to 09:00 would sit
-              // 6.2 days out and read «через 7 дней», which is right and makes
-              // for a confusing assertion.
-              dueAt: Value(
-                dueInDays == null
-                    ? null
-                    : startOfReviewDayMs(clock.nowUtc()) +
-                          dueInDays * Duration.millisecondsPerDay,
-              ),
-            ),
-          );
+      await (db.update(
+        db.learningUnits,
+      )..where((u) => u.id.equals(captured.learningUnitId))).write(
+        LearningUnitsCompanion(
+          fsrsState: const Value(FsrsState.review),
+          fsrsStability: const Value(6),
+          fsrsDifficulty: const Value(5),
+          reps: const Value(3),
+          lapses: Value(lapses),
+          // Measured from the START of the review day, which is what the
+          // row measures against — a due date pinned to 09:00 would sit
+          // 6.2 days out and read «через 7 дней», which is right and makes
+          // for a confusing assertion.
+          dueAt: Value(
+            dueInDays == null
+                ? null
+                : startOfReviewDayMs(clock.nowUtc()) +
+                      dueInDays * Duration.millisecondsPerDay,
+          ),
+        ),
+      );
 
       final card = await services.vocabulary.wordCard(captured.lemmaId);
       return card!.senses.firstWhere((s) => s.unit != null);

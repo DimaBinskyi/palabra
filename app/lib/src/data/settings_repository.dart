@@ -77,11 +77,6 @@ class SettingsRepository {
   Future<void> setOnboardingSeen({required bool value}) =>
       _write(AppSettingsCompanion(onboardingSeen: Value(value)));
 
-  /// The seed high-water mark. A RANK, not a count — the empty-gloss lemmas the
-  /// importer skips leave a gap, and topping up must not re-offer them.
-  Future<void> setSeedImportedRank(int value) =>
-      _write(AppSettingsCompanion(seedImportedRank: Value(value)));
-
   /// How many units may be introduced per review day (default 10).
   Future<void> setDailyNewUnitLimit(int value) =>
       _write(AppSettingsCompanion(dailyNewUnitLimit: Value(value)));
@@ -137,9 +132,7 @@ class SettingsRepository {
       for (final tense in ConjugationTense.values) tense.name: tense,
     };
     return ConjugationDrillFilter(
-      tenses: {
-        for (final name in stored.split(',')) ?byName[name.trim()],
-      },
+      tenses: {for (final name in stored.split(',')) ?byName[name.trim()]},
       irregularOnly: settings.conjugationIrregularOnly,
     );
   }

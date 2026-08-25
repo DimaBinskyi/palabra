@@ -11,8 +11,6 @@ import 'data/editing_repository.dart';
 import 'data/review_repository.dart';
 import 'data/seed/level_import_runner.dart';
 import 'data/seed/level_import_service.dart';
-import 'data/seed/seed_import_runner.dart';
-import 'data/seed/seed_importer.dart';
 import 'data/settings_repository.dart';
 import 'data/triage_repository.dart';
 import 'data/vocabulary_repository.dart';
@@ -31,25 +29,11 @@ import 'l10n/generated/app_localizations.dart';
 import 'platform/backup_exclusion.dart';
 import 'theme/palabra_theme.dart';
 
-/// One seed import, however it is executed.
-///
-/// The signature is `SeedImportRunner.run`'s, and it exists as a type so the
-/// isolate hop can be swapped for a direct [SeedImporter] call. That is not a
-/// test convenience bolted on: `computeWithDatabase` cannot serialise an
-/// in-memory database, so anything that goes through the runner is untestable
-/// against `AppDatabase.memory()`, and the onboarding screen is the one screen
-/// whose whole job is to run an import.
-typedef SeedImportCall = Future<SeedImportResult> Function({
-  required int fromRankExclusive,
-  required int toRankInclusive,
-  SeedImportProgress? onProgress,
-});
-
 /// One level import, however it is executed.
 ///
-/// A typedef for the same reason [SeedImportCall] is one: the isolate hop
-/// cannot run against `AppDatabase.memory()`, so tests swap in
-/// [LevelImportService.importLevel] directly.
+/// A typedef because the isolate hop cannot run against
+/// `AppDatabase.memory()`, so tests swap in [LevelImportService.importLevel]
+/// directly.
 typedef LevelImportCall = Future<LevelImportResult> Function(
   String level, {
   LevelImportProgress? onProgress,
@@ -97,7 +81,6 @@ class PalabraServices {
     required this.review,
     required this.archive,
     required this.tts,
-    required this.importSeed,
     required this.levelImport,
     required this.importLevel,
   });
@@ -134,9 +117,6 @@ class PalabraServices {
   final ReviewRepository review;
   final ArchiveService archive;
   final TtsService tts;
-
-  /// Runs a seed slice. See [SeedImportCall].
-  final SeedImportCall importSeed;
 
   /// Imports one CEFR level into the Инбокс. See [LevelImportCall].
   final LevelImportCall importLevel;
@@ -202,7 +182,6 @@ class PalabraServices {
     required BundledDictionary dictionary,
     required String databasePath,
     Clock clock = const SystemClock(),
-    SeedImportCall? importSeed,
     LevelImportCall? importLevel,
     TtsService? tts,
     ArchiveSharer sharer = const SystemShareSheet(),
@@ -247,9 +226,6 @@ class PalabraServices {
         sharer: sharer,
       ),
       tts: tts ?? TtsService(),
-      importSeed:
-          importSeed ??
-          SeedImportRunner(db, dictionaryPath: dictionary.path).run,
       levelImport: LevelImportService(db, dictionary, clock: clock),
       importLevel:
           importLevel ??
@@ -431,9 +407,9 @@ class _PalabraAppState extends State<PalabraApp> {
 /// Chooses between the onboarding screen and the shell, live.
 ///
 /// A stream rather than a one-time read, because the thing it watches changes
-/// underneath it: the seed import sets `onboardingSeen` inside its own
-/// transaction, so the gate is what turns a finished import into the shell with
-/// nothing in between having to know about navigation.
+/// underneath it: the onboarding screen flips `onboardingSeen` after its own
+/// writes commit, so the gate is what turns that into the shell with nothing
+/// in between having to know about navigation.
 ///
 /// Public only so the widget test can mount it over an in-memory database
 /// without going through [PalabraServices.boot].

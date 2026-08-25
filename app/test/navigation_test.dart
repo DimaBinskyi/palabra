@@ -9,7 +9,6 @@ import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/db/tables.dart' show FsrsState;
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/seed/level_import_service.dart';
-import 'package:palabra/src/data/seed/seed_importer.dart';
 import 'package:palabra/src/data/settings_repository.dart';
 import 'package:palabra/src/features/capture/capture_screen.dart';
 import 'package:palabra/src/features/shell/home_shell.dart';
@@ -59,23 +58,9 @@ void main() {
       // replaces on a restore.
       databasePath: p.join(scratch.path, 'palabra.sqlite'),
       clock: clock,
-      // The isolate wrapper cannot be used here at all: `computeWithDatabase`
-      // is unable to serialise an in-memory database, which is exactly why
-      // `SeedImporter.import` is a separate, pure half.
-      importSeed:
-          ({
-            required int fromRankExclusive,
-            required int toRankInclusive,
-            SeedImportProgress? onProgress,
-          }) => SeedImporter(dictionary, clock: clock).import(
-            db,
-            fromRankExclusive: fromRankExclusive,
-            toRankInclusive: toRankInclusive,
-            onProgress: onProgress,
-          ),
-      // Same reason as `importSeed` above: `computeWithDatabase` cannot
-      // serialise `AppDatabase.memory()`, so the level import has to run
-      // directly against THIS database for the test to see what it wrote.
+      // The isolate wrapper cannot serialise `AppDatabase.memory()`, so the
+      // level import has to run directly against THIS database for the test
+      // to see what it wrote.
       importLevel: (level, {onProgress}) => LevelImportService(
         db,
         dictionary,

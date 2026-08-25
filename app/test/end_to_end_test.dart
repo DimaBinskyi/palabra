@@ -11,7 +11,6 @@ import 'package:palabra/src/data/db/app_database.dart';
 import 'package:palabra/src/data/db/tables.dart';
 import 'package:palabra/src/data/dictionary/bundled_dictionary.dart';
 import 'package:palabra/src/data/review_queue.dart';
-import 'package:palabra/src/data/seed/seed_importer.dart';
 import 'package:palabra/src/domain/review/exercise.dart';
 import 'package:palabra/src/domain/review/exercise_selector.dart';
 import 'package:palabra/src/domain/speech/tts_service.dart';
@@ -77,21 +76,6 @@ void main() {
       databasePath: p.join(scratch.path, 'palabra.sqlite'),
       clock: clock,
       tts: TtsService(engine: _SilentEngine(), androidProbe: true),
-      // The PURE importer, not `SeedImportRunner`. The runner's whole job is the
-      // `computeWithDatabase` hop, which cannot serialise an in-memory database
-      // — so the runner is the one thing in the loop that no test can drive, and
-      // it is deliberately thin enough that reading it is the coverage.
-      importSeed:
-          ({
-            required int fromRankExclusive,
-            required int toRankInclusive,
-            SeedImportProgress? onProgress,
-          }) => SeedImporter(dictionary, clock: clock).import(
-            db,
-            fromRankExclusive: fromRankExclusive,
-            toRankInclusive: toRankInclusive,
-            onProgress: onProgress,
-          ),
     );
   });
 
@@ -155,7 +139,8 @@ void main() {
     expect(
       <int>{for (final entry in head) entry.createdAt},
       hasLength(1),
-      reason: 'the seed shares one timestamp, and the Инбокс order depends on it',
+      reason:
+          'the seed shares one timestamp, and the Инбокс order depends on it',
     );
 
     // --- 3. Bulk promotion, at ten new units a day. -------------------------
@@ -370,7 +355,8 @@ void main() {
     expect(
       reviewed.firstWhere((unit) => unit.id == failedUnit).lapses,
       0,
-      reason: 'a first-ever exposure cannot be a lapse — there was no memory yet',
+      reason:
+          'a first-ever exposure cannot be a lapse — there was no memory yet',
     );
 
     // --- 6. The summary is a statement, and it reconciles. ------------------
@@ -384,10 +370,7 @@ void main() {
     expect(summary.solid + summary.shaky + summary.forgotten, summary.reviewed);
     expect(summary.forgotten, 1);
     expect(summary.remainingDue, 0);
-    expect(
-      summary.toRevisit.map((unit) => unit.unitId),
-      contains(failedUnit),
-    );
+    expect(summary.toRevisit.map((unit) => unit.unitId), contains(failedUnit));
 
     // --- 7. Tomorrow is another ten, and not one more. ----------------------
 
@@ -415,9 +398,7 @@ void main() {
     );
     expect(
       tomorrow.length,
-      lessThanOrEqualTo(
-        ReviewQueue.defaultDailyReviewLimit + perDay,
-      ),
+      lessThanOrEqualTo(ReviewQueue.defaultDailyReviewLimit + perDay),
       reason: 'a session is ~50 cards at the very most, by construction',
     );
 
@@ -435,7 +416,8 @@ void main() {
       sharer: const _NoSharer(),
       stagingDirectory: () async => Directory(p.join(scratch.path, 'staging')),
       safetyDirectory: () async =>
-          Directory(p.join(scratch.path, 'safety'))..createSync(recursive: true),
+          Directory(p.join(scratch.path, 'safety'))
+            ..createSync(recursive: true),
     );
 
     final export = await archive.export();
@@ -450,9 +432,7 @@ void main() {
     expect(report.safetyCopy.existsSync(), isTrue);
     expect(report.migratedFrom, isNull);
 
-    final restored = AppDatabase(
-      executor: NativeDatabase(File(restoredPath)),
-    );
+    final restored = AppDatabase(executor: NativeDatabase(File(restoredPath)));
     addTearDown(restored.close);
 
     // The whole state, not just the words: the review history is the only

@@ -144,13 +144,13 @@ class ArchiveService {
   /// out that they restored the wrong file. iOS purges `tmp` whenever it likes.
   static Future<Directory> defaultSafetyDirectory() async {
     final documents = await getApplicationDocumentsDirectory();
-    return Directory(
-      p.join(documents.path, safetyDirectoryName),
-    ).create(recursive: true);
+    return Directory(p.join(documents.path, safetyDirectoryName))
+        .create(recursive: true);
   }
 
-  static Future<Directory> _defaultStagingDirectory() async =>
-      Directory(p.join((await getTemporaryDirectory()).path, 'palabra-archive'));
+  static Future<Directory> _defaultStagingDirectory() async => Directory(
+    p.join((await getTemporaryDirectory()).path, 'palabra-archive'),
+  );
 
   /// Writes a `.palabra` archive and hands it to the system share sheet.
   ///
@@ -178,9 +178,8 @@ class ArchiveService {
     await _zipArchive(
       // Pretty-printed: this file exists to be read by a human who has found a
       // `.palabra` on a hard drive years from now and wants to know what it is.
-      manifestJson: const JsonEncoder.withIndent('  ').convert(
-        manifest.toJson(),
-      ),
+      manifestJson: const JsonEncoder.withIndent('  ')
+          .convert(manifest.toJson()),
       databasePath: snapshot.path,
       targetPath: file.path,
     );
@@ -206,7 +205,7 @@ class ArchiveService {
   /// never the problem: drift already runs statements off this isolate.
   ///
   /// The closure crosses in a body that can see NOTHING else, for exactly the
-  /// reason `SeedImportRunner._isolateBody` spells out: Dart closures share one
+  /// reason `LevelImportRunner._isolateBody` spells out: Dart closures share one
   /// context object per enclosing function, so a closure written inside
   /// [export] would capture that method's context — `this`, and through it the
   /// live `AppDatabase` and its broadcast streams — and `Isolate.run` would
@@ -228,9 +227,8 @@ class ArchiveService {
         )
         ..add(zip.ArchiveFile.directory(mediaEntry));
 
-      await File(
-        targetPath,
-      ).writeAsBytes(zip.ZipEncoder().encodeBytes(content), flush: true);
+      await File(targetPath)
+          .writeAsBytes(zip.ZipEncoder().encodeBytes(content), flush: true);
     });
   }
 
@@ -285,10 +283,7 @@ class ArchiveService {
 
     final scratch = await _scratch('import');
     final staged = File(p.join(scratch.path, databaseEntry));
-    await staged.writeAsBytes(
-      entry.readBytes() ?? const <int>[],
-      flush: true,
-    );
+    await staged.writeAsBytes(entry.readBytes() ?? const <int>[], flush: true);
 
     // The file's own `user_version` decides, not the manifest: the manifest is
     // a document that can be edited, and drift will act on the pragma.
@@ -690,9 +685,7 @@ class ArchiveService {
         '${at.year}${pad(at.month)}${pad(at.day)}-'
         '${pad(at.hour)}${pad(at.minute)}${pad(at.second)}';
 
-    final copy = File(
-      p.join(dir.path, '$safetyCopyPrefix$stamp.sqlite'),
-    );
+    final copy = File(p.join(dir.path, '$safetyCopyPrefix$stamp.sqlite'));
     await _snapshotDatabase(copy);
     _pruneSafetyCopies(dir);
     return copy;
