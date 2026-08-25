@@ -74,9 +74,42 @@ void main() {
 
       expect(target.lemmaId, isNotNull);
       expect(target.posTags, contains('noun'));
-      expect(target.frequencyRank, isNotNull);
+      expect(target.rank, isNotNull);
       expect(target.prefixKeys, contains('дом'));
     });
+
+    test(
+      'a catalog-only target (no textbook rank) still gets rung-0 '
+      'candidates',
+      () {
+        // The bug this fixes: `target.rank` used to be null for every one of
+        // the 6080 bundle lemmas the retired textbook rank never covered, so
+        // rung 0 short-circuited to `const []` for all of them. `freq_global`
+        // covers the whole bundle, so a catalog-only word now has a real rank
+        // and a real narrow band to draw from.
+        final row = dictionary.db
+            .select(
+              "SELECT text, part_of_speech FROM lemma WHERE frequency_rank "
+              "IS NULL AND freq_global IS NOT NULL AND part_of_speech LIKE "
+              "'%noun%' ORDER BY freq_global LIMIT 1",
+            )
+            .single;
+
+        final target = DistractorTarget.resolve(
+          pool: pool,
+          word: row['text'] as String,
+          language: 'es',
+          partOfSpeech: row['part_of_speech'] as String,
+        );
+
+        expect(target.rank, isNotNull);
+        final rung0 = pool
+            .aroundRank(target.rank!, DistractorSelector.frequencyBands[0])
+            .where((e) => e.lemmaId != target.lemmaId)
+            .where((e) => e.posTags.any(target.posTags.contains));
+        expect(rung0, isNotEmpty);
+      },
+    );
   });
 
   group('the widening ladder', () {

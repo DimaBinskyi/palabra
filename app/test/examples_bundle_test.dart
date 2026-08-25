@@ -231,8 +231,8 @@ void main() {
       expect(first, hasLength(20));
       expect(second, hasLength(20));
       expect(
-        first.first['frequency_rank'],
-        lessThan(second.first['frequency_rank'] as int),
+        first.first['freq_global'],
+        lessThan(second.first['freq_global'] as int),
       );
       final ids = {
         for (final row in first) row['id'],
@@ -297,7 +297,7 @@ void main() {
 
     test('topByFrequency starts at rank 1 and stays in order', () {
       final rows = dictionary.topByFrequency(5);
-      final ranks = [for (final row in rows) row['frequency_rank'] as int];
+      final ranks = [for (final row in rows) row['freq_global'] as int];
 
       expect(ranks.first, 1);
       expect(ranks, orderedEquals(ranks.toList()..sort()));

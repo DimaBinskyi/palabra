@@ -114,8 +114,8 @@ class ReviewCandidate {
   /// giveaway adjacent to all six.
   String? get lemmaId => lemma?.id;
 
-  /// Ordering key for fresh units: most frequent in the A1–A2 textbooks first.
-  int? get frequencyRank => lemma?.frequencyRank;
+  /// Ordering key for fresh units: most frequent in the subtitle corpus first.
+  int? get freqGlobal => lemma?.freqGlobal;
 
   /// The Russian side of the card — what a ru→es prompt shows and what the
   /// synonym tier is keyed on.

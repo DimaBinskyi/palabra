@@ -280,12 +280,12 @@ void main() {
     });
   });
 
-  test('topByFrequency returns the head of the textbook list', () async {
+  test('topByFrequency returns the head of the subtitle-corpus list', () async {
     final top = await provider.topByFrequency(5);
 
     expect(top, hasLength(5));
-    expect(top.first.frequencyRank, 1);
-    expect(top.map((l) => l.frequencyRank), orderedEquals([1, 2, 3, 4, 5]));
+    expect(top.first.freqGlobal, 1);
+    expect(top.map((l) => l.freqGlobal), orderedEquals([1, 2, 3, 4, 5]));
     expect(top.first.senses, isNotEmpty);
   });
 }

@@ -220,9 +220,9 @@ void main() {
       await tester.tap(find.text(l10n.dictionarySegmentAll));
       await pumpFrames(tester);
 
-      // The bundle, by frequency, with `casa` (rank 6) excluded because the
-      // user already has it.
-      expect(spanishWords(tester).take(3), ['ir', 'tener', 'hacer']);
+      // The bundle, by subtitle frequency, with `casa` (rank 86 — nowhere
+      // near the head) excluded because the user already has it.
+      expect(spanishWords(tester).take(3), ['de', 'que', 'el']);
       expect(find.text(l10n.bundleAlreadyKnow), findsWidgets);
       await shutdown(tester);
     });
@@ -407,13 +407,13 @@ void main() {
     testWidgets('hides captured and dismissed lemmas, and «знаю» is permanent', (
       tester,
     ) async {
-      // Ranks 1 and 2 of the shipped bundle. Without the exclusion set the
-      // browser would open on exactly these two.
-      await capture('ir');
+      // Ranks 1 and 2 of the shipped bundle, by subtitle frequency. Without
+      // the exclusion set the browser would open on exactly these two.
+      await capture('de');
       await services.vocabulary.dismiss(
         language: 'es',
-        text: 'tener',
-        partOfSpeech: 'verb',
+        text: 'que',
+        partOfSpeech: 'conj|pron',
       );
 
       await pump(tester, const BundleBrowseScreen());
@@ -422,20 +422,20 @@ void main() {
       // Ranks 3, 4, 5 — the exclusion is done in MEMORY against a `Set<String>`
       // of `language|text|part_of_speech`, because the bundle and the user
       // database are two SQLite handles with no ATTACH between them.
-      expect(spanishWords(tester).take(3), ['hacer', 'gustar', 'mucho']);
-      expect(find.text('ir'), findsNothing);
-      expect(find.text('tener'), findsNothing);
+      expect(spanishWords(tester).take(3), ['el', 'no', 'ser']);
+      expect(find.text('de'), findsNothing);
+      expect(find.text('que'), findsNothing);
 
       await tester.tap(find.text(l10n.bundleAlreadyKnow).first);
       await pumpFrames(tester);
 
-      expect(find.text('hacer'), findsNothing);
-      expect(spanishWords(tester).take(2), ['gustar', 'mucho']);
+      expect(find.text('el'), findsNothing);
+      expect(spanishWords(tester).take(2), ['no', 'ser']);
       // Permanent, and not a delete: the browser hides it, capture still finds
       // it, and Settings can put it back.
       expect(
         await services.vocabulary.dismissedLemmaKeys(),
-        containsAll(<String>['es|tener|verb', 'es|hacer|verb']),
+        containsAll(<String>['es|que|conj|pron', 'es|el|article']),
       );
       await shutdown(tester);
     });
@@ -443,7 +443,7 @@ void main() {
     testWidgets('«В инбокс» captures through the normal path', (tester) async {
       await pump(tester, const BundleBrowseScreen());
       await pumpFrames(tester);
-      expect(spanishWords(tester).first, 'ir');
+      expect(spanishWords(tester).first, 'de');
 
       await tester.tap(find.text(l10n.bundleAddToInbox).first);
       await pumpFrames(tester);
@@ -459,7 +459,7 @@ void main() {
       expect(sources.single.learningUnitId, units.single.id);
 
       // And it is gone from the browser, in memory, with no reload.
-      expect(find.text('ir'), findsNothing);
+      expect(find.text('de'), findsNothing);
       await shutdown(tester);
     });
   });

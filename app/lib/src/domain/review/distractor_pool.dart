@@ -38,7 +38,7 @@ class PoolEntry {
     required this.prefixKeys,
     required this.userKnown,
     this.gender,
-    this.frequencyRank,
+    this.rank,
     this.displayGloss,
     this.displaySenseId,
   });
@@ -65,8 +65,9 @@ class PoolEntry {
   /// `m`, `f`, `c` or null.
   final String? gender;
 
-  /// 1 = most frequent in the A1–A2 textbooks. Every bundle lemma has one.
-  final int? frequencyRank;
+  /// Subtitle-corpus rank — the one every bundle lemma carries, which is what
+  /// makes [aroundRank] answerable for catalog words at all.
+  final int? rank;
 
   /// The first gloss that survives `GlossText.isEmpty`, unshortened.
   ///
@@ -135,7 +136,7 @@ class DistractorPool {
       // first, so a collision resolves to the word a learner more likely meant.
       _byLemmaKey.putIfAbsent(entry.lemmaKey, () => entry);
       (_byFoldedWord[entry.foldedWord] ??= []).add(entry);
-      final rank = entry.frequencyRank;
+      final rank = entry.rank;
       if (rank != null) _byRank.putIfAbsent(rank, () => entry);
       _knownForms.add(entry.foldedWord);
     }
@@ -192,8 +193,8 @@ class DistractorPool {
 
     final entries = <PoolEntry>[];
     for (final row in dictionary.db.select(
-      'SELECT id, text, language, part_of_speech, gender, frequency_rank '
-      'FROM lemma ORDER BY frequency_rank IS NULL, frequency_rank, id',
+      'SELECT id, text, language, part_of_speech, gender, freq_global '
+      'FROM lemma ORDER BY freq_global IS NULL, freq_global, id',
     )) {
       final lemmaId = row['id'] as String;
       final word = row['text'] as String;
@@ -221,7 +222,7 @@ class DistractorPool {
           posTags: partOfSpeech.split('|').where((t) => t.isNotEmpty).toSet(),
           prefixKeys: prefixKeys,
           gender: row['gender'] as String?,
-          frequencyRank: row['frequency_rank'] as int?,
+          rank: row['freq_global'] as int?,
           displayGloss: displayGloss,
           displaySenseId: displaySenseId,
           userKnown: userKnownKeys.contains(

@@ -44,7 +44,7 @@ class DistractorTarget {
     required this.posTags,
     required this.prefixKeys,
     this.lemmaId,
-    this.frequencyRank,
+    this.rank,
   });
 
   /// The Spanish surface being taught.
@@ -67,8 +67,9 @@ class DistractorTarget {
   /// wrong option.
   final Set<String> prefixKeys;
 
-  /// Drives the two narrow rungs of the ladder. Null for a user-only word.
-  final int? frequencyRank;
+  /// Subtitle-corpus rank (`freq_global`). Drives the two narrow rungs of the
+  /// ladder. Null for a user-only word.
+  final int? rank;
 
   String get posClass => posClassOf(posTags);
 
@@ -113,7 +114,7 @@ class DistractorTarget {
       lemmaId: twin?.lemmaId,
       posTags: tags.isEmpty ? (twin?.posTags ?? const {}) : tags,
       prefixKeys: keys,
-      frequencyRank: twin?.frequencyRank,
+      rank: twin?.rank,
     );
   }
 
@@ -132,7 +133,7 @@ class DistractorTarget {
   }
 
   @override
-  String toString() => 'DistractorTarget($word, $posTags, rank $frequencyRank)';
+  String toString() => 'DistractorTarget($word, $posTags, rank $rank)';
 }
 
 /// Chooses distractors from the pool, widening until it has enough.
@@ -149,12 +150,16 @@ class DistractorSelector {
   /// Words of similar frequency are words a learner meets in the same lesson,
   /// which is what makes a distractor plausible rather than absurd. `azúcar`
   /// against `casa` is not a test of anything.
-  static const List<int> frequencyBands = [60, 200];
+  ///
+  /// Bands are absolute rank windows. They were sized for the 2920-slot
+  /// textbook space; the subtitle space is ~9000 slots, so the same RELATIVE
+  /// window is three times the absolute width.
+  static const List<int> frequencyBands = [180, 600];
 
   /// Rungs of the widening ladder, narrowest first:
   ///
-  /// 0. frequency band ±60, part-of-speech tags intersect;
-  /// 1. frequency band ±200, tags intersect;
+  /// 0. frequency band ±180, part-of-speech tags intersect;
+  /// 1. frequency band ±600, tags intersect;
   /// 2. the whole pool, tags intersect;
   /// 3. the whole pool, same coarse part-of-speech class;
   /// 4. the whole pool.
@@ -230,7 +235,7 @@ class DistractorSelector {
 
   /// The candidates a given rung offers, before the hard filters.
   Iterable<PoolEntry> _rung(int rung, DistractorTarget target) {
-    final rank = target.frequencyRank;
+    final rank = target.rank;
     switch (rung) {
       case 0:
       case 1:

@@ -501,15 +501,15 @@ class BundledDictionary {
       'l.freq_global AS freq_global '
       'FROM sense s JOIN lemma l ON l.id = s.lemma_id '
       'WHERE instr(fold_ru(s.gloss), ?) > 0 '
-      'ORDER BY l.frequency_rank IS NULL, l.frequency_rank LIMIT ?',
+      'ORDER BY l.freq_global IS NULL, l.freq_global LIMIT ?',
       [needle, limit],
     );
   }
 
   /// The [n] most frequent headwords in the bundle.
   ResultSet topByFrequency(int n) => db.select(
-    'SELECT * FROM lemma WHERE frequency_rank IS NOT NULL '
-    'ORDER BY frequency_rank LIMIT ?',
+    'SELECT * FROM lemma WHERE freq_global IS NOT NULL '
+    'ORDER BY freq_global LIMIT ?',
     [n],
   );
 
@@ -547,8 +547,9 @@ class BundledDictionary {
 /// clause arriving from UI code is a typo away from a runtime SQL error on a
 /// screen, and there are exactly two orders this browser will ever offer.
 enum BundleBrowseOrder {
-  /// Most frequent in the A1–A2 textbooks first — the useful default.
-  frequency('frequency_rank IS NULL, frequency_rank'),
+  /// Most frequent in the subtitle corpus first — the useful default, and it
+  /// covers every lemma.
+  frequency('freq_global IS NULL, freq_global'),
 
   /// Dictionary order, for looking something specific up.
   alphabetical('text');

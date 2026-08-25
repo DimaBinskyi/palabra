@@ -59,9 +59,12 @@ void main() {
   Future<void> pump(WidgetTester tester) async {
     // Tall: the top of the shipped bundle's frequency order and its A1 slice
     // (and its most common topic) share their first few words almost
-    // exactly — the divergence a filter test needs to see is often ten-plus
-    // rows down, and a `ListView.builder` never builds a row it cannot show.
-    tester.view.physicalSize = const Size(1000, 6000);
+    // exactly — the divergence a filter test needs to see is often dozens of
+    // rows down now that the unfiltered order is subtitle frequency, where A1
+    // words dominate even more of the head than the old textbook order did
+    // (`deber`, the first non-A1 word, is rank 45). A `ListView.builder` never
+    // builds a row it cannot show.
+    tester.view.physicalSize = const Size(1000, 12000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
