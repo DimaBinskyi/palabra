@@ -131,8 +131,8 @@ abstract final class PalabraRoutes {
   static Future<void> backup(BuildContext context) =>
       _push<void>(context, (context) => const BackupScreen());
 
-  /// «Словарь учебника» — the permanent path to the words the seed import did
-  /// not take.
+  /// «Каталог» — the permanent path to every word a level import has not
+  /// already taken.
   static Future<void> bundleBrowse(BuildContext context) {
     return _push<void>(context, (context) => const BundleBrowseScreen());
   }

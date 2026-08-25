@@ -9,12 +9,12 @@ import '../queries.dart';
 
 /// The ONE shape in which bundle reference rows become user-database rows.
 ///
-/// Extracted from `SeedImporter` so the level import cannot drift from the
-/// seed import: both copy a lemma, ALL of its senses (unusable ones
-/// included — they belong on the reference card), their examples, and the
-/// verb's full paradigm as reference rows, and both choose the same sense
-/// for the learning unit. What they differ on — Inbox versus introduction
-/// queue — stays in the callers.
+/// A separate file from its one caller, `LevelImportService`, on purpose: it
+/// copies a lemma, ALL of its senses (unusable ones included — they belong
+/// on the reference card), its examples, and the verb's full paradigm as
+/// reference rows, and it is the one place that rule is written down. What
+/// the caller decides on its own — Inbox versus introduction queue — stays
+/// there.
 class BundleCopyBatch {
   final lemmas = <LemmasCompanion>[];
   final senses = <SensesCompanion>[];

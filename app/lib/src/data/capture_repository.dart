@@ -384,9 +384,9 @@ class CaptureRepository {
 
   /// Records where and when the word was met.
   ///
-  /// [note] carries provenance a kind cannot: the seed importer stamps every
-  /// row it creates with «Nuevo español en marcha A1–A2», which is what the
-  /// «Из учебника» filter reads and what keeps the frequency claim honest.
+  /// [note] carries provenance a kind cannot: the level importer stamps every
+  /// row it creates with its CEFR level, which is what `removeLevel` selects
+  /// on and what the «Из каталога» filter's rows ultimately trace back to.
   Future<void> addSource({
     required String learningUnitId,
     required SourceKind kind,

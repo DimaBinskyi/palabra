@@ -346,7 +346,6 @@ void main() {
       expect(await services.triage.inboxIds(), isEmpty);
       final settings = await services.settings.read();
       expect(settings.onboardingSeen, isTrue);
-      expect(settings.seedImportedRank, 0);
       await shutdown(tester);
     });
   });
