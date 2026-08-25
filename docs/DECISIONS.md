@@ -50,6 +50,21 @@ exercised, because a simulator build is not signed.
 
 ---
 
+## 2026-08-25 — Levels fill the Инбокс: the bypass is repealed
+
+**Decision:** Enabling a CEFR level imports the WHOLE level into the Инбокс — status
+`inbox`, nothing scheduled — and disabling it hard-removes the still-untriaged words
+(everything the user decided — promoted, suspended, «убрано» — survives; re-enabling
+brings the removed words back). This reverses 2026-08-19's «enabling a level IS the
+triage decision»: real usage showed the queue-feed model and the Инбокс fighting each
+other over who owns the decision, and the owner chose the Инбокс. «Nothing enters SRS
+without a decision» is universal again; the one deliberate direct-to-active path left
+is «Учить все значения», which runs through its own confirm sheet. The paced top-up,
+its cursors and the boot feed are gone; `level_import_cursors` stays in the schema,
+unread.
+
+---
+
 ## 2026-08-24 — «Учить все значения»: a second deliberate Inbox bypass
 
 **Decision:** Selecting words (Инбокс, «Словарь» or the word card) and confirming «Учить все
